@@ -417,4 +417,4 @@ grant select (id, full_name, phone, role, avatar_url) on table public.profiles t
 
 -- Default privileges are intentionally not broadened. Supabase grants table
 -- access separately; RLS remains the row-level boundary.
-commit();
+commit;
