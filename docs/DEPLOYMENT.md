@@ -147,3 +147,19 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Üyelik atama işlemi tek RPC işlemi içinde yürütülür; aynı üyeye yeni aktif paket atanırken eski aktif üyelik sonlandırılır.
 - Paket aktifliği ve üye rolü sunucuda doğrulanır. Atama/sonlandırma işlemleri `audit_log` tablosuna yazılır.
 - Üyelik yönetimi yalnızca salon sahibi tarafından yapılır. Stage 10 canlı Supabase'e uygulanmamıştır.
+
+
+## Stage 11 – operasyon raporları, uygunluk kontrollü randevu ve bildirim kuyruğu
+
+- `202612160011_reports_appointments_notifications.sql` Stage 1–10 sonrasında uygulanmalıdır.
+- Üyelik ataması artık yalnızca tarih aralığı gerçekten çakışan aktif üyelikleri sonlandırır; ileri tarihli, çakışmayan paketleri yanlışlıkla kapatmaz. Üye satırı kilitlenerek eşzamanlı atama riski azaltılır.
+- Resepsiyon ve salon sahibi günlük giriş/çıkış raporunu; rezervasyon/katılım raporunu toplu sayılar üzerinden görür. Rapor RPC'leri üye sağlık verisi veya özel mesaj içermez.
+- Üye PT randevusu isterken seçilen 60 dakikalık aralık, PT'nin yayınladığı aktif çalışma saati ve mevcut randevularla sunucu tarafında doğrulanır. Mobil istemcinin doğrudan randevu INSERT yetkisi kaldırılır.
+- Grup dersi rezervasyonu/katılımı ve PT randevusu olayları `notification_outbox` kuyruğuna eklenir. Üyelik bitimine 7 gün/1 gün kala hatırlatma üretmek için `enqueue_membership_reminders()` fonksiyonu zamanlanmış olarak çalıştırılmalıdır (ör. Supabase Cron ile 15 dakikada bir).
+- **Önemli:** Bu aşama bildirim olaylarını güvenli sunucu kuyruğuna yazar; FCM/APNs teslimat işçisi ve cihaz token kayıt akışı bu commit ile canlıya alınmış değildir. Bildirimlerin telefona ulaştığı iddia edilmez. Teslimat için sunucu tarafı worker, FCM kimlik bilgileri ve token yaşam döngüsü ayrıca kurulmalıdır.
+- Rapor ekranı hem resepsiyon panelinden hem işletme operasyonlarından açılır. Salon sahibi vardiya/izin geçmişini görüntüler ve izin kaydı ekler; bu veriler sadece owner rolüne açıktır.
+
+## Otomatik kalite kontrolü
+
+- `.github/workflows/flutter-ci.yml` her push ve pull request'te Flutter bağımlılıklarını kurar, `flutter analyze`, `flutter test` ve Android debug APK derlemesini çalıştırır.
+- GitHub Actions'ın yeşil olması gerçek cihaz testi veya Supabase canlı RLS testi yerine geçmez. Veritabanı migration'ları canlı projeye ayrıca, yedek ve kontrollü test sonrası uygulanmalıdır.
