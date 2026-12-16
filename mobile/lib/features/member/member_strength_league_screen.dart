@@ -194,7 +194,7 @@ class _MemberStrengthLeagueScreenState extends State<MemberStrengthLeagueScreen>
                   ListTile(
                     leading: CircleAvatar(
                       backgroundColor: i < 3 ? AppTheme.lime.withValues(alpha: .16) : null,
-                      child: Text('${rows[i]['position'] ?? i + 1}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text('${rows[i]['leaderboard_rank'] ?? i + 1}', style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
                     title: Text(rows[i]['display_name'] as String? ?? 'Sporcu'),
                     subtitle: Text('${rows[i]['reps']} tekrar • ${DateTime.tryParse(rows[i]['recorded_at']?.toString() ?? '')?.toLocal().toString().split('.').first ?? ''}'),
