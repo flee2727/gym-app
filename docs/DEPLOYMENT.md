@@ -69,3 +69,13 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Plan ve öğünleri yalnızca ilgili danışana atanır. Üye Beslenme ekranında kendisine atanmış aktif planları görür.
 - Genel bir hazır beslenme programı kataloğu yoktur. Öğün önerileri diyetisyen tarafından danışana özel hazırlanır.
 - Kalori ve makro alanları bilgilendirme/planlama girdileridir; uygulama tıbbi teşhis veya tedavi önerisi üretmez. Sağlık durumuna göre planlama yetkin sağlık profesyonelinin sorumluluğundadır.
+
+
+## İlk giriş – spor geçmişi ve isteğe bağlı sağlık beyanı
+
+- Üye ilk kez giriş yaptığında, onboarding tamamlanmamışsa Spor Geçmişim ve Sağlık Bilgilerim ekranı açılır.
+- Spor deneyimi; hiç, 1 aydan az, 1–3, 3–6, 6–12 ay ve 1 yıldan fazla seçenekleriyle alınır.
+- Sağlık durumu beyanı ayrı açık rızaya bağlıdır. Rıza verilmezse sağlık seçimi/açıklaması veritabanına yazılmaz; spor geçmişi yine kaydedilebilir.
+- Form yalnızca üyenin kendi beyanını tutar. Otomatik tıbbi risk sınıflandırması yapılmaz; `risk_level` değeri `unknown` bırakılır.
+- KVKK aydınlatma metninin gerçek ve hukuken onaylanmış sürümü yayına alınmadan önce işletme tarafından eklenmelidir. Bu geliştirme hukuki onay yerine geçmez.
+- `Onayla ve Gönder` sonrasında üye ana ekrana yönlendirilir. Onboarding tamamlanma kontrolü sağlık verisi açık rızasını zorunlu tutmaz.
