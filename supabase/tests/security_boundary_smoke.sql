@@ -15,6 +15,28 @@ begin
   ) then
     raise exception 'A staff shift/leave policy is not owner-gated';
   end if;
+  if not (select relrowsecurity from pg_class where oid='public.health_forms'::regclass) then
+    raise exception 'RLS is not enabled on health_forms';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.consents'::regclass) then
+    raise exception 'RLS is not enabled on consents';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.contracts'::regclass) then
+    raise exception 'RLS is not enabled on contracts';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.notification_outbox'::regclass) then
+    raise exception 'RLS is not enabled on notification_outbox';
+  end if;
+  if has_table_privilege('authenticated','public.checkins','INSERT')
+     or has_table_privilege('authenticated','public.checkins','UPDATE') then
+    raise exception 'Authenticated clients must use the secure reception check-in RPCs';
+  end if;
+  if has_column_privilege('authenticated','public.profiles','birth_date','SELECT') then
+    raise exception 'Birth date must not be exposed through the general profile directory';
+  end if;
+  if has_function_privilege('anon','public.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE') then
+    raise exception 'Anonymous users must not execute member onboarding RPC';
+  end if;
   if has_table_privilege('authenticated','public.pt_appointments','INSERT') then
     raise exception 'Authenticated clients still have direct PT appointment INSERT privilege';
   end if;
