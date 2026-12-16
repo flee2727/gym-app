@@ -138,12 +138,10 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
       try {
         final selected = packages.firstWhere((p) => p['id'] == packageId);
         final end = starts.add(Duration(days: selected['duration_days'] as int));
-        await _client.from('memberships').insert({
-          'member_id': memberId,
-          'package_id': packageId,
-          'starts_at': starts.toIso8601String(),
-          'ends_at': end.toIso8601String(),
-          'status': 'active',
+        await _client.rpc('owner_assign_membership', params: {
+          'target_member': memberId,
+          'target_package': packageId,
+          'starts_on': starts.toUtc().toIso8601String(),
         });
         if (mounted) {
           _message('Üyelik kaydı oluşturuldu.');
