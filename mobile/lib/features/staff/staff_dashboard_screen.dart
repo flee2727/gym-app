@@ -94,6 +94,49 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     }
   }
 
+  Future<void> _editNutritionRules(String memberId, String memberName) async {
+    final calories = TextEditingController();
+    final restrictions = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('$memberName için beslenme hedefi'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: calories, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Günlük hedef kalori (isteğe bağlı)')),
+          const SizedBox(height: 10),
+          TextField(controller: restrictions, maxLines: 3,
+            decoration: const InputDecoration(labelText: 'Beslenme notları / kısıtlamalar')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Kaydet')),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        final client = Supabase.instance.client;
+        await client.from('ai_rules').upsert({
+          'staff_id': client.auth.currentUser!.id,
+          'member_id': memberId,
+          'target_calories': int.tryParse(calories.text),
+          'restrictions': restrictions.text.trim(),
+          'comment_tone': 'supportive',
+        }, onConflict: 'staff_id,member_id');
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Beslenme hedefleri kaydedildi.')),
+        );
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hedef kaydedilemedi. Diyetisyen atamasını kontrol et.')),
+        );
+      }
+    }
+    calories.dispose();
+    restrictions.dispose();
+  }
+
   Future<List<Map<String, dynamic>>> _loadMeals(String memberId) async {
     final rows = await Supabase.instance.client.from('meals')
       .select('id,meal_type,description,eaten_at')
@@ -166,7 +209,18 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               title: Text(student['full_name'] as String? ?? 'Üye'),
               subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
               children: [
-                if (!_isPt)
+                if (!_isPt) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _editNutritionRules(student['id'] as String, student['full_name'] as String? ?? 'Danışan'),
+                        icon: const Icon(Icons.tune),
+                        label: const Text('Beslenme hedeflerini düzenle'),
+                      ),
+                    ),
+                  ),
                   FutureBuilder<List<Map<String, dynamic>>>(
                     future: _loadMeals(student['id'] as String),
                     builder: (context, meals) {
@@ -181,8 +235,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         subtitle: Text(meal['description'] as String),
                       )).toList());
                     },
-                  )
-                else
+                  ),
+                ] else
                   FutureBuilder<List<Map<String, dynamic>>>(
                     future: Supabase.instance.client.from('workout_programs')
                       .select('id,name,active,created_at')
