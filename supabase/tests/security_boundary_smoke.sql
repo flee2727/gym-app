@@ -270,7 +270,9 @@ begin
     raise exception 'Strength league settings must have RLS enabled';
   end if;
   if has_table_privilege('anon','public.member_leaderboard_settings','SELECT')
-     or has_table_privilege('anon','public.member_leaderboard_settings','INSERT') then
+     or has_table_privilege('anon','public.member_leaderboard_settings','INSERT')
+     or has_table_privilege('anon','public.member_leaderboard_settings','UPDATE')
+     or has_table_privilege('anon','public.member_leaderboard_settings','DELETE') then
     raise exception 'Anonymous users must not access strength league settings';
   end if;
   if has_function_privilege('anon','public.get_member_strength_leaderboard(uuid,integer)','EXECUTE') then
