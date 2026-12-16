@@ -130,11 +130,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       Text('2. Paylaşmak istediğin sağlık bilgileri', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 6),
       const Text('Yalnızca antrenman güvenliği açısından önemli olduğunu düşündüğün bilgileri paylaş. Örneğin mevcut sakatlıklarını, hareket kısıtlılıklarını, daha önce geçirdiğin ve egzersizi etkileyebilecek ameliyatları veya doktorunun yapmamanı söylediği hareketleri belirtebilirsin. Bu bilgiler uygun olmayan hareketleri seçmemeye ve programını durumuna göre uyarlamaya yardımcı olur. Gereksiz tıbbi belge veya ayrıntı istenmez. Bu alanı doldurmak zorunda değilsin; açık rıza vermeden sağlık yanıtların kaydedilmez.'),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: const Text('Sağlık verileri açık rıza metnini oku'),
+        children: const [Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text('Açık rıza metni: Kalp-dolaşım, tansiyon, solunum, diyabet, sakatlık, eklem-bel-sırt sorunları, ameliyat, düzenli ilaç kullanımı ve doktor kısıtlamaları gibi tarafımdan gönüllü olarak paylaşılan sağlık bilgilerimin; antrenman güvenliğimin değerlendirilmesi, uygun olmayan hareketlerden kaçınılması ve egzersiz programımın mevcut kısıtlamalarıma göre uyarlanması amacıyla HeadtoHead Fitness tarafından işlenmesine açık rıza veriyorum. Bu bilgiler teşhis veya tedavi amacıyla kullanılmaz. Sağlık bilgisi paylaşmak zorunlu değildir; açık rıza vermemem üyelik hizmetinin diğer unsurlarından yararlanmamı engellemez, ancak güvenli program uyarlaması için gerekli bilgiler bulunmayabilir. Açık rızamı geleceğe etkili olarak geri alabileceğimi ve geri alma talebimi h2hfitness.destek@gmail.com adresine iletebileceğimi biliyorum. Geri alma öncesindeki işlemenin hukuka uygunluğu etkilenmez.' ),
+        )],
+      ),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         value: _healthConsent,
         onChanged: (v) => setState(() => _healthConsent = v ?? false),
-        title: const Text('Paylaştığım sağlık bilgilerinin, antrenman güvenliğimin değerlendirilmesi ve programımın mevcut kısıtlamalarıma göre uyarlanması amacıyla işlenmesine açık rıza veriyorum.'),
+        title: const Text('Yukarıdaki sağlık verileri açık rıza metnini okudum ve kabul ediyorum.'),
+        subtitle: const Text('Bu seçim isteğe bağlıdır. Sağlık bilgilerini paylaşmazsan bu alanlar kaydedilmez.'),
       ),
       if (_healthConsent) ...[
         const SizedBox(height: 8),
