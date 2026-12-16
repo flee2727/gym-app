@@ -76,7 +76,7 @@ grant execute on function public.get_group_attendance_report(date,date) to authe
 create or replace function public.member_request_pt_appointment(target_pt uuid,appointment_start timestamptz,member_message text default null)
 returns uuid language plpgsql security definer set search_path=''
 as $$
-declare new_id uuid; appointment_end timestamptz; local_start timestamp; day_number integer;
+declare new_id uuid; appointment_end timestamptz; local_start timestamp; local_end timestamp; day_number integer;
 begin
  if public.current_app_role() <> 'member'::public.app_role then raise exception 'Member role required' using errcode='42501'; end if;
  if appointment_start <= now() or appointment_start > now()+interval '90 days' then raise exception 'Appointment date is outside the allowed range'; end if;
@@ -84,15 +84,20 @@ begin
   raise exception 'This PT is not assigned to the member' using errcode='42501';
  end if;
  appointment_end := appointment_start + interval '60 minutes';
+ if not exists(select 1 from public.memberships m where m.member_id=(select auth.uid()) and m.status='active'::public.membership_status and m.starts_at <= appointment_start and m.ends_at >= appointment_end) then
+  raise exception 'An active membership covering the appointment is required';
+ end if;
  local_start := appointment_start at time zone 'Europe/Istanbul';
+ local_end := appointment_end at time zone 'Europe/Istanbul';
+ if local_end::date <> local_start::date then raise exception 'Appointment cannot cross midnight'; end if;
  day_number := extract(isodow from local_start)::integer;
  if not exists(
   select 1 from public.staff_availability a
   where a.staff_id=target_pt and a.active and a.weekday=day_number
     and local_start::time >= a.starts_at
-    and (local_start::time + interval '60 minutes') <= a.ends_at
+    and local_end::time <= a.ends_at
  ) then raise exception 'Selected time is outside published PT availability'; end if;
- if exists(select 1 from public.pt_appointments p where p.pt_id=target_pt and p.status in ('pending','confirmed') and p.starts_at < appointment_end and p.ends_at > appointment_start) then
+ if exists(select 1 from public.pt_appointments p where (p.pt_id=target_pt or p.member_id=(select auth.uid())) and p.status in ('pending','confirmed') and p.starts_at < appointment_end and p.ends_at > appointment_start) then
   raise exception 'PT already has an appointment at this time';
  end if;
  insert into public.pt_appointments(member_id,pt_id,starts_at,ends_at,status,member_note)
