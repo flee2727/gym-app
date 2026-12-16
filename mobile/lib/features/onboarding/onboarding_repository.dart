@@ -13,17 +13,24 @@ class OnboardingRepository {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Oturum bulunamadı.');
 
+    // Do not persist sensitive health answers unless the member explicitly opts in.
+    final safeAnswers = <String, dynamic>{
+      'sport_history': healthAnswers['sport_history'],
+      'health_data_shared': healthConsent,
+      if (healthConsent) ...healthAnswers..remove('sport_history'),
+    };
     await _client.from('health_forms').upsert({
       'member_id': user.id,
-      'answers': healthAnswers,
-      'risk_level': _riskLevel(healthAnswers),
+      'answers': safeAnswers,
+      // This is a self-reported intake form, not a medical risk assessment.
+      'risk_level': 'unknown',
       'submitted_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'member_id');
 
     final now = DateTime.now().toUtc().toIso8601String();
     await _client.from('consents').insert([
-      {'member_id': user.id, 'consent_kind': 'kvkk', 'version': 'v1.0', 'accepted': kvkkConsent, 'accepted_at': now},
-      {'member_id': user.id, 'consent_kind': 'health_data', 'version': 'v1.0', 'accepted': healthConsent, 'accepted_at': now},
+      {'member_id': user.id, 'consent_kind': 'kvkk', 'version': 'v1.1', 'accepted': kvkkConsent, 'accepted_at': now},
+      {'member_id': user.id, 'consent_kind': 'health_data', 'version': 'v1.1', 'accepted': healthConsent, 'accepted_at': healthConsent ? now : null},
     ]);
 
     await _client.from('contracts').insert({
@@ -35,14 +42,6 @@ class OnboardingRepository {
     });
   }
 
-  String _riskLevel(Map<String, dynamic> answers) {
-    final flags = ['heart_condition', 'blood_pressure', 'diabetes', 'asthma', 'joint_back_issue', 'regular_medication'];
-    final count = flags.where((key) => answers[key] == true).length;
-    if (count >= 2) return 'high';
-    if (count == 1) return 'moderate';
-    return 'low';
-  }
-
   Future<bool> isComplete() async {
     final user = _client.auth.currentUser;
     if (user == null) return false;
@@ -50,6 +49,7 @@ class OnboardingRepository {
     final contract = await _client.from('contracts').select('id').eq('member_id', user.id).limit(1);
     final health = await _client.from('health_forms').select('id').eq('member_id', user.id).limit(1);
     final accepted = (consents as List).where((row) => row['accepted'] == true).map((row) => row['consent_kind']).toSet();
-    return accepted.contains('kvkk') && accepted.contains('health_data') && (contract as List).isNotEmpty && (health as List).isNotEmpty;
+    // Health-data consent is optional; declining it must not block gym access.
+    return accepted.contains('kvkk') && (contract as List).isNotEmpty && (health as List).isNotEmpty;
   }
 }
