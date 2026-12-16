@@ -139,3 +139,11 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - PT/diyetisyen kendi yayınladığı uygunluk saatlerini yönetebilir; bu ekran personel vardiyası veya izin onayı değildir.
 - Üye görünümü Takvim sekmesindeki **Eğitmen çalışma saatleri** bağlantısından açılır.
 - Stage 9 migration canlı veritabanına uygulanmamıştır.
+
+
+## Stage 10 – güvenli üyelik atama ve sonlandırma
+
+- `202612160010_membership_admin_rpc.sql` Stage 1–9 sonrasında uygulanmalıdır.
+- Üyelik atama işlemi tek RPC işlemi içinde yürütülür; aynı üyeye yeni aktif paket atanırken eski aktif üyelik sonlandırılır.
+- Paket aktifliği ve üye rolü sunucuda doğrulanır. Atama/sonlandırma işlemleri `audit_log` tablosuna yazılır.
+- Üyelik yönetimi yalnızca salon sahibi tarafından yapılır. Stage 10 canlı Supabase'e uygulanmamıştır.
