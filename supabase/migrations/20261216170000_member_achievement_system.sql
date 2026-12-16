@@ -4,7 +4,7 @@ create table if not exists public.achievement_definitions (
   title text not null,
   description text not null,
   icon_name text not null default 'trophy',
-  metric text not null check (metric in ('workout_count', 'workout_days')),
+  metric text not null check (metric in ('workout_days')),
   threshold integer not null check (threshold > 0),
   active boolean not null default true,
   created_at timestamptz not null default now()
@@ -40,9 +40,9 @@ grant select on public.member_achievements to authenticated;
 insert into public.achievement_definitions
   (achievement_key, title, description, icon_name, metric, threshold)
 values
-  ('first_workout', 'İlk Adım', 'İlk antrenman kaydını tamamladın.', 'flag', 'workout_count', 1),
-  ('five_workouts', 'İstikrar', 'Beş antrenman kaydına ulaştın.', 'medal', 'workout_count', 5),
-  ('ten_workouts', 'Güçlü Seri', 'On antrenman kaydını tamamladın.', 'trophy', 'workout_count', 10),
+  ('first_workout', 'İlk Adım', 'İlk antrenman gününü tamamladın.', 'flag', 'workout_days', 1),
+  ('five_workouts', 'İstikrar', 'Beş farklı günde antrenman yaptın.', 'medal', 'workout_days', 5),
+  ('ten_workouts', 'Güçlü Seri', 'On farklı günde antrenman yaptın.', 'trophy', 'workout_days', 10),
   ('three_active_days', 'Ritmini Bul', 'Üç farklı günde antrenman yaptın.', 'calendar-check', 'workout_days', 3)
 on conflict (achievement_key) do update set
   title = excluded.title,
@@ -61,7 +61,6 @@ as $$
 declare
   v_member uuid := auth.uid();
   v_role public.app_role;
-  v_workout_count integer := 0;
   v_workout_days integer := 0;
   v_awarded integer := 0;
 begin
@@ -74,25 +73,18 @@ begin
     raise exception 'Member role required' using errcode = '42501';
   end if;
 
-  select count(*)::integer,
-         count(distinct (performed_at at time zone 'UTC')::date)::integer
-    into v_workout_count, v_workout_days
+  select count(distinct (performed_at at time zone 'UTC')::date)::integer
+    into v_workout_days
     from public.workout_logs
    where member_id = v_member;
 
   with eligible as (
     select achievement_key,
-           case metric
-             when 'workout_count' then v_workout_count
-             when 'workout_days' then v_workout_days
-           end as evidence
+           v_workout_days as evidence
       from public.achievement_definitions
      where active = true
-       and case metric
-             when 'workout_count' then v_workout_count >= threshold
-             when 'workout_days' then v_workout_days >= threshold
-             else false
-           end
+       and metric = 'workout_days'
+       and v_workout_days >= threshold
   )
   insert into public.member_achievements (member_id, achievement_key, evidence_count)
   select v_member, achievement_key, evidence from eligible
