@@ -37,6 +37,7 @@ begin
           and 'authenticated' = any(p.roles)
           and p.cmd in (operation, 'ALL')
       )
+      and target.tablename <> 'profiles'
       and not (
         (target.tablename in ('consents', 'contracts', 'health_forms')
           and operation in ('INSERT', 'UPDATE', 'DELETE'))
@@ -58,6 +59,20 @@ begin
   end loop;
 end;
 $$;
+
+-- Profile directory access is column-scoped: members may update their contact/name
+-- fields but cannot read birth dates or change authorization-sensitive role fields.
+revoke all privileges on table public.profiles from authenticated;
+revoke select (id, full_name, phone, birth_date, role, avatar_url, created_at, updated_at)
+  on table public.profiles from authenticated;
+revoke insert (id, full_name, phone, birth_date, role, avatar_url, created_at, updated_at)
+  on table public.profiles from authenticated;
+revoke update (id, full_name, phone, birth_date, role, avatar_url, created_at, updated_at)
+  on table public.profiles from authenticated;
+grant select (id, full_name, phone, role, avatar_url, created_at, updated_at)
+  on table public.profiles to authenticated;
+grant update (full_name, phone, avatar_url)
+  on table public.profiles to authenticated;
 
 -- Preserve the explicit RPC-only boundary even if an earlier grant existed.
 revoke insert, update, delete on table
