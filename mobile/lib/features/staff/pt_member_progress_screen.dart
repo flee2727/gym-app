@@ -67,7 +67,24 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
         final currentWeight=(latest['weight_kg'] as num?)?.toDouble();
         final oldWeight=(previous?['weight_kg'] as num?)?.toDouble();
         final diff=currentWeight!=null&&oldWeight!=null?currentWeight-oldWeight:null;
+        final weightValues=rows.reversed
+          .map((m)=>(m['weight_kg'] as num?)?.toDouble())
+          .whereType<double>().toList();
         return Column(children:[
+          if(weightValues.length>1) Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const Text('Kilo değişim grafiği',style:TextStyle(fontWeight:FontWeight.w600)),
+                const SizedBox(height:12),
+                SizedBox(height:150,width:double.infinity,child:CustomPaint(painter:_WeightTrendPainter(weightValues))),
+                Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                  Text('En düşük ${weightValues.reduce((a,b)=>a<b?a:b).toStringAsFixed(1)} kg',style:Theme.of(context).textTheme.bodySmall),
+                  Text('En yüksek ${weightValues.reduce((a,b)=>a>b?a:b).toStringAsFixed(1)} kg',style:Theme.of(context).textTheme.bodySmall),
+                ]),
+              ]),
+            ),
+          ),
           if(currentWeight!=null)Card(child:ListTile(leading:const Icon(Icons.monitor_weight_outlined),title:const Text('Son kilo ölçümü'),subtitle:Text('${currentWeight.toStringAsFixed(1)} kg'),trailing:diff==null?null:Text('${diff>0?'+':''}${diff.toStringAsFixed(1)} kg\nönceki ölçüme göre',textAlign:TextAlign.end))),
           ...rows.map((m)=>Card(child:ListTile(
             leading:const Icon(Icons.straighten),
@@ -101,4 +118,29 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
       }),
     ]),
   );
+}
+
+
+class _WeightTrendPainter extends CustomPainter {
+  _WeightTrendPainter(this.values);
+  final List<double> values;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if(values.length<2)return;
+    const inset=12.0;
+    final min=values.reduce((a,b)=>a<b?a:b);
+    final max=values.reduce((a,b)=>a>b?a:b);
+    final range=(max-min).abs()<0.01?1.0:(max-min);
+    final line=Paint()..color=const Color(0xFF20C5C7)..strokeWidth=3..style=PaintingStyle.stroke..strokeCap=StrokeCap.round;
+    final dot=Paint()..color=const Color(0xFF20C5C7)..style=PaintingStyle.fill;
+    final path=Path();
+    for(var i=0;i<values.length;i++){
+      final x=inset+(size.width-2*inset)*i/(values.length-1);
+      final y=size.height-inset-((values[i]-min)/range)*(size.height-2*inset);
+      if(i==0){path.moveTo(x,y);}else{path.lineTo(x,y);}
+      canvas.drawCircle(Offset(x,y),3.5,dot);
+    }
+    canvas.drawPath(path,line);
+  }
+  @override bool shouldRepaint(covariant _WeightTrendPainter old)=>old.values!=values;
 }
