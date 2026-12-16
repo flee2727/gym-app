@@ -83,6 +83,34 @@ begin
 end;
 $$;
 
+
+create or replace function public.enqueue_freeze_review_notification()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+  if old.status is distinct from new.status and new.status in (
+    'approved'::public.freeze_request_status,
+    'rejected'::public.freeze_request_status
+  ) then
+    insert into public.notification_outbox(recipient_id,event_type,title,body,dedupe_key)
+    values(
+      new.member_id,
+      'freeze_request_status',
+      'Üyelik dondurma talebi',
+      case when new.status='approved'::public.freeze_request_status
+        then 'Üyelik dondurma talebin onaylandı.'
+        else 'Üyelik dondurma talebin reddedildi.' end,
+      'freeze-review:'||new.id::text||':'||new.status::text
+    ) on conflict(dedupe_key) do nothing;
+  end if;
+  return new;
+end;
+$;
+
+create trigger freeze_request_notification
+after update of status on public.freeze_requests
+for each row execute function public.enqueue_freeze_review_notification();
+
 create or replace function public.reception_checkin(target_member uuid)
 returns uuid language plpgsql security definer set search_path=''
 as $$
