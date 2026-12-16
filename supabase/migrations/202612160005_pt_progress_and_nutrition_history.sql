@@ -69,6 +69,7 @@ create or replace function public.create_individual_nutrition_plan(
   plan_items jsonb
 ) returns uuid
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
