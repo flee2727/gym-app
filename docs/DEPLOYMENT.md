@@ -31,7 +31,7 @@
 
 ## Üyelik sözleşmesi
 
-Türkçe örnek metin `docs/CONTRACT_TEMPLATE_TR.md` içindedir. Köşeli parantezli işletme bilgileri doldurulmalı ve gerçek kullanımdan önce hukukçu incelemesinden geçirilmelidir. Uygulama taslağı şu anda sözleşme metnini kabul ekranında tam metin olarak sunmuyor; bu dosya hukuki metin temelidir.
+Türkçe örnek metin `docs/CONTRACT_TEMPLATE_TR.md` içindedir. Köşeli parantezli işletme bilgileri doldurulmalı ve gerçek kullanımdan önce hukukçu incelemesinden geçirilmelidir. Uygulama onboarding ekranında taslak metni tam olarak gösterir. İşletmeye özel taraf/ücret/iptal koşulları ve imzalanan son metin üretim öncesinde işletme tarafından düzenlenmeli ve hukukçu incelemesinden geçirilmelidir.
 
 ## Flutter
 
@@ -194,3 +194,11 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 ## Migration sırası güncellemesi
 
 Stage 1–14 migration'ları sırayla uygulanmalıdır. Bu depodaki migration dosyalarının bulunması, canlı Supabase projesine uygulandıkları anlamına gelmez. Önce yedek alınmalı, staging/test projesinde migration ve RLS testleri çalıştırılmalı, ardından kontrollü canlı dağıtım yapılmalıdır.
+
+
+## Stage 15 – ayrıcalıklı RPC'lerde kapalı varsayılan yetkilendirme
+
+- `202612160015_fail_closed_rpc_authorization.sql` Stage 1–14 sonrasında uygulanmalıdır.
+- Resepsiyon giriş/çıkış, grup dersi katılımı, operasyon raporları ve PT randevu talebi RPC'leri kullanıcı rolü eksik veya geçersiz olduğunda erişimi reddeder.
+- PT randevu talepleri, aynı PT veya üye için eşzamanlı çakışan talepleri azaltmak amacıyla işlem seviyesinde advisory lock kullanır.
+- Onboarding RPC'si de üye rolünü sunucu tarafında açıkça doğrular. Yetki kontrolü belirsiz/null sonuç verirse işlem reddedilir.
