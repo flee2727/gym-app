@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -8,13 +9,22 @@ class AuthScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
+
 class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _register = false, _busy = false;
   String? _error;
+
   @override
-  void dispose() { _name.dispose(); _email.dispose(); _password.dispose(); super.dispose(); }
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -29,7 +39,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
-    } finally { if (mounted) setState(() => _busy = false); }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   String _friendlyError(Object e) {
@@ -42,47 +54,117 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
-        child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(
-            child: SizedBox(
-              width: 156,
-              height: 156,
-              child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
+    body: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF142139), AppTheme.navy, Color(0xFF080D17)],
+        ),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 124, height: 124,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.lime,
+                        borderRadius: BorderRadius.circular(34),
+                        boxShadow: [BoxShadow(color: AppTheme.lime.withValues(alpha: .18), blurRadius: 38, spreadRadius: 2)],
+                      ),
+                      child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('H2H FITNESS', textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                  const SizedBox(height: 7),
+                  const Text('DAHA GÜÇLÜ BİR SEN', textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 2.4)),
+                  const SizedBox(height: 30),
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: AppTheme.panel.withValues(alpha: .96),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: const Color(0xFF2B3B55)),
+                      boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 28, offset: Offset(0, 12))],
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(_register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
+                          style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 6),
+                        Text(_register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
+                          style: const TextStyle(color: AppTheme.muted, height: 1.4)),
+                        const SizedBox(height: 22),
+                        if (_register) ...[
+                          TextFormField(controller: _name, textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(labelText: 'Ad soyad', prefixIcon: Icon(Icons.person_outline)),
+                            validator: (v) => (v == null || v.trim().length < 2) ? 'Ad soyad gir.' : null),
+                          const SizedBox(height: 13),
+                        ],
+                        TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.mail_outline)),
+                          validator: (v) => (v == null || !v.contains('@')) ? 'Geçerli e-posta gir.' : null),
+                        const SizedBox(height: 13),
+                        TextFormField(controller: _password, obscureText: true,
+                          decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
+                          validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
+                        if (_error != null) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+                            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _busy ? null : _submit,
+                          child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.navy))
+                            : Text(_register ? 'HESAP OLUŞTUR' : 'GİRİŞ YAP'),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
+                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),
+                        ),
+                        if (!_register)
+                          Center(child: TextButton(
+                            onPressed: _busy ? null : () async {
+                              if (_email.text.trim().isEmpty) { setState(() => _error = 'Önce e-posta adresini yaz.'); return; }
+                              try {
+                                await ref.read(authRepositoryProvider).resetPassword(_email.text);
+                                if (mounted) setState(() => _error = 'Şifre sıfırlama e-postası gönderildi.');
+                              } catch (e) {
+                                if (mounted) setState(() => _error = _friendlyError(e));
+                              }
+                            },
+                            child: const Text('Şifremi unuttum'),
+                          )),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text('H2HFİTNESS  •  ANTRENMANIN YENİ MERKEZİ',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.muted, fontSize: 10, letterSpacing: 1.1)),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          Text(_register ? 'Hesap oluştur' : 'Tekrar hoş geldin',
-            textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 28),
-          if (_register) ...[
-            TextFormField(controller: _name, decoration: const InputDecoration(labelText: 'Ad soyad', border: OutlineInputBorder()),
-              validator: (v) => (v == null || v.trim().length < 2) ? 'Ad soyad gir.' : null),
-            const SizedBox(height: 12),
-          ],
-          TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'E-posta', border: OutlineInputBorder()),
-            validator: (v) => (v == null || !v.contains('@')) ? 'Geçerli e-posta gir.' : null),
-          const SizedBox(height: 12),
-          TextFormField(controller: _password, obscureText: true,
-            decoration: const InputDecoration(labelText: 'Şifre', border: OutlineInputBorder()),
-            validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
-          if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))],
-          const SizedBox(height: 20),
-          FilledButton(onPressed: _busy ? null : _submit,
-            child: _busy ? const CircularProgressIndicator() : Text(_register ? 'Kayıt ol' : 'Giriş yap')),
-          TextButton(onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
-            child: Text(_register ? 'Giriş yap' : 'Hesap oluştur')),
-          if (!_register) TextButton(onPressed: _busy ? null : () async {
-            if (_email.text.trim().isEmpty) { setState(() => _error = 'Önce e-posta adresini yaz.'); return; }
-            try { await ref.read(authRepositoryProvider).resetPassword(_email.text);
-              if (mounted) setState(() => _error = 'Şifre sıfırlama e-postası gönderildi.');
-            } catch (e) { if (mounted) setState(() => _error = _friendlyError(e)); }
-          }, child: const Text('Şifremi unuttum')),
-        ])),
+        ),
       ),
-    ))),
+    ),
   );
 }
