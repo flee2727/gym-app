@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MemberWorkoutScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Antrenmanım'), actions:[IconButton(onPressed:()=>setState(()=>_programs=_loadPrograms()),icon:const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('ANTRENMANIM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]), actions: [IconButton(onPressed: () => setState(()=>_programs=_loadPrograms()), icon: const Icon(Icons.refresh))]),
     body: FutureBuilder<List<Map<String,dynamic>>>(future:_programs,builder:(context,s){
       if(s.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
       if(s.hasError) return const Center(child:Text('Programlar yüklenemedi.'));
