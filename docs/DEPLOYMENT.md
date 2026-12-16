@@ -162,4 +162,5 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 ## Otomatik kalite kontrolü
 
 - `.github/workflows/flutter-ci.yml` her push ve pull request'te Flutter bağımlılıklarını kurar, `flutter analyze`, `flutter test` ve Android debug APK derlemesini çalıştırır.
+- Şema güvenlik kontrolleri için test veritabanında `psql -f supabase/tests/security_boundary_smoke.sql` çalıştırılabilir. Bu kontrol RLS'yi farklı kullanıcı rolleriyle uçtan uca taklit etmez.
 - GitHub Actions'ın yeşil olması gerçek cihaz testi veya Supabase canlı RLS testi yerine geçmez. Veritabanı migration'ları canlı projeye ayrıca, yedek ve kontrollü test sonrası uygulanmalıdır.
