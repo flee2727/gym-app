@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -10,6 +11,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   late Future<Map<String,dynamic>> _profile;
   late Future<List<Map<String,dynamic>>> _memberships;
   late Future<List<Map<String,dynamic>>> _announcements;
+  late Future<Map<String,dynamic>?> _gym;
   final _name=TextEditingController(); final _phone=TextEditingController();
   bool _saving=false;
   String get _uid=>Supabase.instance.client.auth.currentUser!.id;
@@ -19,7 +21,19 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     final client=Supabase.instance.client;
     _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){_name.text=row['full_name']??'';_phone.text=row['phone']??'';return Map<String,dynamic>.from(row);});
     _memberships=client.from('memberships').select('starts_at,ends_at,status,membership_packages(name)').eq('member_id',_uid).order('ends_at',ascending:false).limit(5).then((rows)=>List<Map<String,dynamic>>.from(rows));
+    _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
     _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
+  }
+  Future<void> _callGym(String phone) async {
+    final uri = Uri(scheme: 'tel', path: phone);
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Telefon araması başlatılamadı.')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Telefon araması başlatılamadı.')));
+    }
   }
   Future<void> _save() async{
     setState(()=>_saving=true);
@@ -55,6 +69,19 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       const SizedBox(height:8),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefon')),
       const SizedBox(height:10),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'Kaydediliyor...':'Profili kaydet')),
     ])),
+    const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge),
+    FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
+      if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
+      final gym=s.data;
+      final phone=gym?['contact_phone']?.toString().trim()??'';
+      return Card(child:ListTile(
+        leading:const Icon(Icons.location_city),
+        title:Text(gym?['gym_name']?.toString()??'Spor salonu'),
+        subtitle:Text(phone.isEmpty?'Salon telefon numarası henüz eklenmedi.':phone),
+        trailing:phone.isEmpty?null:IconButton(tooltip:'Salonu ara',onPressed:()=>_callGym(phone),icon:const Icon(Icons.call)),
+        onTap:phone.isEmpty?null:()=>_callGym(phone),
+      ));
+    }),
     const Divider(height:32),Text('Üyeliklerim',style:Theme.of(context).textTheme.titleLarge),
     FutureBuilder<List<Map<String,dynamic>>>(future:_memberships,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Üyelik kaydı bulunamadı.'));return Column(children:rows.map((m){final p=m['membership_packages'] as Map? ?? {};return ListTile(leading:const Icon(Icons.card_membership),title:Text(p['name'] as String? ?? 'Üyelik'),subtitle:Text('Bitiş: ${m['ends_at']} • ${m['status']}'));}).toList());}),
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
