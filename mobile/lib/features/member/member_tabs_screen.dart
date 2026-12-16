@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'member_home_screen.dart';
 import 'member_workout_screen.dart';
 import 'member_nutrition_screen.dart';
+import 'member_calendar_screen.dart';
 
 class MemberTabsScreen extends StatefulWidget {
   const MemberTabsScreen({super.key});
@@ -14,7 +15,7 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
     MemberHomeScreen(),
     MemberWorkoutScreen(),
     MemberNutritionScreen(),
-    _ComingSoonPage(title: 'Takvim', icon: Icons.calendar_month),
+    MemberCalendarScreen(),
     _ComingSoonPage(title: 'Profil', icon: Icons.person_outline),
   ];
   @override
