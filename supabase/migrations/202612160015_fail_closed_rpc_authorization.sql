@@ -177,7 +177,7 @@ create or replace function public.complete_member_onboarding(
   p_health_answers jsonb,p_health_consent boolean,p_kvkk_version text,p_signed_name text
 )
 returns void language plpgsql security definer set search_path=''
-as $
+as $$
 declare
   v_member_id uuid := (select auth.uid());
   current_notice_version text;
