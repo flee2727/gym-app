@@ -13,6 +13,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
   final _phone = TextEditingController();
   final _capacity = TextEditingController();
   final _freezeDays = TextEditingController();
+  final _kvkkNotice = TextEditingController();
+  final _kvkkVersion = TextEditingController(text: 'v1');
   bool _loading = true;
   bool _saving = false;
   String? _rowId;
@@ -22,6 +24,7 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
   @override
   void dispose() {
     _name.dispose(); _phone.dispose(); _capacity.dispose(); _freezeDays.dispose();
+    _kvkkNotice.dispose(); _kvkkVersion.dispose();
     super.dispose();
   }
 
@@ -29,7 +32,7 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
     setState(() => _loading = true);
     try {
       final rows = await _client.from('gym_settings')
-          .select('id,gym_name,contact_phone,capacity,freeze_limit_days')
+          .select('id,gym_name,contact_phone,capacity,freeze_limit_days,kvkk_notice,kvkk_notice_version')
           .order('created_at').limit(1);
       if (rows.isNotEmpty) {
         final row = rows.first;
@@ -38,14 +41,18 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         _phone.text = row['contact_phone'] as String? ?? '';
         _capacity.text = row['capacity'].toString();
         _freezeDays.text = row['freeze_limit_days'].toString();
+        _kvkkNotice.text = row['kvkk_notice'] as String? ?? '';
+        _kvkkVersion.text = row['kvkk_notice_version'] as String? ?? 'v1';
       } else {
         _name.text = 'Gym App';
         _phone.clear();
         _capacity.text = '100';
         _freezeDays.text = '30';
+        _kvkkNotice.clear();
+        _kvkkVersion.text = 'v1';
       }
     } catch (_) {
-      if (mounted) _message('Salon ayarları yüklenemedi. Stage 12 migration durumunu kontrol edin.');
+      if (mounted) _message('Salon ayarları yüklenemedi. Gerekli migration durumunu kontrol edin.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -55,6 +62,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
     final capacity = int.tryParse(_capacity.text);
     final freezeDays = int.tryParse(_freezeDays.text);
     final phone = _phone.text.trim();
+    final notice = _kvkkNotice.text.trim();
+    final noticeVersion = _kvkkVersion.text.trim();
     if (_name.text.trim().isEmpty || capacity == null || capacity < 1 ||
         freezeDays == null || freezeDays < 0) {
       _message('Salon adı, pozitif kapasite ve geçerli dondurma sınırı girin.');
@@ -64,6 +73,11 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
       _message('Geçerli bir salon telefon numarası girin.');
       return;
     }
+    if (notice.isNotEmpty && (notice.length < 100 || notice.length > 20000 ||
+        noticeVersion.isEmpty || noticeVersion.length > 32)) {
+      _message('KVKK metni en az 100 karakter olmalı; sürüm 1–32 karakter olmalı.');
+      return;
+    }
     setState(() => _saving = true);
     try {
       final values = {
@@ -71,6 +85,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         'contact_phone': phone.isEmpty ? null : phone,
         'capacity': capacity,
         'freeze_limit_days': freezeDays,
+        'kvkk_notice': notice.isEmpty ? null : notice,
+        'kvkk_notice_version': noticeVersion.isEmpty ? 'v1' : noticeVersion,
       };
       if (_rowId == null) {
         final row = await _client.from('gym_settings').insert(values).select('id').single();
@@ -114,6 +130,24 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         TextField(controller: _capacity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Aynı anda maksimum kişi kapasitesi', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(controller: _freezeDays, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Üyelik dondurma üst sınırı (gün)', border: OutlineInputBorder())),
+        const Divider(height: 32),
+        Text('KVKK aydınlatma metni', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 6),
+        const Text('İşletmenin gerçek veri sorumlusu bilgilerini, veri işleme amaçlarını, hukuki sebepleri, saklama sürelerini ve başvuru yöntemlerini içeren hukukçu onaylı metni buraya ekleyin. Örnek metin yerine kendi metninizi kullanın.'),
+        const SizedBox(height: 12),
+        TextField(controller: _kvkkVersion, decoration: const InputDecoration(labelText: 'Metin sürümü', hintText: 'v1.0', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _kvkkNotice,
+          minLines: 8,
+          maxLines: 16,
+          decoration: const InputDecoration(
+            labelText: 'KVKK aydınlatma metni',
+            hintText: 'İşletmenizin onaylı KVKK aydınlatma metnini buraya yapıştırın.',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
         const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: _saving ? null : _save,
