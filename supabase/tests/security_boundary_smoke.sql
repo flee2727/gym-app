@@ -42,6 +42,11 @@ begin
   if has_column_privilege('authenticated','public.profiles','birth_date','SELECT') then
     raise exception 'Birth date must not be exposed through the general profile directory';
   end if;
+  if has_column_privilege('authenticated','public.profiles','role','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','birth_date','UPDATE')
+     or has_table_privilege('authenticated','public.profiles','INSERT') then
+    raise exception 'Members must not update profile roles or directly create profiles';
+  end if;
   if has_function_privilege('anon','public.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE') then
     raise exception 'Anonymous users must not execute member onboarding RPC';
   end if;
@@ -156,7 +161,8 @@ begin
   end if;
 
   -- Every client-facing read path must have SQL privileges as well as an RLS policy.
-  if not has_table_privilege('authenticated','public.profiles','SELECT')
+  if not has_column_privilege('authenticated','public.profiles','id','SELECT')
+     or not has_column_privilege('authenticated','public.profiles','full_name','SELECT')
      or not has_table_privilege('authenticated','public.memberships','SELECT')
      or not has_table_privilege('authenticated','public.membership_packages','SELECT')
      or not has_table_privilege('authenticated','public.freeze_requests','SELECT')
