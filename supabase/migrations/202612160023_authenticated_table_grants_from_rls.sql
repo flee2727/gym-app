@@ -74,6 +74,9 @@ grant select (id, full_name, phone, role, avatar_url, created_at, updated_at)
 grant update (full_name, phone, avatar_url)
   on table public.profiles to authenticated;
 
+-- Remove non-application privileges that bypass row-level access checks or alter schema objects.
+revoke maintain, references, trigger, truncate on all tables in schema public from anon, authenticated;
+
 -- Preserve the explicit RPC-only boundary even if an earlier grant existed.
 revoke insert, update, delete on table
   public.consents,
