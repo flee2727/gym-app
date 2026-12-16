@@ -15,6 +15,7 @@ declare
   freeze_start timestamptz;
   freeze_end timestamptz;
   next_status public.freeze_request_status;
+  local_day date:=(now() at time zone 'Europe/Istanbul')::date;
 begin
   if (select auth.uid()) is null or not public.is_owner() then
     raise exception 'Owner role required' using errcode='42501';
@@ -30,6 +31,7 @@ begin
                     else 'rejected'::public.freeze_request_status end;
 
   if approve_request then
+    if request_row.starts_on<local_day then raise exception 'Past freeze dates cannot be approved'; end if;
     freeze_days:=request_row.ends_on-request_row.starts_on+1;
     select gs.freeze_limit_days into allowed_days
     from public.gym_settings gs order by gs.created_at limit 1;
