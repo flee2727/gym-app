@@ -112,3 +112,12 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Çıkış işlemi de yetkili resepsiyon/işletme hesabı tarafından sunucu RPC'si üzerinden kaydedilir. Resepsiyonun check-in tablosuna doğrudan INSERT/UPDATE yetkisi kaldırılmıştır.
 - QR doğrulaması bu panelde henüz yer almaz; Gymsoft entegrasyonu ayrıca doğrulanacaktır.
 - Canlı veritabanına uygulamadan önce yedek ve Stage 1–7 migration sırası kontrol edilmelidir.
+
+
+## Stage 8 – grup dersi katılım takibi
+
+- `202612160008_group_class_attendance.sql` Stage 1–7 sonrasında uygulanmalıdır.
+- İşletme, resepsiyon ve ilgili dersin atanmış eğitmeni rezervasyon listesini görüntüleyebilir.
+- Yetkili personel rezervasyonu **Katıldı** veya **Katılmadı** olarak işaretleyebilir. Üye kendi rezervasyonunu iptal etme yetkisini korur.
+- Katılım değişikliği sunucu tarafında yetki kontrolü yapan `mark_group_class_attendance` RPC'si üzerinden yürür ve `audit_log` tablosuna kaydedilir.
+- Grup dersi katılım ekranı işletme operasyonları panelinden açılır. Stage 8 henüz canlı Supabase'e uygulanmamıştır.
