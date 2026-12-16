@@ -266,7 +266,11 @@ for update to authenticated
 using (public.is_owner())
 with check (public.is_owner());
 
--- Gym settings are readable by signed-in users; only owner may change them.\ncreate policy gym_settings_select_authenticated on public.gym_settings for select to authenticated using (true);\ncreate policy gym_settings_owner_manage on public.gym_settings for all to authenticated using (public.is_owner()) with check (public.is_owner());\n\n-- Packages are visible to signed-in users; only owner manages them.
+-- Gym settings are readable by signed-in users; only owner may change them.
+create policy gym_settings_select_authenticated on public.gym_settings for select to authenticated using (true);
+create policy gym_settings_owner_manage on public.gym_settings for all to authenticated using (public.is_owner()) with check (public.is_owner());
+
+-- Packages are visible to signed-in users; only owner manages them.
 create policy packages_select_authenticated on public.membership_packages
 for select to authenticated using (true);
 create policy packages_owner_manage on public.membership_packages
@@ -366,7 +370,7 @@ create or replace function public.get_gym_occupancy()
 returns integer
 language sql stable security definer
 set search_path = ''
-as $
+as $$
   select case
     when coalesce((select gs.capacity from public.gym_settings gs order by gs.created_at limit 1), 0) <= 0 then null
     else least(100, round(
@@ -374,7 +378,7 @@ as $
       / (select gs.capacity::numeric from public.gym_settings gs order by gs.created_at limit 1)
     )::integer)
   end
-$;
+$$;
 revoke all on function public.get_gym_occupancy() from public;
 grant execute on function public.get_gym_occupancy() to authenticated;
 
