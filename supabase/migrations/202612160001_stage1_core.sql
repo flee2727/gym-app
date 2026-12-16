@@ -54,6 +54,16 @@ create table public.membership_packages (
   updated_at timestamptz not null default now()
 );
 
+create table public.gym_settings (
+  id uuid primary key default gen_random_uuid(),
+  gym_name text not null default 'Gym App',
+  capacity integer not null default 100 check (capacity > 0),
+  opening_hours jsonb not null default '{}'::jsonb,
+  freeze_limit_days integer not null default 30 check (freeze_limit_days >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table public.memberships (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references public.profiles(id) on delete restrict,
@@ -152,7 +162,7 @@ do $$
 declare t text;
 begin
   foreach t in array array[
-    'profiles','membership_packages','memberships','checkins','qr_tokens',
+    'profiles','membership_packages','memberships','checkins','qr_tokens','gym_settings',
     'health_forms','consents','contracts'
   ] loop
     execute format(
@@ -226,6 +236,7 @@ for each row execute function public.protect_profile_role();
 alter table public.profiles enable row level security;
 alter table public.membership_packages enable row level security;
 alter table public.memberships enable row level security;
+alter table public.gym_settings enable row level security;
 alter table public.checkins enable row level security;
 alter table public.qr_tokens enable row level security;
 alter table public.health_forms enable row level security;
@@ -255,7 +266,7 @@ for update to authenticated
 using (public.is_owner())
 with check (public.is_owner());
 
--- Packages are visible to signed-in users; only owner manages them.
+-- Gym settings are readable by signed-in users; only owner may change them.\ncreate policy gym_settings_select_authenticated on public.gym_settings for select to authenticated using (true);\ncreate policy gym_settings_owner_manage on public.gym_settings for all to authenticated using (public.is_owner()) with check (public.is_owner());\n\n-- Packages are visible to signed-in users; only owner manages them.
 create policy packages_select_authenticated on public.membership_packages
 for select to authenticated using (true);
 create policy packages_owner_manage on public.membership_packages
