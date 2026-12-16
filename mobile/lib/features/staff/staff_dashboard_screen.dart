@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class StaffDashboardScreen extends StatefulWidget {
+  const StaffDashboardScreen({super.key, required this.role});
+  final String role;
+  @override
+  State<StaffDashboardScreen> createState() => _StaffDashboardScreenState();
+}
+
+class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
+  late Future<List<Map<String, dynamic>>> _students;
+  final _programName = TextEditingController();
+  String? _selectedMember;
+  bool _saving = false;
+
+  bool get _isPt => widget.role == 'pt';
+
+  @override
+  void initState() {
+    super.initState();
+    _students = _loadStudents();
+  }
+
+  @override
+  void dispose() {
+    _programName.dispose();
+    super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadStudents() async {
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser!.id;
+    final assignments = await client.from('pt_assignments')
+      .select('member_id')
+      .eq('staff_id', userId)
+      .eq('staff_role', widget.role)
+      .eq('active', true);
+    final ids = assignments.map((row) => row['member_id'] as String).toList();
+    if (ids.isEmpty) return [];
+    final profiles = await client.from('profiles')
+      .select('id,full_name,phone')
+      .inFilter('id', ids)
+      .order('full_name');
+    return List<Map<String, dynamic>>.from(profiles);
+  }
+
+  Future<void> _createProgram() async {
+    final memberId = _selectedMember;
+    if (memberId == null || _programName.text.trim().isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      final client = Supabase.instance.client;
+      final program = await client.from('workout_programs').insert({
+        'pt_id': client.auth.currentUser!.id,
+        'member_id': memberId,
+        'name': _programName.text.trim(),
+      }).select('id').single();
+      await client.from('workout_days').insert({
+        'program_id': program['id'],
+        'day_number': 1,
+        'title': '1. Gün',
+      });
+      _programName.clear();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Antrenman programı oluşturuldu. Egzersizleri sonraki ekranda ekleyebilirsin.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Program oluşturulamadı. PT atamasını ve veritabanı migration durumunu kontrol et.')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadMeals(String memberId) async {
+    final rows = await Supabase.instance.client.from('meals')
+      .select('id,meal_type,description,eaten_at')
+      .eq('member_id', memberId)
+      .order('eaten_at', ascending: false)
+      .limit(20);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(_isPt ? 'PT paneli' : 'Diyetisyen paneli'),
+      actions: [IconButton(
+        tooltip: 'Çıkış yap',
+        onPressed: () => Supabase.instance.client.auth.signOut(),
+        icon: const Icon(Icons.logout),
+      )],
+    ),
+    body: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _students,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return const Center(child: Text('Öğrenci listesi yüklenemedi. Atamaları kontrol et.'));
+        final students = snapshot.data ?? [];
+        if (students.isEmpty) return const Center(child: Text('Henüz sana atanmış öğrenci yok.'));
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          Text(_isPt ? 'Öğrencilerim' : 'Danışanlarım', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 12),
+          if (_isPt) ...[
+            DropdownButtonFormField<String>(
+              value: _selectedMember,
+              decoration: const InputDecoration(labelText: 'Öğrenci seç', border: OutlineInputBorder()),
+              items: students.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text(s['full_name'] as String))).toList(),
+              onChanged: (v) => setState(() => _selectedMember = v),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _programName, decoration: const InputDecoration(labelText: 'Program adı', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _saving ? null : _createProgram,
+              icon: const Icon(Icons.add),
+              label: Text(_saving ? 'Kaydediliyor...' : 'Program oluştur'),
+            ),
+            const Divider(height: 28),
+          ],
+          ...students.map((student) => Card(
+            child: ExpansionTile(
+              leading: const CircleAvatar(child: Icon(Icons.person)),
+              title: Text(student['full_name'] as String? ?? 'Üye'),
+              subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
+              children: [
+                if (!_isPt)
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _loadMeals(student['id'] as String),
+                    builder: (context, meals) {
+                      if (meals.connectionState != ConnectionState.done) return const Padding(
+                        padding: EdgeInsets.all(16), child: CircularProgressIndicator());
+                      if (meals.hasError) return const ListTile(title: Text('Beslenme kayıtları yüklenemedi.'));
+                      final rows = meals.data ?? [];
+                      if (rows.isEmpty) return const ListTile(title: Text('Henüz öğün kaydı yok.'));
+                      return Column(children: rows.map((meal) => ListTile(
+                        leading: const Icon(Icons.restaurant),
+                        title: Text(meal['meal_type'] as String),
+                        subtitle: Text(meal['description'] as String),
+                      )).toList());
+                    },
+                  )
+                else
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: Supabase.instance.client.from('workout_programs')
+                      .select('id,name,active,created_at')
+                      .eq('member_id', student['id'])
+                      .order('created_at', ascending: false),
+                    builder: (context, programs) {
+                      if (programs.connectionState != ConnectionState.done) return const Padding(
+                        padding: EdgeInsets.all(16), child: CircularProgressIndicator());
+                      final rows = programs.data ?? [];
+                      if (rows.isEmpty) return const ListTile(title: Text('Henüz program oluşturulmamış.'));
+                      return Column(children: rows.map((p) => ListTile(
+                        leading: const Icon(Icons.fitness_center),
+                        title: Text(p['name'] as String),
+                        subtitle: Text((p['active'] == true) ? 'Aktif program' : 'Pasif program'),
+                      )).toList());
+                    },
+                  ),
+              ],
+            ),
+          )),
+        ]);
+      },
+    ),
+  );
+}
