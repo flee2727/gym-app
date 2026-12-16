@@ -1,0 +1,2 @@
+-- Intentionally empty for the MVP skeleton.
+-- Add non-sensitive reference data in a later migration.
