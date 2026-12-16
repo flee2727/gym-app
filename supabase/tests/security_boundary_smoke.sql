@@ -187,4 +187,12 @@ begin
     raise exception 'An RPC-only write boundary was weakened by table grants';
   end if;
 
-end;$$;
+  if has_table_privilege('anon','public.profiles','TRUNCATE')
+     or has_table_privilege('authenticated','public.profiles','TRUNCATE')
+     or has_table_privilege('anon','public.profiles','MAINTAIN')
+     or has_table_privilege('authenticated','public.profiles','MAINTAIN') then
+    raise exception 'Client roles must not have maintenance or truncate privileges';
+  end if;
+
+end;
+$$;
