@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/member/member_home_screen.dart';
+import 'features/onboarding/onboarding_repository.dart';
+import 'features/onboarding/onboarding_screen.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({super.key});
@@ -45,11 +47,20 @@ class _AppGate extends StatelessWidget {
       stream: client.auth.onAuthStateChange,
       initialData: AuthState(AuthChangeEvent.initialSession, client.auth.currentSession),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
         final session = snapshot.data?.session ?? client.auth.currentSession;
-        return session == null ? const AuthScreen() : const MemberHomeScreen();
+        if (session == null) return const AuthScreen();
+        return FutureBuilder<bool>(
+          future: OnboardingRepository(client).isComplete(),
+          builder: (context, onboarding) {
+            if (onboarding.connectionState != ConnectionState.done) {
+              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            }
+            if (onboarding.hasError) {
+              return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
+            }
+            return onboarding.data == true ? const MemberHomeScreen() : const OnboardingScreen();
+          },
+        );
       },
     );
   }
