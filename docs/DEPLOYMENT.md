@@ -121,3 +121,11 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Yetkili personel rezervasyonu **Katıldı** veya **Katılmadı** olarak işaretleyebilir. Üye kendi rezervasyonunu iptal etme yetkisini korur.
 - Katılım değişikliği sunucu tarafında yetki kontrolü yapan `mark_group_class_attendance` RPC'si üzerinden yürür ve `audit_log` tablosuna kaydedilir.
 - Grup dersi katılım ekranı işletme operasyonları panelinden açılır. Stage 8 henüz canlı Supabase'e uygulanmamıştır.
+
+
+## Grup dersleri yönetimi
+
+- İşletme panelindeki **Grup dersleri** ekranı yöneticinin ders eklemesini, mevcut dersin adını/açıklamasını/tarih-saatini/kontenjanını düzenlemesini ve dersi yayından kaldırıp yeniden yayınlamasını sağlar.
+- Ayrı eğitmen atama veya eğitmen programı yönetim modülü kapsamda değildir.
+- Yayından kaldırılan ders üyelere yeni rezervasyon için gösterilmez; geçmiş rezervasyon ve katılım kayıtları korunur.
+- Katılım takibi ayrı ekrandadır ve yalnızca rezervasyon durumlarını yönetir.
