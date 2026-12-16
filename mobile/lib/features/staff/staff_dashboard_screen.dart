@@ -97,58 +97,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     }
   }
 
-  Future<void> _editNutritionRules(String memberId, String memberName) async {
-    final calories = TextEditingController();
-    final restrictions = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('$memberName için beslenme hedefi'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: calories, keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Günlük hedef kalori (isteğe bağlı)')),
-          const SizedBox(height: 10),
-          TextField(controller: restrictions, maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Beslenme notları / kısıtlamalar')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Kaydet')),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      try {
-        final client = Supabase.instance.client;
-        await client.from('ai_rules').upsert({
-          'staff_id': client.auth.currentUser!.id,
-          'member_id': memberId,
-          'target_calories': int.tryParse(calories.text),
-          'restrictions': restrictions.text.trim(),
-          'comment_tone': 'supportive',
-        }, onConflict: 'staff_id,member_id');
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Beslenme hedefleri kaydedildi.')),
-        );
-      } catch (_) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hedef kaydedilemedi. Diyetisyen atamasını kontrol et.')),
-        );
-      }
-    }
-    calories.dispose();
-    restrictions.dispose();
-  }
-
-  Future<List<Map<String, dynamic>>> _loadMeals(String memberId) async {
-    final rows = await Supabase.instance.client.from('meals')
-      .select('id,meal_type,description,eaten_at')
-      .eq('member_id', memberId)
-      .order('eaten_at', ascending: false)
-      .limit(20);
-    return List<Map<String, dynamic>>.from(rows);
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -241,32 +189,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         label: const Text('Kişiye özel beslenme planı oluştur'),
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _editNutritionRules(student['id'] as String, student['full_name'] as String? ?? 'Danışan'),
-                        icon: const Icon(Icons.tune),
-                        label: const Text('Beslenme hedeflerini düzenle'),
-                      ),
-                    ),
-                  ),
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _loadMeals(student['id'] as String),
-                    builder: (context, meals) {
-                      if (meals.connectionState != ConnectionState.done) return const Padding(
-                        padding: EdgeInsets.all(16), child: CircularProgressIndicator());
-                      if (meals.hasError) return const ListTile(title: Text('Beslenme kayıtları yüklenemedi.'));
-                      final rows = meals.data ?? [];
-                      if (rows.isEmpty) return const ListTile(title: Text('Henüz öğün kaydı yok.'));
-                      return Column(children: rows.map((meal) => ListTile(
-                        leading: const Icon(Icons.restaurant),
-                        title: Text(meal['meal_type'] as String),
-                        subtitle: Text(meal['description'] as String),
-                      )).toList());
-                    },
                   ),
                 ] else
                   FutureBuilder<List<Map<String, dynamic>>>(
