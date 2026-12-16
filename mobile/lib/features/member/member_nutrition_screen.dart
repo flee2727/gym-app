@@ -61,7 +61,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
         const SizedBox(height:10),Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
         FutureBuilder<int>(future:_water,builder:(c,s)=>Text('${((s.data??0)/1000).toStringAsFixed(2)} / 2.00 L',style:Theme.of(context).textTheme.headlineMedium)),
         const SizedBox(height:8),Wrap(spacing:8,children:[250,500].map((ml)=>OutlinedButton.icon(onPressed:_busy?null:()=>_addWater(ml),icon:const Icon(Icons.water_drop),label:Text('+$ml ml'))).toList())
-      ]),
+      ])),
       const SizedBox(height:12),
       Text('Diyetisyenimin planı',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       FutureBuilder<List<Map<String,dynamic>>>(future:_plans,builder:(c,s){
