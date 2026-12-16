@@ -321,3 +321,37 @@ begin
   end if;
 end;
 $$;
+
+
+-- Platform owner application review must be JWT-claim gated and cannot be called anonymously.
+do $$
+begin
+  if has_function_privilege('anon','public.platform_admin_list_owner_applications()','EXECUTE')
+     or has_function_privilege('anon','public.platform_admin_review_owner_application(uuid,text,text)','EXECUTE') then
+    raise exception 'Anonymous users must not call platform owner-review RPCs';
+  end if;
+  if not has_function_privilege('authenticated','public.platform_admin_list_owner_applications()','EXECUTE')
+     or not has_function_privilege('authenticated','public.platform_admin_review_owner_application(uuid,text,text)','EXECUTE') then
+    raise exception 'Authenticated callers must reach claim-checked review RPCs';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='platform_admin_list_owner_applications'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%platform_admin%'
+      and pg_get_functiondef(p.oid) like '%auth.uid()%'
+  ) then
+    raise exception 'Application listing must enforce the trusted platform_admin JWT claim';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='platform_admin_review_owner_application'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%platform_admin%'
+      and pg_get_functiondef(p.oid) like '%FOR UPDATE%'
+      and pg_get_functiondef(p.oid) like '%email_confirmed_at%'
+  ) then
+    raise exception 'Owner review must enforce admin claim, pending row lock and verified email';
+  end if;
+end;
+$$;

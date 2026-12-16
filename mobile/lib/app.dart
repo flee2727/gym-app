@@ -12,6 +12,7 @@ import 'features/staff/staff_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/reception/reception_dashboard_screen.dart';
+import 'features/platform_admin/platform_admin_screen.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({super.key});
@@ -50,6 +51,10 @@ class _AppGate extends StatelessWidget {
         }
         final session = snapshot.data?.session ?? client.auth.currentSession;
         if (session == null) return const AuthScreen();
+        if (session.user.appMetadata['platform_admin'] == true ||
+            session.user.appMetadata['platform_admin'] == 'true') {
+          return const PlatformAdminScreen();
+        }
         return FutureBuilder<Map<String, dynamic>?>(
           future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
           builder: (context, profile) {
@@ -64,9 +69,7 @@ class _AppGate extends StatelessWidget {
             if (role == 'pt' || role == 'dietitian') {
               return StaffDashboardScreen(role: role!);
             }
-            if (role == 'reception') {
-              return const ReceptionDashboardScreen();
-            }
+            if (role == 'reception') return const ReceptionDashboardScreen();
             return FutureBuilder<bool>(
               future: OnboardingRepository(client).isComplete(),
               builder: (context, onboarding) {
