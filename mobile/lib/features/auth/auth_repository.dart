@@ -5,6 +5,9 @@ const mobileAuthRedirect = 'h2hfitness://login-callback/';
 class AuthRepository {
   AuthRepository(this._client);
   final SupabaseClient _client;
+
+  static bool passwordRecoveryPending = false;
+
   Stream<AuthState> get authChanges => _client.auth.onAuthStateChange;
   Session? get currentSession => _client.auth.currentSession;
 
@@ -28,4 +31,9 @@ class AuthRepository {
     email.trim(),
     redirectTo: mobileAuthRedirect,
   );
+
+  Future<void> updatePassword(String password) async {
+    await _client.auth.updateUser(UserAttributes(password: password));
+    passwordRecoveryPending = false;
+  }
 }
