@@ -113,7 +113,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               FilledButton.icon(
                 onPressed: !valid ? null : () async {
                   try {
-                    await _client.from('checkins').insert({'member_id': id});
+                    await _client.rpc('reception_checkin', params: {'target_member': id});
                     if (sheetContext.mounted) Navigator.pop(sheetContext);
                     if (mounted) _message('Giriş kaydedildi.');
                   } catch (_) { if (mounted) _message('Giriş kaydedilemedi. Tekrar kontrol edin.'); }
@@ -124,7 +124,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               FilledButton.icon(
                 onPressed: () async {
                   try {
-                    await _client.from('checkins').update({'checked_out_at': DateTime.now().toUtc().toIso8601String()}).eq('id', checkin['id']);
+                    await _client.rpc('reception_checkout', params: {'target_checkin': checkin['id']});
                     if (sheetContext.mounted) Navigator.pop(sheetContext);
                     if (mounted) _message('Çıkış kaydedildi.');
                   } catch (_) { if (mounted) _message('Çıkış kaydedilemedi. Tekrar kontrol edin.'); }
