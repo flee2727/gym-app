@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
+import 'dietitian_plan_history_screen.dart';
+import 'pt_member_progress_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -210,6 +212,22 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Align(
                       alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => DietitianPlanHistoryScreen(
+                            memberId: student['id'] as String,
+                            memberName: student['full_name'] as String? ?? 'Danışan',
+                          ),
+                        )),
+                        icon: const Icon(Icons.history),
+                        label: const Text('Beslenme planı geçmişi'),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
                       child: FilledButton.icon(
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => DietitianPlanEditorScreen(
@@ -266,6 +284,22 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                       )).toList());
                     },
                   ),
+                if (_isPt) Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => PtMemberProgressScreen(
+                          memberId: student['id'] as String,
+                          memberName: student['full_name'] as String? ?? 'Üye',
+                        ),
+                      )),
+                      icon: const Icon(Icons.insights),
+                      label: const Text('Gelişim ve ölçüm takibi'),
+                    ),
+                  ),
+                ),
                 if (_isPt) FutureBuilder<List<Map<String, dynamic>>>(
                   future: Supabase.instance.client.from('workout_logs')
                     .select('performed_at,set_number,reps,weight,exercises(name)')
