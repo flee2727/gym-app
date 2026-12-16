@@ -1,0 +1,4 @@
+project_id = "gym-app"
+
+[functions.qr-gateway]
+verify_jwt = false
