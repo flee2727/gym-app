@@ -1,4 +1,4 @@
-name: Flutter CI
+name: Flutter CI and Android APK
 
 on:
   push:
@@ -13,22 +13,52 @@ permissions:
 jobs:
   flutter:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobile
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
+      - name: Prepare Android runner project
+        run: |
+          flutter create --platforms=android --org com.gymapp --project-name gym_app /tmp/gym_app
+          cp -R mobile/lib /tmp/gym_app/
+          cp -R mobile/assets /tmp/gym_app/
+          cp mobile/pubspec.yaml /tmp/gym_app/pubspec.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/gym_app/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/gym_app/analysis_options.yaml
+          if [ -d mobile/test ]; then cp -R mobile/test /tmp/gym_app/; fi
+
       - name: Install dependencies
+        working-directory: /tmp/gym_app
         run: flutter pub get
+
       - name: Analyze
+        working-directory: /tmp/gym_app
         run: flutter analyze --no-pub
+
       - name: Run tests
+        working-directory: /tmp/gym_app
         run: flutter test --no-pub
+
       - name: Build Android debug APK
-        run: flutter build apk --debug --no-pub
+        working-directory: /tmp/gym_app
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build apk --debug --no-pub \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-app-debug-apk
+          path: /tmp/gym_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
