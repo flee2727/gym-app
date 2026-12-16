@@ -101,6 +101,12 @@ begin
   end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_get_health_form' and p.prosecdef
+  ) then
+    raise exception 'Audited owner health-form RPC is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='member_request_pt_appointment' and p.prosecdef
   ) then
     raise exception 'PT appointment request RPC must be SECURITY DEFINER';
