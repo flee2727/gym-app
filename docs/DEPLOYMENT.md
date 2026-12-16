@@ -60,3 +60,12 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Egzersiz kataloğu ortak hareket listesidir; bu katalog bir hazır antrenman programı değildir. Program yapısı ve egzersiz seçimi PT tarafından danışana özel oluşturulur.
 - Üye Takvim sekmesinden kendisine atanmış PT'den 60 dakikalık birebir seans talep edebilir. Talep PT panelindeki **Birebir PT randevuları** ekranına düşer; PT onaylayabilir, reddedebilir veya tamamlandı olarak işaretleyebilir.
 - Randevu ve kişisel program akışları Stage 1–3 veritabanı migration'larının uygulanmasını ve PT atamalarının oluşturulmasını gerektirir.
+
+
+## Stage 4 – bireysel diyetisyen planları
+
+- `202612160004_individual_nutrition_plans.sql` migration'ı uygulanmalıdır.
+- Diyetisyen, yalnızca kendisine aktif atanmış danışanı seçerek beslenme planı oluşturur. Plan adı, genel not, öğün türü, öğün içeriği ve isteğe bağlı makro/kalori değerlerini belirler.
+- Plan ve öğünleri yalnızca ilgili danışana atanır. Üye Beslenme ekranında kendisine atanmış aktif planları görür.
+- Genel bir hazır beslenme programı kataloğu yoktur. Öğün önerileri diyetisyen tarafından danışana özel hazırlanır.
+- Kalori ve makro alanları bilgilendirme/planlama girdileridir; uygulama tıbbi teşhis veya tedavi önerisi üretmez. Sağlık durumuna göre planlama yetkin sağlık profesyonelinin sorumluluğundadır.
