@@ -5,6 +5,7 @@ import 'core/config/app_config.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/member/member_tabs_screen.dart';
 import 'features/owner/owner_dashboard_screen.dart';
+import 'features/staff/staff_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/onboarding_screen.dart';
 
@@ -61,8 +62,11 @@ class _AppGate extends StatelessWidget {
             }
             final role = profile.data!['role'] as String?;
             if (role == 'owner') return const OwnerDashboardScreen();
-            if (role == 'pt' || role == 'dietitian' || role == 'reception') {
-              return const Scaffold(body: Center(child: Text('Personel paneli sonraki geliştirme aşamasında.')));
+            if (role == 'pt' || role == 'dietitian') {
+              return StaffDashboardScreen(role: role!);
+            }
+            if (role == 'reception') {
+              return const Scaffold(body: Center(child: Text('Resepsiyon paneli sonraki geliştirme aşamasında.')));
             }
             return FutureBuilder<bool>(
               future: OnboardingRepository(client).isComplete(),
