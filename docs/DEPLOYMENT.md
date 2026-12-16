@@ -221,3 +221,11 @@ Stage 1–14 migration'ları sırayla uygulanmalıdır. Bu depodaki migration do
 - RLS yalnızca bildirimin alıcısına okuma izni verir; okundu bilgisi de alıcı kimliği kontrol edilen RPC ile değiştirilir.
 - Grup dersi rezervasyonu/katılımı, PT randevu talebi/durum değişikliği ve zamanlanmış üyelik hatırlatmaları kuyrukta oluştuğunda uygulama içi kutuda görünür.
 - **Telefon push bildirimi hâlâ ayrı iştir:** FCM cihaz token kaydı ve sunucu teslimat worker'ı bu aşamada eklenmedi. Bu nedenle uygulama içi kutu ile Android push bildirimi birbirinden ayrı değerlendirilmelidir.
+
+
+## Stage 18 – üyelik bitiş hatırlatmalarının zamanlanması
+
+- `202612160018_membership_reminder_schedule.sql` Stage 1–17 sonrasında uygulanmalıdır.
+- Migration, Supabase projesinde `pg_cron` etkinse üyelik hatırlatma üretimini 15 dakikada bir çalışacak şekilde zamanlar. Aynı isimdeki eski görev varsa yenisiyle değiştirilir.
+- `pg_cron` etkin değilse migration hata vermez; Supabase Dashboard üzerinden eklentiyi etkinleştirip `public.enqueue_membership_reminders()` fonksiyonunu 15 dakikada bir çağıran `gym-membership-reminders` görevini tanımlayın.
+- Bu zamanlama yalnızca bildirimleri uygulama içi kuyruğa ekler. Android push teslimatı için FCM token kayıt ve teslimat worker'ı ayrıca gereklidir.
