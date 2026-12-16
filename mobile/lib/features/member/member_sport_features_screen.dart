@@ -81,62 +81,64 @@ class DevelopmentCenterScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('GELİŞİM RAPORLARIM')),
     body: FutureBuilder<List<Map<String, dynamic>>>(
-      future: _client.from('body_metrics')
-        .select('recorded_at,weight_kg,body_fat_percent,waist_cm,chest_cm,arm_cm,thigh_cm')
+      future: _client.from('workout_logs')
+        .select('performed_at,reps,set_number,exercise_id')
         .eq('member_id', _memberId)
-        .order('recorded_at', ascending: false)
-        .limit(12)
+        .order('performed_at', ascending: false)
+        .limit(100)
         .then((rows) => List<Map<String, dynamic>>.from(rows)),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Gelişim kayıtları şu anda yüklenemiyor.'));
+        if (snapshot.hasError) return const Center(child: Text('Antrenman gelişimin şu anda yüklenemiyor.'));
         final rows = snapshot.data ?? [];
         if (rows.isEmpty) return const Center(child: Padding(
           padding: EdgeInsets.all(28),
-          child: Text('Henüz ölçüm kaydın yok. PT eğitmenin ölçüm eklediğinde gelişimin burada görünecek.', textAlign: TextAlign.center),
+          child: Text('Henüz antrenman kaydın yok. Tamamladığın setler burada birikerek gelişimini gösterecek.', textAlign: TextAlign.center),
         ));
-        final latest = rows.first;
-        final previous = rows.length > 1 ? rows[1] : null;
-        String value(dynamic v, String suffix) => v == null ? '—' : '${v.toString()} $suffix';
-        Widget metric(String label, dynamic current, dynamic old, String suffix) {
-          final delta = current is num && old is num ? current - old : null;
-          final deltaText = delta == null ? 'İlk kayıt' : '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)} $suffix';
-          return Expanded(child: Card(child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-              const SizedBox(height: 7),
-              Text(value(current, suffix), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(deltaText, style: const TextStyle(color: AppTheme.lime, fontSize: 11)),
-            ]),
-          )));
-        }
+        final activeDays = rows.map((row) {
+          final date = DateTime.tryParse(row['performed_at']?.toString() ?? '')?.toLocal();
+          return date == null ? null : '${date.year}-${date.month}-${date.day}';
+        }).whereType<String>().toSet().length;
         return ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('SON ÖLÇÜMÜN', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const Text('ANTRENMAN İSTATİSTİKLERİN', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 10),
           Row(children: [
-            metric('Ağırlık', latest['weight_kg'], previous?['weight_kg'], 'kg'),
+            Expanded(child: Card(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.calendar_month, color: AppTheme.lime),
+                const SizedBox(height: 8),
+                Text('$activeDays', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                const Text('Aktif antrenman günü', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+              ]),
+            ))),
             const SizedBox(width: 10),
-            metric('Bel', latest['waist_cm'], previous?['waist_cm'], 'cm'),
-          ]),
-          Row(children: [
-            metric('Vücut yağı', latest['body_fat_percent'], previous?['body_fat_percent'], '%'),
-            const SizedBox(width: 10),
-            metric('Göğüs', latest['chest_cm'], previous?['chest_cm'], 'cm'),
+            Expanded(child: Card(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.checklist, color: AppTheme.lime),
+                const SizedBox(height: 8),
+                Text('${rows.length}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                const Text('Son 100 kayıttaki set', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+              ]),
+            ))),
           ]),
           const SizedBox(height: 18),
-          const Text('ÖLÇÜM GEÇMİŞİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const Text('SON ANTRENMAN KAYITLARI', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 8),
-          ...rows.map((row) {
-            final date = DateTime.tryParse(row['recorded_at']?.toString() ?? '')?.toLocal();
-            final label = date == null ? 'Tarih yok' : '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+          ...rows.take(20).map((row) {
+            final date = DateTime.tryParse(row['performed_at']?.toString() ?? '')?.toLocal();
+            final label = date == null ? 'Tarih yok' : '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
             return Card(child: ListTile(
-              leading: const Icon(Icons.monitor_weight_outlined, color: AppTheme.lime),
-              title: Text(label),
-              subtitle: Text('Ağırlık: ${value(row['weight_kg'], 'kg')}  •  Bel: ${value(row['waist_cm'], 'cm')}'),
+              leading: const Icon(Icons.fitness_center, color: AppTheme.lime),
+              title: Text('Set ${row['set_number']} • ${row['reps']} tekrar'),
+              subtitle: Text(label),
             ));
           }),
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text('Bu rapor yalnızca kaydettiğin antrenman etkinliklerini gösterir; performansını başkalarıyla karşılaştırmaz.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+          ),
         ]);
       },
     ),
