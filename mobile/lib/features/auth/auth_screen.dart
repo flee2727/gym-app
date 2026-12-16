@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/access/role_access.dart';
 import 'auth_providers.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -63,11 +64,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           final profile = await Supabase.instance.client.from('profiles')
               .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
           final actualRole = profile?['role'] as String?;
-          if (actualRole == null ||
-              !['member', 'pt', 'dietitian', 'owner', 'reception'].contains(actualRole)) {
+          if (!isSupportedAppRole(actualRole)) {
             throw StateError('Hesap yetkisi doğrulanamadı. Salon yöneticisiyle iletişime geç.');
           }
-          final isStaffRole = ['pt', 'dietitian', 'owner', 'reception'].contains(actualRole);
+          final isStaffRole = isStaffAppRole(actualRole);
           if (_staffLogin != isStaffRole) {
             throw StateError('Giriş türü hesap yetkinle eşleşmiyor. Doğru giriş ekranını kullan.');
           }
