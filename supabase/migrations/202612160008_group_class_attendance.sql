@@ -7,6 +7,20 @@ using (
  or public.current_app_role() = 'reception'::public.app_role
  or exists (select 1 from public.group_classes c where c.id = class_bookings.class_id and c.instructor_id = (select auth.uid()))
 );
+
+-- Instructors may see only the profile rows of members booked into their own classes.
+create policy profiles_select_own_class_roster on public.profiles
+for select to authenticated
+using (
+  exists (
+    select 1
+    from public.class_bookings b
+    join public.group_classes c on c.id = b.class_id
+    where b.member_id = profiles.id
+      and c.instructor_id = (select auth.uid())
+  )
+);
+
 create or replace function public.mark_group_class_attendance(target_booking uuid, attendance_status text)
 returns text language plpgsql security definer set search_path = ''
 as $$
