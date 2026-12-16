@@ -137,6 +137,8 @@ begin
     raise exception 'This PT is not assigned to the member' using errcode='42501';
   end if;
   appointment_end:=appointment_start+interval '60 minutes';
+  perform pg_advisory_xact_lock(hashtextextended('pt:'||target_pt::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('member:'||(select auth.uid())::text,0));
   if not exists(select 1 from public.memberships m
     where m.member_id=(select auth.uid()) and m.status='active'::public.membership_status
       and m.starts_at<=appointment_start and m.ends_at>=appointment_end) then
