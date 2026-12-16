@@ -112,7 +112,7 @@ using (member_id = (select auth.uid()) or pt_id = (select auth.uid()) or public.
 create policy appointments_member_request on public.pt_appointments for insert to authenticated
 with check (
   member_id = (select auth.uid()) and status = 'pending'
-  and public.has_active_assignment(member_id, array['pt']::public.app_role[])
+  and exists (select 1 from public.pt_assignments a where a.staff_id = pt_id and a.member_id = (select auth.uid()) and a.staff_role = 'pt' and a.active)
 );
 create policy appointments_pt_update on public.pt_appointments for update to authenticated
 using (pt_id = (select auth.uid()) and public.has_active_assignment(member_id, array['pt']::public.app_role[]))
