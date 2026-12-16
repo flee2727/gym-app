@@ -218,5 +218,4 @@ begin
   ) then
     raise exception 'Achievement awards must be server-calculated for the signed-in member';
   end if;
-end;
-$;
+end;$$;
