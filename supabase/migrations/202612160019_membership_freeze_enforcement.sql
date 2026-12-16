@@ -27,6 +27,8 @@ begin
     raise exception 'Freeze request has already been reviewed';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended('freeze:'||request_row.member_id::text,0));
+
   next_status:=case when approve_request then 'approved'::public.freeze_request_status
                     else 'rejected'::public.freeze_request_status end;
 
