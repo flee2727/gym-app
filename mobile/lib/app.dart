@@ -3,7 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/config/app_config.dart';
+import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/auth/update_password_screen.dart';
 import 'features/member/member_tabs_screen.dart';
 import 'features/owner/owner_dashboard_screen.dart';
 import 'features/staff/staff_dashboard_screen.dart';
@@ -43,6 +45,9 @@ class _AppGate extends StatelessWidget {
       stream: client.auth.onAuthStateChange,
       initialData: AuthState(AuthChangeEvent.initialSession, client.auth.currentSession),
       builder: (context, snapshot) {
+        if (AuthRepository.passwordRecoveryPending) {
+          return const UpdatePasswordScreen();
+        }
         final session = snapshot.data?.session ?? client.auth.currentSession;
         if (session == null) return const AuthScreen();
         return FutureBuilder<Map<String, dynamic>?>(
