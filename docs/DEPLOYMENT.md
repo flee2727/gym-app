@@ -245,3 +245,10 @@ Stage 1–20 migration'ları sırayla uygulanmalıdır. Bu depodaki migration do
 - `202612160020_legal_document_version_guard.sql` Stage 1–19 sonrasında uygulanmalıdır.
 - KVKK aydınlatma metni veya üyelik sözleşmesi değiştirildiğinde aynı sürüm numarasıyla kaydetme veritabanı trigger'ı tarafından reddedilir.
 - Böylece yalnızca uygulama arayüzüne güvenilmez; metin değişikliği sürüm artışıyla yapılır ve üyeler güncel metni yeniden onaylamak zorunda kalır.
+
+
+## Stage 21 – üyelik bitirme ve yenileme yarış koşulu koruması
+
+- `202612160021_serialized_membership_termination.sql` Stage 1–20 sonrasında uygulanmalıdır.
+- Üyelik atama ve bitirme işlemleri üye başına aynı transaction advisory lock'u kullanır. Eşzamanlı iki yönetici işleminin üyelik durumunu birbiriyle çakıştırması önlenir.
+- Bitirme işlemi de aktör, üyelik ve işlem ayrıntılarıyla audit_log kaydı üretir.
