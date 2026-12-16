@@ -46,4 +46,16 @@ create policy staff_availability_staff_manage on public.staff_availability for a
 using(staff_id=(select auth.uid()) and public.current_app_role() in ('pt'::public.app_role,'dietitian'::public.app_role))
 with check(staff_id=(select auth.uid()) and public.current_app_role() in ('pt'::public.app_role,'dietitian'::public.app_role));
 create policy staff_availability_owner_read on public.staff_availability for select to authenticated using(public.is_owner());
+
+-- Members can identify only staff who have explicitly published active hours.
+create policy profiles_select_published_staff on public.profiles
+for select to authenticated
+using (
+ role in ('pt'::public.app_role,'dietitian'::public.app_role)
+ and exists (
+  select 1 from public.staff_availability a
+  where a.staff_id = profiles.id and a.active
+ )
+);
+
 commit;
