@@ -19,7 +19,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
 
   void _refresh() {
     _staff = _client.from('profiles').select('id,full_name,phone,role')
-      .inFilter('role', ['pt', 'dietitian']).order('full_name')
+      .inFilter('role', ['pt', 'dietitian', 'reception']).order('full_name')
       .then((r) => List<Map<String, dynamic>>.from(r));
     _members = _client.from('profiles').select('id,full_name,phone')
       .eq('role', 'member').order('full_name')
@@ -101,6 +101,86 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _authorizeStaff() async {
+    final members = await _members;
+    if (!mounted) return;
+    if (members.isEmpty) {
+      _message('Önce kişinin üye hesabıyla kayıt olması gerekiyor.');
+      return;
+    }
+    String? memberId = members.first['id'] as String;
+    String role = 'pt';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('Personel hesabını yetkilendir'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Kişi önce normal üye hesabı oluşturur. Salon sahibi bu hesaba personel yetkisi verir.'),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: memberId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Mevcut üye hesabı'),
+            items: members.map((m) => DropdownMenuItem(
+              value: m['id'] as String,
+              child: Text(m['full_name'] as String? ?? 'Üye', overflow: TextOverflow.ellipsis),
+            )).toList(),
+            onChanged: (v) => refresh(() => memberId = v),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: role,
+            decoration: const InputDecoration(labelText: 'Personel yetkisi'),
+            items: const [
+              DropdownMenuItem(value: 'pt', child: Text('Personal Trainer')),
+              DropdownMenuItem(value: 'dietitian', child: Text('Diyetisyen')),
+              DropdownMenuItem(value: 'reception', child: Text('Resepsiyon')),
+            ],
+            onChanged: (v) => refresh(() => role = v ?? 'pt'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yetki ver')),
+        ],
+      )),
+    );
+    if (ok != true || memberId == null) return;
+    setState(() => _busy = true);
+    try {
+      await _client.rpc('owner_set_staff_role', params: {
+        'target_user': memberId,
+        'target_role': role,
+      });
+      if (mounted) {
+        _message('Personel yetkisi verildi. Kişi Personel Girişi ekranını kullanabilir.');
+        setState(_refresh);
+      }
+    } catch (_) {
+      if (mounted) _message('Yetki verilemedi. Salon sahibi hesabını ve migration durumunu kontrol edin.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _revokeStaffRole(String userId) async {
+    setState(() => _busy = true);
+    try {
+      await _client.rpc('owner_set_staff_role', params: {
+        'target_user': userId,
+        'target_role': 'member',
+      });
+      if (mounted) {
+        _message('Personel yetkisi kaldırıldı. Hesap yeniden üye olarak giriş yapar.');
+        setState(_refresh);
+      }
+    } catch (_) {
+      if (mounted) _message('Personel yetkisi kaldırılamadı.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _setActive(String id, bool active) async {
     setState(() => _busy = true);
     try {
@@ -121,6 +201,12 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
       IconButton(onPressed: _busy ? null : () => setState(_refresh), icon: const Icon(Icons.refresh)),
     ]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
+      FilledButton.icon(
+        onPressed: _busy ? null : _authorizeStaff,
+        icon: const Icon(Icons.verified_user_outlined),
+        label: const Text('Personel hesabını yetkilendir'),
+      ),
+      const SizedBox(height: 8),
       FilledButton.icon(
         onPressed: _busy ? null : _createAssignment,
         icon: const Icon(Icons.person_add_alt_1),
@@ -156,11 +242,24 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
           if (snapshot.hasError) return const ListTile(title: Text('Personel listesi yüklenemedi.'));
-          return Column(children: (snapshot.data ?? []).map((s) => ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.badge_outlined)),
-            title: Text(s['full_name'] as String? ?? 'Personel'),
-            subtitle: Text('${s['role'] == 'pt' ? 'Personal Trainer' : 'Diyetisyen'} • ${s['phone'] ?? 'Telefon yok'}'),
-          )).toList());
+          return Column(children: (snapshot.data ?? []).map((s) {
+            final role = s['role'] as String? ?? 'pt';
+            final label = role == 'pt' ? 'Personal Trainer' : role == 'dietitian' ? 'Diyetisyen' : 'Resepsiyon';
+            return ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.badge_outlined)),
+              title: Text(s['full_name'] as String? ?? 'Personel'),
+              subtitle: Text('$label • ${s['phone'] ?? 'Telefon yok'}'),
+              trailing: PopupMenuButton<String>(
+                enabled: !_busy,
+                onSelected: (value) {
+                  if (value == 'revoke') _revokeStaffRole(s['id'] as String);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'revoke', child: Text('Personel yetkisini kaldır')),
+                ],
+              ),
+            );
+          }).toList());
         },
       ),
     ]),
