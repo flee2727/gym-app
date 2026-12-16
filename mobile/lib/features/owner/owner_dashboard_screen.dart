@@ -26,16 +26,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       .select('id,full_name,phone,role')
       .eq('role', 'member')
       .order('full_name');
-    final rows = <Map<String, dynamic>>[];
-    for (final profile in profiles) {
-      final memberships = await client.from('memberships')
-        .select('ends_at,status')
-        .eq('member_id', profile['id'])
-        .order('ends_at', ascending: false)
-        .limit(1);
-      rows.add({...profile, 'membership': memberships.isEmpty ? null : memberships.first});
+    final profileRows = List<Map<String, dynamic>>.from(profiles);
+    if (profileRows.isEmpty) return [];
+    final ids = profileRows.map((row) => row['id'] as String).toList();
+    final membershipRows = await client.from('memberships')
+      .select('member_id,starts_at,ends_at,status')
+      .inFilter('member_id', ids)
+      .order('ends_at', ascending: false);
+    final latestByMember = <String, Map<String, dynamic>>{};
+    for (final row in membershipRows) {
+      final memberId = row['member_id'] as String;
+      latestByMember.putIfAbsent(memberId, () => Map<String, dynamic>.from(row));
     }
-    return rows;
+    return profileRows.map((profile) => {
+      ...profile,
+      'membership': latestByMember[profile['id']],
+    }).toList();
   }
 
   Future<int?> _loadOccupancy() async {
@@ -89,10 +95,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             if (members.isEmpty) const Card(child: ListTile(title: Text('Henüz üye bulunmuyor.'))),
             ...members.map((member) {
               final membership = member['membership'] as Map<String, dynamic>?;
+              final start = membership == null ? null : DateTime.tryParse(membership['starts_at'] as String);
               final end = membership == null ? null : DateTime.tryParse(membership['ends_at'] as String);
-              final remaining = end?.difference(DateTime.now()).inDays;
+              final now = DateTime.now();
+              final remaining = end?.difference(now).inDays;
               final status = membership == null ? 'Üyelik yok' :
-                (membership['status'] == 'active' ? '${remaining == null ? 'Aktif' : (remaining < 0 ? 'Süresi dolmuş' : '$remaining gün kaldı')}' : 'Pasif');
+                (membership['status'] != 'active' ? 'Pasif' :
+                  (start != null && start.isAfter(now) ? 'Başlangıç bekliyor' :
+                    (end == null || end.isBefore(now) ? 'Süresi dolmuş' : '$remaining gün kaldı')));
               return Card(child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.person)),
                 title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
