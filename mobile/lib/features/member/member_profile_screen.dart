@@ -65,14 +65,14 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     if(ok==true&&subject.text.trim().isNotEmpty&&message.text.trim().isNotEmpty){try{await Supabase.instance.client.from('complaints').insert({'member_id':_uid,'subject':subject.text.trim(),'message':message.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesajın işletmeye iletildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesaj gönderilemedi.')));}}
     subject.dispose();message.dispose();
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Profilim'),actions:[IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:AppTheme.lime),SizedBox(width:8),Text('PROFİLİM',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.6))]),actions:[IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.all(16),children:[
     FutureBuilder<Map<String,dynamic>>(future:_profile,builder:(c,s)=>s.connectionState!=ConnectionState.done?const LinearProgressIndicator():Column(children:[
-      CircleAvatar(radius:34,child:const Icon(Icons.person,size:36)),const SizedBox(height:12),
+      Container(width:double.infinity,padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:AppTheme.lime.withValues(alpha:.25))),child:Column(children:[CircleAvatar(radius:36,backgroundColor:AppTheme.lime.withValues(alpha:.14),child:const Icon(Icons.person,size:38,color:AppTheme.lime)),const SizedBox(height:12),Text(_name.text.isEmpty?'Üye profili':_name.text,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),const SizedBox(height:4),const Text('H2H FITNESS ÜYESİ',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.4))])),const SizedBox(height:16),
       TextField(controller:_name,decoration:const InputDecoration(labelText:'Ad soyad')),
       const SizedBox(height:8),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefon')),
       const SizedBox(height:10),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'Kaydediliyor...':'Profili kaydet')),
     ])),
-    const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge),
+    const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
       if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
       final gym=s.data;
@@ -85,9 +85,9 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         onTap:phone.isEmpty?null:()=>_callGym(phone),
       ));
     }),
-    const Divider(height:32),Text('Üyeliklerim',style:Theme.of(context).textTheme.titleLarge),
+    const Divider(height:32),Text('Üyeliklerim',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_memberships,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Üyelik kaydı bulunamadı.'));return Column(children:rows.map((m){final p=m['membership_packages'] as Map? ?? {};return ListTile(leading:const Icon(Icons.card_membership),title:Text(p['name'] as String? ?? 'Üyelik'),subtitle:Text('Bitiş: ${m['ends_at']} • ${m['status']}'));}).toList());}),
-    const Divider(height:32),Text('Dondurma taleplerim',style:Theme.of(context).textTheme.titleLarge),
+    const Divider(height:32),Text('Dondurma taleplerim',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_freezes,builder:(c,s){
       if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
       final rows=s.data??[];
@@ -103,7 +103,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     }),
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
     OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
-    const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge),
+    const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_announcements,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Henüz duyuru yok.'));return Column(children:rows.map((a)=>Card(child:ListTile(leading:const Icon(Icons.campaign),title:Text(a['title'] as String),subtitle:Text(a['body'] as String)))).toList());}),
   ]));
 }
