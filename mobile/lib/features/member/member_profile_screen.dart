@@ -10,6 +10,7 @@ class MemberProfileScreen extends StatefulWidget {
 class _MemberProfileScreenState extends State<MemberProfileScreen>{
   late Future<Map<String,dynamic>> _profile;
   late Future<List<Map<String,dynamic>>> _memberships;
+  late Future<List<Map<String,dynamic>>> _freezes;
   late Future<List<Map<String,dynamic>>> _announcements;
   late Future<Map<String,dynamic>?> _gym;
   final _name=TextEditingController(); final _phone=TextEditingController();
@@ -20,6 +21,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   void _load(){
     final client=Supabase.instance.client;
     _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){_name.text=row['full_name']??'';_phone.text=row['phone']??'';return Map<String,dynamic>.from(row);});
+    _freezes=client.from('freeze_requests').select('starts_on,ends_on,status,created_at').eq('member_id',_uid).order('created_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _memberships=client.from('memberships').select('starts_at,ends_at,status,membership_packages(name)').eq('member_id',_uid).order('ends_at',ascending:false).limit(5).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
     _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
@@ -84,6 +86,20 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     }),
     const Divider(height:32),Text('Üyeliklerim',style:Theme.of(context).textTheme.titleLarge),
     FutureBuilder<List<Map<String,dynamic>>>(future:_memberships,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Üyelik kaydı bulunamadı.'));return Column(children:rows.map((m){final p=m['membership_packages'] as Map? ?? {};return ListTile(leading:const Icon(Icons.card_membership),title:Text(p['name'] as String? ?? 'Üyelik'),subtitle:Text('Bitiş: ${m['ends_at']} • ${m['status']}'));}).toList());}),
+    const Divider(height:32),Text('Dondurma taleplerim',style:Theme.of(context).textTheme.titleLarge),
+    FutureBuilder<List<Map<String,dynamic>>>(future:_freezes,builder:(c,s){
+      if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
+      final rows=s.data??[];
+      if(rows.isEmpty)return const ListTile(title:Text('Dondurma talebin bulunmuyor.'));
+      return Column(children:rows.map((r){
+        final status=r['status']=='approved'?'Onaylandı':r['status']=='rejected'?'Reddedildi':'Bekliyor';
+        return ListTile(
+          leading:Icon(r['status']=='approved'?Icons.check_circle_outline:r['status']=='rejected'?Icons.cancel_outlined:Icons.hourglass_empty),
+          title:Text('${r['starts_on']} – ${r['ends_on']}'),
+          subtitle:Text(status),
+        );
+      }).toList());
+    }),
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
     OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
     const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge),
