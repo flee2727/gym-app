@@ -119,8 +119,15 @@ jobs:
       - name: Install Android NDK with retry
         run: |
           for attempt in 1 2 3; do
-            yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358" && exit 0
-            echo "NDK download attempt $attempt failed; retrying..."
+            set +o pipefail
+            if yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358"; then
+              status=${PIPESTATUS[1]}
+            else
+              status=${PIPESTATUS[1]}
+            fi
+            set -o pipefail
+            if [ "$status" -eq 0 ]; then exit 0; fi
+            echo "NDK download attempt $attempt failed (sdkmanager exit $status); retrying..."
             sleep 8
           done
           exit 1
