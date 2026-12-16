@@ -102,11 +102,11 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
       _message('KVKK metni en az 100 karakter olmalı; sürüm 1–32 karakter olmalı.');
       return;
     }
-    if (_originalKvkkNotice.isNotEmpty && notice != _originalKvkkNotice && notice.isNotEmpty && noticeVersion == _originalKvkkVersion) {
+    if (_originalKvkkNotice.isNotEmpty && notice != _originalKvkkNotice && noticeVersion == _originalKvkkVersion) {
       _message('KVKK metni değişti. Üyelerin yeniden onaylaması için sürüm numarasını da artırın.');
       return;
     }
-    if (_originalContractText.isNotEmpty && contractText != _originalContractText && contractText.isNotEmpty && contractVersion == _originalContractVersion) {
+    if (_originalContractText.isNotEmpty && contractText != _originalContractText && contractVersion == _originalContractVersion) {
       _message('Sözleşme metni değişti. Üyelerin yeniden kabul etmesi için sürüm numarasını da artırın.');
       return;
     }
