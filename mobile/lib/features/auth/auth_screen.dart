@@ -242,6 +242,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             },
                             child: const Text('Şifremi unuttum'),
                           )),
+                        if (!_register && !_ownerApply && !_staffLogin)
+                          Center(child: TextButton.icon(
+                            onPressed: _busy ? null : () => setState(() {
+                              _ownerApply = true;
+                              _error = null;
+                            }),
+                            icon: const Icon(Icons.storefront_outlined),
+                            label: const Text('Salon sahibi başvurusu yap'),
+                          )),
+                        if (_ownerApply)
+                          Center(child: TextButton(
+                            onPressed: _busy ? null : () => setState(() {
+                              _ownerApply = false;
+                              _error = null;
+                            }),
+                            child: const Text('Giriş ekranına dön'),
+                          )),
                       ]),
                     ),
                   ),
