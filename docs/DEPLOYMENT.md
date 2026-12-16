@@ -101,3 +101,14 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Yeni program oluşturulurken aynı üyenin önceki aktif programı arşivlenir. Yeni program yalnızca seçilen üyeye atanır.
 - RPC, oturum açmış kullanıcının seçilen üyeye aktif PT ataması olduğunu sunucu tarafında doğrular. İstemciden PT kimliği kabul etmez.
 - Bu migration henüz canlı Supabase projesine uygulanmış değildir. Uygulamadan önce yedek alınmalı ve Stage 1–6 sırası doğrulanmalıdır.
+
+
+## Stage 7 – resepsiyon ve güvenli giriş/çıkış
+
+- `202612160007_secure_reception_checkins.sql` Stage 1–6 sonrasında uygulanmalıdır.
+- Resepsiyon paneli üye adı/telefon araması, üyelik geçerliliği ve açık giriş kaydını gösterir.
+- Giriş işlemi yalnızca sunucu RPC'si üzerinden yapılır; üye hesabı ve başlangıç/bitiş tarihleriyle aktif üyelik veritabanında tekrar doğrulanır.
+- Aynı üye için eşzamanlı birden fazla açık giriş kaydı veritabanı unique index'i ile engellenir.
+- Çıkış işlemi de yetkili resepsiyon/işletme hesabı tarafından sunucu RPC'si üzerinden kaydedilir. Resepsiyonun check-in tablosuna doğrudan INSERT/UPDATE yetkisi kaldırılmıştır.
+- QR doğrulaması bu panelde henüz yer almaz; Gymsoft entegrasyonu ayrıca doğrulanacaktır.
+- Canlı veritabanına uygulamadan önce yedek ve Stage 1–7 migration sırası kontrol edilmelidir.
