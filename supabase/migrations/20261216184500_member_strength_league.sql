@@ -90,7 +90,7 @@ create or replace function public.get_member_strength_leaderboard(
   window_days integer default 30
 )
 returns table (
-  position bigint,
+  leaderboard_rank bigint,
   display_name text,
   best_weight numeric,
   reps integer,
