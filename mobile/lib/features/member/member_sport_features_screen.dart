@@ -42,7 +42,7 @@ class MemberGrowthHubScreen extends StatelessWidget {
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
       _FeatureTile(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'Genel antrenman ve alışkanlık desteği', onTap: () => _open(context, const SportsAssistantScreen())),
-      _FeatureTile(icon: Icons.card_membership_outlined, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
+      _FeatureTile(icon: Icons.card_membership, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
       _FeatureTile(icon: Icons.event_available_outlined, title: 'Ders ve randevu', subtitle: 'Grup dersleri ve PT randevuları', onTap: () => _open(context, const MemberCalendarScreen())),
       _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim', subtitle: 'Öğün ve su kayıtları', onTap: () => _open(context, const MemberNutritionScreen())),
     ]),
