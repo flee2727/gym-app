@@ -73,11 +73,10 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
         ],
       )));
       if (ok == true && ptId != null) {
-        await client.from('pt_appointments').insert({
-          'member_id': uid, 'pt_id': ptId,
-          'starts_at': starts.toIso8601String(),
-          'ends_at': starts.add(const Duration(minutes: 60)).toIso8601String(),
-          'status': 'pending', 'member_note': note.text.trim(),
+        await client.rpc('member_request_pt_appointment', params: {
+          'target_pt': ptId,
+          'appointment_start': starts.toUtc().toIso8601String(),
+          'member_message': note.text.trim(),
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Randevu talebin PT eğitmenine gönderildi. Onaylandığında kesinleşecek.')));
