@@ -50,11 +50,20 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
     if (_name.text.trim().isEmpty || _items.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan adı ve en az bir öğün gerekli.'))); return; }
     setState(() => _saving = true);
     try {
-      final plan = await _client.from('nutrition_plans').insert({'staff_id': _client.auth.currentUser!.id, 'member_id': widget.memberId, 'name': _name.text.trim(), 'notes': _notes.text.trim(), 'active': true}).select('id').single();
-      for (var i = 0; i < _items.length; i++) {
-        final item = _items[i];
-        await _client.from('nutrition_plan_items').insert({'plan_id': plan['id'], 'meal_type': item.type, 'title': item.title, 'description': item.description, 'calories': item.calories, 'protein_g': item.protein, 'carbs_g': item.carbs, 'fat_g': item.fat, 'sort_order': i});
-      }
+      final payload = _items.asMap().entries.map((entry) {
+        final item = entry.value;
+        return {
+          'meal_type': item.type, 'title': item.title, 'description': item.description,
+          'calories': item.calories, 'protein_g': item.protein, 'carbs_g': item.carbs,
+          'fat_g': item.fat, 'sort_order': entry.key,
+        };
+      }).toList();
+      await _client.rpc('create_individual_nutrition_plan', params: {
+        'target_member': widget.memberId,
+        'plan_name': _name.text.trim(),
+        'plan_notes': _notes.text.trim(),
+        'plan_items': payload,
+      });
       if (mounted) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kişiye özel beslenme planı ${widget.memberName} adlı danışana atandı.'))); Navigator.pop(context, true); }
     } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan kaydedilemedi. Diyetisyen atamasını ve Stage 4 migration durumunu kontrol et.'))); }
     finally { if (mounted) setState(() => _saving = false); }
