@@ -4,7 +4,7 @@ begin;
 do $$
 declare existing_job bigint;
 begin
-  if exists(select 1 from pg_extension where extname='pg_cron') then
+  if exists(select 1 from pg_extension where extname='pg_cron') and to_regclass('cron.job') is not null then
     select jobid into existing_job from cron.job where jobname='gym-membership-reminders' limit 1;
     if existing_job is not null then
       perform cron.unschedule(existing_job);
