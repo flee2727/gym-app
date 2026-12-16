@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/theme/app_theme.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 
@@ -54,7 +55,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('İşletme paneli'),
+      title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H YÖNETİM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8))]),
       actions: [
         IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
         IconButton(tooltip: 'Operasyonlar', icon: const Icon(Icons.admin_panel_settings), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerOperationsScreen()))),
@@ -72,8 +73,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         if (snapshot.hasError) return const Center(child: Text('Üye listesi yüklenemedi. Yetkileri kontrol et.'));
         final members = snapshot.data ?? [];
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
           children: [
+            const Text('KONTROL MERKEZİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.8, fontSize: 11)),
+            const SizedBox(height: 6),
+            Text('Genel bakış', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 18),
             FutureBuilder<int?>(
               future: _occupancy,
               builder: (context, occupancy) => Card(
@@ -88,9 +93,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Text('Üyeler', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text('Toplam kayıtlı üye: ${members.length}'),
+            const SizedBox(height: 22),
+            Row(children: [
+              Expanded(child: Text('Üye yönetimi', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: AppTheme.lime.withValues(alpha: .13), borderRadius: BorderRadius.circular(20)), child: Text('${members.length} ÜYE', style: const TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, fontSize: 11))),
+            ]),
+            const SizedBox(height: 10),
             const SizedBox(height: 12),
             if (members.isEmpty) const Card(child: ListTile(title: Text('Henüz üye bulunmuyor.'))),
             ...members.map((member) {
@@ -104,7 +112,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   (start != null && start.isAfter(now) ? 'Başlangıç bekliyor' :
                     (end == null || end.isBefore(now) ? 'Süresi dolmuş' : '$remaining gün kaldı')));
               return Card(child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .14), child: const Icon(Icons.person, color: AppTheme.lime)),
                 title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                 subtitle: Text('${member['phone'] ?? 'Telefon yok'} • $status'),
               ));
