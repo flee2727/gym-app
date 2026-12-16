@@ -36,8 +36,8 @@ class OnboardingRepository {
 
     await _client.from('contracts').insert({
       'member_id': user.id,
-      'contract_version': 'v1.0',
-      'contract_text_hash': '2bb476dcdb085a2de47204cfd76221e9e4f5bf6b425ec027b8e2501c413092e2',
+      'contract_version': 'draft-v1.1',
+      'contract_text_hash': '5152b60736d2b77bcc9b9a2be2feca424def37816bec76006d6af8f0fc64446e',
       'signature_data': signedName.trim(),
       'signed_at': now,
     });
