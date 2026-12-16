@@ -94,8 +94,11 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
       _message('Geçerli bir salon telefon numarası girin.');
       return;
     }
-    if (notice.isNotEmpty && (notice.length < 100 || notice.length > 20000 ||
-        noticeVersion.isEmpty || noticeVersion.length > 32)) {
+    if (noticeVersion.isEmpty || noticeVersion.length > 32) {
+      _message('KVKK sürümü 1–32 karakter olmalı.');
+      return;
+    }
+    if (notice.isNotEmpty && (notice.length < 100 || notice.length > 20000)) {
       _message('KVKK metni en az 100 karakter olmalı; sürüm 1–32 karakter olmalı.');
       return;
     }
@@ -107,7 +110,11 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
       _message('Sözleşme metni değişti. Üyelerin yeniden kabul etmesi için sürüm numarasını da artırın.');
       return;
     }
-    if (contractText.isNotEmpty && (contractText.length < 200 || contractText.length > 30000 || contractVersion.isEmpty || contractVersion.length > 40)) {
+    if (contractVersion.isEmpty || contractVersion.length > 40) {
+      _message('Sözleşme sürümü 1–40 karakter olmalı.');
+      return;
+    }
+    if (contractText.isNotEmpty && (contractText.length < 200 || contractText.length > 30000)) {
       _message('Sözleşme metni en az 200 karakter olmalı; sürüm 1–40 karakter olmalı.');
       return;
     }
