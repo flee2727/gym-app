@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../member/member_home_screen.dart';
+
 import 'onboarding_repository.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -39,6 +41,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         kvkkConsent: _kvkk,
         signedName: _signature.text,
       );
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const MemberHomeScreen()),
+        );
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Kayıt tamamlanamadı. Bağlantını ve veritabanı migration durumunu kontrol et.');
     } finally {
