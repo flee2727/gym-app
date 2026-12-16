@@ -43,7 +43,7 @@ class _OperationsReportsScreenState extends State<OperationsReportsScreen>{
         ]);
       }),
       const Divider(height:32),
-      Text('Grup dersleri katılımı',style:Theme.of(context).textTheme.titleLarge),
+      Text('Grup dersleri katılımı',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       FutureBuilder<List<Map<String,dynamic>>>(future:classes,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Grup dersi raporu alınamadı.'));
