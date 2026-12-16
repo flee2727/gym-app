@@ -355,3 +355,79 @@ begin
   end if;
 end;
 $$;
+
+
+-- Exercise the platform-review RPC with forged/non-admin and trusted admin JWT claims.
+do $$
+declare
+  test_application_id uuid := 'f2dfe19a-1c76-4c6f-a2f2-4c16ef71b9b1';
+  listed_count integer;
+  rejected_status text;
+begin
+  insert into public.owner_applications(
+    id, applicant_name, email, gym_name, gym_address, gym_phone
+  ) values (
+    test_application_id, 'CI Platform Review', 'ci-owner-review@example.invalid',
+    'CI Test Gym', 'CI Test Address, Gaziantep', '+900000000000'
+  );
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object(
+      'sub', 'f2dfe19a-1c76-4c6f-a2f2-4c16ef71b9b2',
+      'role', 'authenticated',
+      'app_metadata', jsonb_build_object('platform_admin', false)
+    )::text, true);
+
+  begin
+    perform public.platform_admin_list_owner_applications();
+    raise exception 'Non-admin JWT unexpectedly listed owner applications';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.platform_admin_review_owner_application(
+      test_application_id, 'rejected', 'CI test'
+    );
+    raise exception 'Non-admin JWT unexpectedly reviewed an owner application';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object(
+      'sub', 'f2dfe19a-1c76-4c6f-a2f2-4c16ef71b9b3',
+      'role', 'authenticated',
+      'app_metadata', jsonb_build_object('platform_admin', true)
+    )::text, true);
+
+  select count(*) into listed_count
+  from public.platform_admin_list_owner_applications()
+  where id = test_application_id;
+  if listed_count <> 1 then
+    raise exception 'Trusted platform admin could not list the pending application';
+  end if;
+
+  begin
+    perform public.platform_admin_review_owner_application(
+      test_application_id, 'rejected', null
+    );
+    raise exception 'Rejection without a reason unexpectedly succeeded';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.platform_admin_review_owner_application(
+    test_application_id, 'rejected', 'CI rejection reason'
+  );
+
+  select status into rejected_status
+  from public.owner_applications where id = test_application_id;
+  if rejected_status <> 'rejected' then
+    raise exception 'Platform admin rejection did not update application status';
+  end if;
+
+  delete from public.owner_applications where id = test_application_id;
+  perform set_config('request.jwt.claims', '{}', true);
+end;
+$$;
