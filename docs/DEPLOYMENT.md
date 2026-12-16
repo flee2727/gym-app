@@ -193,7 +193,7 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 
 ## Migration sırası güncellemesi
 
-Stage 1–14 migration'ları sırayla uygulanmalıdır. Bu depodaki migration dosyalarının bulunması, canlı Supabase projesine uygulandıkları anlamına gelmez. Önce yedek alınmalı, staging/test projesinde migration ve RLS testleri çalıştırılmalı, ardından kontrollü canlı dağıtım yapılmalıdır.
+Stage 1–18 migration'ları sırayla uygulanmalıdır. Bu depodaki migration dosyalarının bulunması, canlı Supabase projesine uygulandıkları anlamına gelmez. Önce yedek alınmalı, staging/test projesinde migration ve RLS testleri çalıştırılmalı, ardından kontrollü canlı dağıtım yapılmalıdır.
 
 
 ## Stage 15 – ayrıcalıklı RPC'lerde kapalı varsayılan yetkilendirme
