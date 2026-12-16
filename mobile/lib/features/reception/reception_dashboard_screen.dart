@@ -73,6 +73,18 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
   }
 
+  Future<Map<String, dynamic>?> _activeFreeze(String memberId) async {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final rows = await _client.from('freeze_requests')
+        .select('starts_on,ends_on')
+        .eq('member_id', memberId)
+        .eq('status', 'approved')
+        .lte('starts_on', today)
+        .gte('ends_on', today)
+        .limit(1);
+    return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+  }
+
   bool _hasValidMembership(Map<String, dynamic> membership) {
     if (membership['status'] != 'active') return false;
     final start = DateTime.tryParse(membership['starts_at']?.toString() ?? '');
@@ -85,11 +97,13 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     final id = member['id'] as String;
     setState(() => _loading = true);
     try {
-      final results = await Future.wait([_membership(id), _openCheckin(id)]);
+      final results = await Future.wait([_membership(id), _openCheckin(id), _activeFreeze(id)]);
       final membership = results[0] as Map<String, dynamic>;
       final checkin = results[1] as Map<String, dynamic>?;
+      final freeze = results[2] as Map<String, dynamic>?;
       if (!mounted) return;
       final valid = _hasValidMembership(membership);
+      final frozen = freeze != null;
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -101,9 +115,9 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
             const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(valid ? Icons.verified : Icons.warning_amber, color: valid ? Colors.green : Colors.orange),
-              title: Text(valid ? 'Üyelik aktif' : 'Geçerli aktif üyelik bulunamadı'),
-              subtitle: Text(membership.isEmpty ? 'Üyelik kaydı yok' : 'Bitiş: ${membership['ends_at']}'),
+              leading: Icon(frozen ? Icons.pause_circle : valid ? Icons.verified : Icons.warning_amber, color: frozen ? Colors.orange : valid ? Colors.green : Colors.orange),
+              title: Text(frozen ? 'Üyelik şu anda dondurulmuş' : valid ? 'Üyelik aktif' : 'Geçerli aktif üyelik bulunamadı'),
+              subtitle: Text(frozen ? 'Dondurma: ${freeze['starts_on']} – ${freeze['ends_on']}' : membership.isEmpty ? 'Üyelik kaydı yok' : 'Bitiş: ${membership['ends_at']}'),
             ),
             if (checkin != null) ListTile(
               contentPadding: EdgeInsets.zero,
@@ -114,7 +128,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
             const SizedBox(height: 8),
             if (checkin == null)
               FilledButton.icon(
-                onPressed: !valid ? null : () async {
+                onPressed: !valid || frozen ? null : () async {
                   try {
                     await _client.rpc('reception_checkin', params: {'target_member': id});
                     if (sheetContext.mounted) Navigator.pop(sheetContext);
