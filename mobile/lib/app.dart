@@ -18,7 +18,7 @@ class GymApp extends StatelessWidget {
     const navy = Color(0xFF101827);
     const cyan = Color(0xFF20C5C7);
     return MaterialApp(
-      title: 'Gym App',
+      title: 'H2HFİTNESS',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
