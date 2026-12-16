@@ -215,9 +215,3 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 }
 
 
-class _WorkspaceOption {
-  const _WorkspaceOption({required this.value, required this.label, required this.icon});
-  final String value;
-  final String label;
-  final IconData icon;
-}
