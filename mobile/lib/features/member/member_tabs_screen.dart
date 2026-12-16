@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'member_home_screen.dart';
+import 'member_workout_screen.dart';
+import 'member_nutrition_screen.dart';
 
 class MemberTabsScreen extends StatefulWidget {
   const MemberTabsScreen({super.key});
@@ -10,8 +12,8 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
   int _index = 0;
   static const _pages = [
     MemberHomeScreen(),
-    _ComingSoonPage(title: 'Antrenman', icon: Icons.fitness_center),
-    _ComingSoonPage(title: 'Beslenme', icon: Icons.restaurant_menu),
+    MemberWorkoutScreen(),
+    MemberNutritionScreen(),
     _ComingSoonPage(title: 'Takvim', icon: Icons.calendar_month),
     _ComingSoonPage(title: 'Profil', icon: Icons.person_outline),
   ];
