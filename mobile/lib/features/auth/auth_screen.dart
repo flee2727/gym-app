@@ -17,7 +17,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _register = false, _busy = false;
-  String _selectedWorkspace = 'member';
+  bool _staffLogin = false;
   String? _error;
 
   @override
@@ -42,8 +42,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           final profile = await Supabase.instance.client.from('profiles')
               .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
           final actualRole = profile?['role'] as String?;
-          if (actualRole != _selectedWorkspace) {
-            throw StateError('Bu hesap seçilen çalışma alanına ait değil. Hesabının doğru alanını seç.');
+          final isStaffRole = ['pt', 'dietitian', 'owner', 'reception'].contains(actualRole);
+          if (_staffLogin != isStaffRole) {
+            throw StateError('Giriş türü hesap yetkinle eşleşmiyor. Doğru giriş ekranını kullan.');
           }
         } catch (_) {
           await auth.signOut();
@@ -59,7 +60,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   String _friendlyError(Object e) {
     final s = e.toString().toLowerCase();
-    if (s.contains('bu hesap seçilen çalışma alanına ait değil')) return 'Bu hesap seçilen çalışma alanına ait değil. Doğru rolü seçerek tekrar giriş yap.';
+    if (s.contains('giriş türü hesap yetkinle eşleşmiyor')) return 'Bu hesap bu giriş türüne yetkili değil. Üye veya Personel Girişi ekranını doğru seç.';
     if (s.contains('invalid login credentials')) return 'E-posta veya şifre hatalı.';
     if (s.contains('user already registered')) return 'Bu e-posta zaten kayıtlı.';
     if (s.contains('password should be')) return 'Şifre en az 8 karakter olmalı.';
@@ -128,26 +129,24 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           style: const TextStyle(color: AppTheme.muted, height: 1.4)),
                         const SizedBox(height: 18),
                         if (!_register) ...[
-                          const Text('ÇALIŞMA ALANINI SEÇ', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: const [
-                              _WorkspaceOption(value: 'member', label: 'Üye', icon: Icons.person_outline),
-                              _WorkspaceOption(value: 'pt', label: 'PT', icon: Icons.fitness_center),
-                              _WorkspaceOption(value: 'dietitian', label: 'Diyetisyen', icon: Icons.restaurant_menu),
-                              _WorkspaceOption(value: 'owner', label: 'Yönetici', icon: Icons.dashboard_outlined),
-                              _WorkspaceOption(value: 'reception', label: 'Resepsiyon', icon: Icons.qr_code_scanner),
-                            ].map((option) => ChoiceChip(
-                              avatar: Icon(option.icon, size: 16),
-                              label: Text(option.label),
-                              selected: _selectedWorkspace == option.value,
-                              onSelected: _busy ? null : (_) => setState(() => _selectedWorkspace = option.value),
-                            )).toList(),
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Üye Girişi')),
+                              ButtonSegment(value: true, icon: Icon(Icons.badge_outlined), label: Text('Personel Girişi')),
+                            ],
+                            selected: {_staffLogin},
+                            onSelectionChanged: _busy ? null : (values) => setState(() {
+                              _staffLogin = values.first;
+                              _error = null;
+                            }),
                           ),
-                          const SizedBox(height: 6),
-                          const Text('Yetkiler hesabındaki rol ile doğrulanır.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+                          const SizedBox(height: 8),
+                          Text(
+                            _staffLogin
+                              ? 'Personel hesabı salon sahibi tarafından yetkilendirilmiş olmalıdır.'
+                              : 'Üye hesabınla giriş yap veya yeni üyelik oluştur.',
+                            style: const TextStyle(color: AppTheme.muted, fontSize: 11),
+                          ),
                           const SizedBox(height: 12),
                         ],
                         if (_register) ...[
@@ -179,8 +178,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
-                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),
+                          onPressed: _busy || _staffLogin ? null : () => setState(() { _register = !_register; _error = null; }),
+                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : (_staffLogin ? 'Personel hesapları salon sahibi tarafından açılır' : 'Hesabın yok mu? Kayıt ol')),
                         ),
                         if (!_register)
                           Center(child: TextButton(
