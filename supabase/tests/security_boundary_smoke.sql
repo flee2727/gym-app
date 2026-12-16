@@ -27,6 +27,14 @@ begin
   if not (select relrowsecurity from pg_class where oid='public.notification_outbox'::regclass) then
     raise exception 'RLS is not enabled on notification_outbox';
   end if;
+  if has_table_privilege('authenticated','public.memberships','INSERT')
+     or has_table_privilege('authenticated','public.memberships','UPDATE')
+     or has_table_privilege('authenticated','public.memberships','DELETE') then
+    raise exception 'Membership writes must go through audited server RPCs';
+  end if;
+  if has_table_privilege('authenticated','public.freeze_requests','UPDATE') then
+    raise exception 'Freeze reviews must go through the audited owner RPC';
+  end if;
   if has_table_privilege('authenticated','public.checkins','INSERT')
      or has_table_privilege('authenticated','public.checkins','UPDATE') then
     raise exception 'Authenticated clients must use the secure reception check-in RPCs';
