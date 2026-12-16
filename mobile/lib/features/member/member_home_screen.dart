@@ -83,56 +83,6 @@ class MemberHomeScreen extends ConsumerWidget {
     );
   }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.icon, required this.title, required this.value, required this.hint});
-  final IconData icon;
-  final String title, value, hint;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF263650))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: AppTheme.lime, size: 23),
-      const SizedBox(height: 14),
-      Text(value, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 3),
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-      Text(hint, style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
-    ]),
-  );
-}
-
-class _HomeActionCard extends StatelessWidget {
-  const _HomeActionCard({required this.icon, required this.title, required this.subtitle, required this.label, required this.onTap});
-  final IconData icon;
-  final String title, subtitle, label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: InkWell(
-      borderRadius: BorderRadius.circular(22),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(children: [
-          Container(width: 48, height: 48,
-            decoration: BoxDecoration(color: AppTheme.accentSoft, borderRadius: BorderRadius.circular(15)),
-            child: Icon(icon, color: AppTheme.lime, size: 25)),
-          const SizedBox(width: 13),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
-            const SizedBox(height: 4),
-            Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.3)),
-            const SizedBox(height: 8),
-            Text(label.toUpperCase(), style: const TextStyle(color: AppTheme.lime, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),
-          ])),
-          const Icon(Icons.arrow_forward_ios, size: 15, color: AppTheme.muted),
-        ]),
-      ),
-    ),
-  );
 }
 
 class _ExploreRow extends StatelessWidget{
