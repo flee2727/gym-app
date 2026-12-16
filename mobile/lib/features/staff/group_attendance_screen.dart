@@ -51,7 +51,6 @@ class _GroupAttendanceScreenState extends State<GroupAttendanceScreen> {
           leading: const CircleAvatar(child: Icon(Icons.groups)),
           title: Text(item['title'] as String? ?? 'Grup dersi'),
           subtitle: Text('${_stamp(item['starts_at'])} • ${instructor['full_name'] ?? 'Eğitmen atanmadı'}\n${bookings.length}/${item['capacity']} rezervasyon'),
-          isThreeLine: true,
           children: [
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Wrap(spacing: 8, children: [
               Chip(label: Text('Bekleyen: $pending')), Chip(label: Text('Katıldı: $attended')), Chip(label: Text('Katılmadı: $noShow')),
