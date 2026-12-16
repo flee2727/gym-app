@@ -115,7 +115,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Seni tanıyalım', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6),
-      const Text('Bu kısa form, antrenman deneyimini ve paylaşırsan kendi beyan ettiğin sağlık bilgilerini antrenör ekibine iletmek içindir. Tanı koymaz veya tedavi önermez.'),
+      const Text('Bu form, antrenman deneyimini ve kendi beyanınla paylaştığın sağlık bilgilerini öğrenerek antrenmanını daha güvenli planlamaya yardımcı olmak içindir. Bildirdiğin sakatlıklar, eklem veya bel-sırt sorunları, ameliyat geçmişi, tansiyon, kalp-dolaşım veya solunumla ilgili durumlar, düzenli ilaç kullanımı ve doktorunun egzersiz kısıtlamaları; antrenörün tarafından hareket seçimi, hareket açıklığı ve antrenman yoğunluğu değerlendirilirken dikkate alınabilir. Amacımız mevcut durumunu zorlayabilecek hareketlerden kaçınmaya ve gereksiz sakatlanma riskini azaltmaya yardımcı olmaktır. Bu form tıbbi değerlendirme, teşhis veya tedavi yerine geçmez. Ağrı, baş dönmesi, nefes darlığı veya olağan dışı bir belirti hissedersen egzersizi durdurup antrenörüne bildir; gerektiğinde sağlık uzmanına danış.'),
       const SizedBox(height: 22),
       Text('1. Daha önce ne kadar süre spor yaptın?', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 8),
@@ -129,12 +129,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const Divider(height: 30),
       Text('2. Paylaşmak istediğin sağlık bilgileri', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 6),
-      const Text('Sağlık bilgileri hassastır. Bu bölümü doldurmak zorunda değilsin. Açık rıza vermeden sağlık seçimin veya açıklaman kaydedilmez.'),
+      const Text('Yalnızca antrenman güvenliği açısından önemli olduğunu düşündüğün bilgileri paylaş. Örneğin mevcut sakatlıklarını, hareket kısıtlılıklarını, daha önce geçirdiğin ve egzersizi etkileyebilecek ameliyatları veya doktorunun yapmamanı söylediği hareketleri belirtebilirsin. Bu bilgiler uygun olmayan hareketleri seçmemeye ve programını durumuna göre uyarlamaya yardımcı olur. Gereksiz tıbbi belge veya ayrıntı istenmez. Bu alanı doldurmak zorunda değilsin; açık rıza vermeden sağlık yanıtların kaydedilmez.'),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         value: _healthConsent,
         onChanged: (v) => setState(() => _healthConsent = v ?? false),
-        title: const Text('Sağlık bilgilerimin spor güvenliği amacıyla işlenmesine açık rıza veriyorum.'),
+        title: const Text('Paylaştığım sağlık bilgilerinin, antrenman güvenliğimin değerlendirilmesi ve programımın mevcut kısıtlamalarıma göre uyarlanması amacıyla işlenmesine açık rıza veriyorum.'),
       ),
       if (_healthConsent) ...[
         const SizedBox(height: 8),
