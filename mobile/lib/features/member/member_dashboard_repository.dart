@@ -29,10 +29,7 @@ class MemberDashboardRepository {
         remaining = end.difference(DateTime.now()).inDays;
         if (remaining < 0) remaining = 0;
       }
-      final settings = await _client.from('gym_settings').select('capacity').limit(1);
-      final capacity = (settings as List).isEmpty ? 0 : (settings.first['capacity'] as num).toInt();
-      final open = await _client.from('checkins').select('id').isFilter('checked_out_at', 'is', null);
-      final occupancy = capacity > 0 ? (((open as List).length / capacity) * 100).round().clamp(0, 100) : null;
+      final occupancy = await _client.rpc('get_gym_occupancy') as int?;
       return MemberDashboard(
         name: (profile?['full_name'] as String?) ?? 'Üye',
         remainingDays: remaining,
