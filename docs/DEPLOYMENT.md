@@ -129,3 +129,13 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Ayrı eğitmen atama veya eğitmen programı yönetim modülü kapsamda değildir.
 - Yayından kaldırılan ders üyelere yeni rezervasyon için gösterilmez; geçmiş rezervasyon ve katılım kayıtları korunur.
 - Katılım takibi ayrı ekrandadır ve yalnızca rezervasyon durumlarını yönetir.
+
+
+## Stage 9 – personel vardiyası ve üye görünür çalışma saatleri
+
+- `202612160009_staff_shifts_availability.sql` Stage 1–8 sonrasında uygulanmalıdır.
+- Personel vardiyaları ve izin talepleri yalnızca salon sahibi rolü tarafından okunup yönetilebilir. PT, diyetisyen ve resepsiyon vardiya/izin tablolarına erişemez.
+- Eğitmenlerin üyelere gösterilen çalışma saatleri ayrı `staff_availability` tablosundadır. Üyeler yalnızca aktif olarak yayınlanmış saatleri ve ilgili eğitmen adını görür.
+- PT/diyetisyen kendi yayınladığı uygunluk saatlerini yönetebilir; bu ekran personel vardiyası veya izin onayı değildir.
+- Üye görünümü Takvim sekmesindeki **Eğitmen çalışma saatleri** bağlantısından açılır.
+- Stage 9 migration canlı veritabanına uygulanmamıştır.
