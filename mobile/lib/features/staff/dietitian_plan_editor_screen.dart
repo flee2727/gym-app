@@ -65,7 +65,7 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
         'plan_items': payload,
       });
       if (mounted) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kişiye özel beslenme planı ${widget.memberName} adlı danışana atandı.'))); Navigator.pop(context, true); }
-    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan kaydedilemedi. Diyetisyen atamasını ve Stage 4 migration durumunu kontrol et.'))); }
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan kaydedilemedi. Diyetisyen atamasını ve Stage 5 migration durumunu kontrol et.'))); }
     finally { if (mounted) setState(() => _saving = false); }
   }
 
