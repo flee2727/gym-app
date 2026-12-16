@@ -60,18 +60,21 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       if(s.hasError) return const Center(child:Text('Programlar yüklenemedi.'));
       final programs=s.data??[];
       if(programs.isEmpty) return const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Henüz aktif antrenman programın yok. PT eğitmenin program atadığında burada görünecek.')));
-      return ListView(padding:const EdgeInsets.all(16),children:programs.map((p)=>Card(child:ExpansionTile(
-        leading:const Icon(Icons.fitness_center),title:Text(p['name'] as String),
+      return ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
+        const Text('PROGRAMLARIN',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w800,letterSpacing:1.5,fontSize:11)),
+        const SizedBox(height:10),
+        ...programs.map((p)=>Card(child:ExpansionTile(
+        leading:CircleAvatar(backgroundColor:AppTheme.lime.withValues(alpha:.13),child:const Icon(Icons.fitness_center,color:AppTheme.lime)),title:Text(p['name'] as String),
         subtitle:const Text('Aktif antrenman programı'),
         children:(p['days'] as List).map<Widget>((day)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           ListTile(title:Text(day['title'] as String,style:const TextStyle(fontWeight:FontWeight.bold))),
           ...(day['workout_items'] as List).map<Widget>((raw){
             final item=Map<String,dynamic>.from(raw as Map);
             final exercise=item['exercises'] as Map? ?? {};
-            return ListTile(leading:const Icon(Icons.sports_gymnastics),title:Text(exercise['name'] as String? ?? 'Egzersiz'),subtitle:Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),trailing:IconButton(onPressed:_saving?null:()=>_logSet(item),icon:const Icon(Icons.add_task),tooltip:'Set kaydet'));
+            return ListTile(leading:const Icon(Icons.sports_gymnastics),title:Text(exercise['name'] as String? ?? 'Egzersiz'),subtitle:Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),trailing:IconButton(onPressed:_saving?null:()=>_logSet(item),icon:const Icon(Icons.add_task,color:AppTheme.lime),tooltip:'Set kaydet'));
           }),
         ])).toList(),
-      ))).toList());
+      ))).toList()]);
     }),
   );
 }
