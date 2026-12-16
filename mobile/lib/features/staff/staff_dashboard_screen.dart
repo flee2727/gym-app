@@ -5,6 +5,7 @@ import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
 import 'dietitian_plan_history_screen.dart';
 import 'pt_member_progress_screen.dart';
+import 'staff_availability_manage_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -156,6 +157,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     appBar: AppBar(
       title: Text(_isPt ? 'PT paneli' : 'Diyetisyen paneli'),
       actions: [
+        IconButton(tooltip: 'Üyelere açık çalışma saatlerim', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())), icon: const Icon(Icons.schedule)),
         if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available)),
         IconButton(
         tooltip: 'Çıkış yap',
