@@ -40,6 +40,10 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
       }
       final trainers = await client.from('profiles').select('id,full_name').inFilter('id', ids);
       if (!mounted) return;
+      if (trainers.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Atanmış PT henüz çalışma saatlerini yayınlamadı. Önce Eğitmen çalışma saatleri ekranını kontrol et.')));
+        return;
+      }
       String? ptId = trainers.first['id'] as String;
       DateTime starts = DateTime.now().add(const Duration(days: 1));
       starts = DateTime(starts.year, starts.month, starts.day, 17);
