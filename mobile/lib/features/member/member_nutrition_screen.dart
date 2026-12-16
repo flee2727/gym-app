@@ -9,12 +9,18 @@ class MemberNutritionScreen extends StatefulWidget {
 class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   late Future<List<Map<String,dynamic>>> _meals;
   late Future<int> _water;
+  late Future<List<Map<String,dynamic>>> _plans;
   final _description=TextEditingController();
   String _type='breakfast';
   bool _busy=false;
   @override void initState(){super.initState();_refresh();}
   @override void dispose(){_description.dispose();super.dispose();}
-  void _refresh(){_meals=_loadMeals();_water=_loadWater();}
+  void _refresh(){_meals=_loadMeals();_water=_loadWater();_plans=_loadPlans();}
+  Future<List<Map<String,dynamic>>> _loadPlans() async {
+    final uid=Supabase.instance.client.auth.currentUser!.id;
+    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,calories,protein_g,carbs_g,fat_g)').eq('member_id',uid).eq('active',true).order('starts_on',ascending:false);
+    return List<Map<String,dynamic>>.from(rows);
+  }
   Future<List<Map<String,dynamic>>> _loadMeals() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
     final rows=await Supabase.instance.client.from('meals').select('id,meal_type,description,eaten_at,meal_analyses(calories,protein_g,carbs_g,fat_g,ai_comment)').eq('member_id',uid).order('eaten_at',ascending:false).limit(30);
@@ -54,6 +60,27 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
         FutureBuilder<int>(future:_water,builder:(c,s)=>Text('${((s.data??0)/1000).toStringAsFixed(2)} / 2.00 L',style:Theme.of(context).textTheme.headlineMedium)),
         const SizedBox(height:8),Wrap(spacing:8,children:[250,500].map((ml)=>OutlinedButton.icon(onPressed:_busy?null:()=>_addWater(ml),icon:const Icon(Icons.water_drop),label:Text('+$ml ml'))).toList())
       ]))),
+      const SizedBox(height:12),
+      Text('Diyetisyenimin planı',style:Theme.of(context).textTheme.titleLarge),
+      FutureBuilder<List<Map<String,dynamic>>>(future:_plans,builder:(c,s){
+        if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
+        if(s.hasError)return const ListTile(title:Text('Beslenme planı yüklenemedi.'));
+        final plans=s.data??[];
+        if(plans.isEmpty)return const Card(child:ListTile(title:Text('Henüz sana özel bir beslenme planı atanmadı.')));
+        return Column(children:plans.map((plan){
+          final items=List<Map<String,dynamic>>.from(plan['nutrition_plan_items']??[]);
+          return Card(child:ExpansionTile(
+            leading:const Icon(Icons.assignment_turned_in),
+            title:Text(plan['name'] as String),
+            subtitle:Text(plan['notes'] as String? ?? 'Diyetisyen tarafından atandı'),
+            children:items.map((item){
+              final labels={'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'};
+              final macros=[if(item['calories']!=null) '${item['calories']} kcal',if(item['protein_g']!=null) 'P ${item['protein_g']}g',if(item['carbs_g']!=null) 'K ${item['carbs_g']}g',if(item['fat_g']!=null) 'Y ${item['fat_g']}g'].join(' • ');
+              return ListTile(leading:const Icon(Icons.restaurant),title:Text('${labels[item['meal_type']]??item['meal_type']} • ${item['title']}'),subtitle:Text('${item['description']}${macros.isEmpty?'':'\n'+macros}'));
+            }).toList(),
+          ));
+        }).toList());
+      }),
       const SizedBox(height:12),
       Text('Öğün ekle',style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:8),
