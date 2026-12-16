@@ -47,7 +47,7 @@ declare
   normalized_email text := lower(trim(coalesce(applicant_email, '')));
 begin
   if char_length(trim(coalesce(applicant_name, ''))) not between 2 and 100
-     or normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'
+     or normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
      or char_length(trim(coalesce(requested_gym_name, ''))) not between 2 and 120
      or char_length(trim(coalesce(requested_gym_address, ''))) not between 8 and 300
      or char_length(trim(coalesce(requested_gym_phone, ''))) not between 7 and 30
