@@ -257,6 +257,15 @@ begin
   ) then
     raise exception 'Dietitian-wide nutrition plan policy is missing';
   end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='create_individual_nutrition_plan'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+      and pg_get_functiondef(p.oid) not like '%has_active_assignment%'
+  ) then
+    raise exception 'Dietitian plan RPC must authorize by role for gym-wide assignment';
+  end if;
   if not (select relrowsecurity from pg_class where oid='public.member_leaderboard_settings'::regclass) then
     raise exception 'Strength league settings must have RLS enabled';
   end if;
