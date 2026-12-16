@@ -21,7 +21,7 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: navy,
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: panel,
         elevation: 0,
         margin: EdgeInsets.zero,
