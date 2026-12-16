@@ -27,7 +27,7 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
       destinations: const [
         NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Ana Sayfa'),
         NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Antrenman'),
-        NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: 'Gelişim'),
+        NavigationDestination(icon: Icon(Icons.insights), selectedIcon: Icon(Icons.insights), label: 'Gelişim'),
         NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
       ],
     ),
