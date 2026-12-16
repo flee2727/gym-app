@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
 
@@ -16,6 +17,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _register = false, _busy = false;
+  String _selectedWorkspace = 'member';
   String? _error;
 
   @override
@@ -36,6 +38,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         if (mounted && !confirmed) setState(() => _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
       } else {
         await auth.signIn(email: _email.text, password: _password.text);
+        final profile = await Supabase.instance.client.from('profiles')
+            .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
+        final actualRole = profile?['role'] as String?;
+        if (actualRole != _selectedWorkspace) {
+          await auth.signOut();
+          throw StateError('Bu hesap seçilen çalışma alanına ait değil. Hesabının doğru alanını seç.');
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
@@ -46,6 +55,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   String _friendlyError(Object e) {
     final s = e.toString().toLowerCase();
+    if (s.contains('bu hesap seçilen çalışma alanına ait değil')) return 'Bu hesap seçilen çalışma alanına ait değil. Doğru rolü seçerek tekrar giriş yap.';
     if (s.contains('invalid login credentials')) return 'E-posta veya şifre hatalı.';
     if (s.contains('user already registered')) return 'Bu e-posta zaten kayıtlı.';
     if (s.contains('password should be')) return 'Şifre en az 8 karakter olmalı.';
@@ -112,7 +122,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         const SizedBox(height: 6),
                         Text(_register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
                           style: const TextStyle(color: AppTheme.muted, height: 1.4)),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 18),
+                        if (!_register) ...[
+                          const Text('ÇALIŞMA ALANINI SEÇ', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: const [
+                              _WorkspaceOption(value: 'member', label: 'Üye', icon: Icons.person_outline),
+                              _WorkspaceOption(value: 'pt', label: 'PT', icon: Icons.fitness_center),
+                              _WorkspaceOption(value: 'dietitian', label: 'Diyetisyen', icon: Icons.restaurant_menu),
+                              _WorkspaceOption(value: 'owner', label: 'Yönetici', icon: Icons.dashboard_outlined),
+                              _WorkspaceOption(value: 'reception', label: 'Resepsiyon', icon: Icons.qr_code_scanner),
+                            ].map((option) => ChoiceChip(
+                              avatar: Icon(option.icon, size: 16),
+                              label: Text(option.label),
+                              selected: _selectedWorkspace == option.value,
+                              onSelected: _busy ? null : (_) => setState(() => _selectedWorkspace = option.value),
+                            )).toList(),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('Yetkiler hesabındaki rol ile doğrulanır.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+                          const SizedBox(height: 12),
+                        ],
                         if (_register) ...[
                           TextFormField(controller: _name, textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(labelText: 'Ad soyad', prefixIcon: Icon(Icons.person_outline)),
@@ -176,4 +209,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       ),
     ),
   );
+}
+
+
+class _WorkspaceOption {
+  const _WorkspaceOption({required this.value, required this.label, required this.icon});
+  final String value;
+  final String label;
+  final IconData icon;
 }
