@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'owner_operations_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -41,6 +42,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     appBar: AppBar(
       title: const Text('İşletme paneli'),
       actions: [
+        IconButton(tooltip: 'Operasyonlar', icon: const Icon(Icons.admin_panel_settings), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerOperationsScreen()))),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
         IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
