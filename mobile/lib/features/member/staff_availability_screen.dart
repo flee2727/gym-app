@@ -75,7 +75,7 @@ class _StaffAvailabilityScreenState extends State<StaffAvailabilityScreen> {
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(18,16,18,28),
             itemCount: rows.length,
             separatorBuilder: (context, index) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
@@ -91,9 +91,7 @@ class _StaffAvailabilityScreenState extends State<StaffAvailabilityScreen> {
 
               return Card(
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.fitness_center),
-                  ),
+                  leading: const CircleAvatar(backgroundColor:const Color(0x22A6FF00),child:const Icon(Icons.fitness_center,color:Color(0xFFA6FF00))),
                   title: Text(profile['full_name']?.toString() ?? 'Eğitmen'),
                   subtitle: Text(
                     '$dayLabel • $timeRange${note.isEmpty ? '' : ' • $note'}',
