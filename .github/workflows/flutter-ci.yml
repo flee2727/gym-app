@@ -75,6 +75,20 @@ jobs:
         working-directory: /tmp/h2hfitness
         run: flutter test --no-pub
 
+      - name: Validate Supabase build configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_ANON_KEY. Configure both in repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
+          esac
+
       - name: Build H2HFİTNESS debug APK
         working-directory: /tmp/h2hfitness
         env:
