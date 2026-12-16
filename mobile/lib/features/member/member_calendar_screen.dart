@@ -112,11 +112,13 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar: AppBar(title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('TAKVİM & DERSLER', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]), actions: [IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh))]),
-    body:RefreshIndicator(onRefresh:()async=>setState(_refresh),child:ListView(padding:const EdgeInsets.all(16),children:[
-      Text('Eğitmenler',style:Theme.of(context).textTheme.titleLarge),
+    body:RefreshIndicator(onRefresh:()async=>setState(_refresh),child:ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
+      Text('RANDEVU VE ETKİNLİKLER',style:const TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w800,letterSpacing:1.5,fontSize:11)),
+      const SizedBox(height:8),
+      Text('Eğitmenler',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       Card(child:ListTile(leading:const Icon(Icons.schedule),title:const Text('Eğitmen çalışma saatleri'),subtitle:const Text('Aktif eğitmenleri ve yayınladıkları saatleri gör.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const StaffAvailabilityScreen())))),
       const SizedBox(height:12),
-      Text('Birebir PT randevusu',style:Theme.of(context).textTheme.titleLarge),
+      Text('Birebir PT randevusu',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       Card(child: ListTile(
         leading: const Icon(Icons.fitness_center),
         title: const Text('PT eğitmeninden randevu iste'),
@@ -125,7 +127,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
         onTap: _busy ? null : _requestPtAppointment,
       )),
       const Divider(height:32),
-      Text('Rezervasyonlarım',style:Theme.of(context).textTheme.titleLarge),
+      Text('Rezervasyonlarım',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       FutureBuilder<List<Map<String,dynamic>>>(future:_bookings,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Rezervasyonlar yüklenemedi.'));
@@ -136,13 +138,13 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
         ));}).toList());
       }),
       const Divider(height:32),
-      Text('Yaklaşan grup dersleri',style:Theme.of(context).textTheme.titleLarge),
+      Text('Yaklaşan grup dersleri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       FutureBuilder<List<Map<String,dynamic>>>(future:_classes,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
         if(s.hasError)return const ListTile(title:Text('Dersler yüklenemedi.'));
         final rows=s.data??[];if(rows.isEmpty)return const Card(child:ListTile(title:Text('Şu anda planlanmış grup dersi yok.')));
         return Column(children:rows.map((cls)=>Card(child:ListTile(
-          leading:const Icon(Icons.groups),title:Text(cls['title'] as String),
+          leading:const CircleAvatar(backgroundColor:Color(0x2222FF00),child:Icon(Icons.groups,color:AppTheme.lime)),title:Text(cls['title'] as String),
           subtitle:Text('${_date(cls['starts_at'])}\n${cls['description']??'Açıklama yok'}'),
           isThreeLine:true,trailing:FilledButton(onPressed:_busy?null:()=>_book(cls['id'] as String),child:const Text('Katıl')),
         ))).toList());
