@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/role_navigation_bar.dart';
+import 'owner_membership_screen.dart';
+import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 
@@ -120,6 +123,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             }),
           ],
         );
+      },
+    ),
+    bottomNavigationBar: RoleNavigationBar(
+      currentIndex: 0,
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
+        NavigationDestination(icon: Icon(Icons.card_membership_outlined), selectedIcon: Icon(Icons.card_membership), label: 'Üyelikler'),
+        NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'İşlemler'),
+        NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+      ],
+      onSelected: (index) {
+        final page = index == 1 ? const OwnerMembershipScreen()
+          : index == 2 ? const OwnerOperationsScreen()
+          : index == 3 ? const OwnerStaffManagementScreen()
+          : null;
+        if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },
     ),
   );
