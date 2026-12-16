@@ -81,38 +81,28 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
     }
     setState(() => _saving = true);
     try {
-      final ptId = _client.auth.currentUser!.id;
-      final program = await _client.from('workout_programs').insert({
-        'pt_id': ptId,
-        'member_id': widget.memberId,
-        'name': _name.text.trim(),
-        'active': true,
-        'starts_on': DateTime.now().toIso8601String().substring(0, 10),
-      }).select('id').single();
-      for (var i = 0; i < _days.length; i++) {
-        final day = _days[i];
-        final createdDay = await _client.from('workout_days').insert({
-          'program_id': program['id'],
-          'day_number': i + 1,
+      final payload = _days.asMap().entries.map((entry) {
+        final day = entry.value;
+        return {
           'title': day.title.text.trim(),
-        }).select('id').single();
-        for (var j = 0; j < day.items.length; j++) {
-          final item = day.items[j];
-          await _client.from('workout_items').insert({
-            'day_id': createdDay['id'],
+          'items': day.items.map((item) => {
             'exercise_id': item['exercise_id'],
             'target_sets': item['target_sets'],
             'target_reps': item['target_reps'],
             'target_weight': item['target_weight'],
-            'notes': [
-              if ((item['rest_seconds'] as int) > 0) 'Dinlenme: ${item['rest_seconds']} sn',
-              if ((item['notes'] as String).isNotEmpty) item['notes'],
-              if (_notes.text.trim().isNotEmpty) _notes.text.trim(),
-            ].join(' • '),
-            'sort_order': j,
-          });
-        }
-      }
+            'rest_seconds': item['rest_seconds'],
+            'notes': item['notes'],
+            'program_note': _notes.text.trim(),
+          }).toList(),
+        };
+      }).toList();
+
+      await _client.rpc('create_individual_workout_program', params: {
+        'target_member': widget.memberId,
+        'program_name': _name.text.trim(),
+        'program_start': DateTime.now().toIso8601String().substring(0, 10),
+        'program_days': payload,
+      });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Program yalnızca ${widget.memberName} için oluşturuldu ve hesabına atandı.')));
         Navigator.pop(context, true);
