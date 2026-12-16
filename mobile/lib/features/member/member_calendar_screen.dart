@@ -26,6 +26,68 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
     if(d==null)return 'Tarih belirtilmedi';
     return '${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year} • ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
   }
+  Future<void> _requestPtAppointment() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser!.id;
+    try {
+      final assignments = await client.from('pt_assignments').select('staff_id')
+        .eq('member_id', uid).eq('staff_role', 'pt').eq('active', true);
+      final ids = assignments.map((r) => r['staff_id'] as String).toList();
+      if (ids.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Henüz sana atanmış PT bulunmuyor.')));
+        return;
+      }
+      final trainers = await client.from('profiles').select('id,full_name').inFilter('id', ids);
+      if (!mounted) return;
+      String? ptId = trainers.first['id'] as String;
+      DateTime starts = DateTime.now().add(const Duration(days: 1));
+      starts = DateTime(starts.year, starts.month, starts.day, 17);
+      final note = TextEditingController();
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('Birebir PT randevusu iste'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: ptId, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'PT eğitmenin'),
+            items: trainers.map((t) => DropdownMenuItem(value: t['id'] as String, child: Text(t['full_name'] as String? ?? 'PT'))).toList(),
+            onChanged: (v) => refresh(() => ptId = v),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Tarih ve saat'),
+            subtitle: Text(_date(starts.toIso8601String())),
+            onTap: () async {
+              final d = await showDatePicker(context: ctx, initialDate: starts, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 90)));
+              if (d != null) {
+                final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(starts));
+                if (t != null) refresh(() => starts = DateTime(d.year, d.month, d.day, t.hour, t.minute));
+              }
+            },
+          ),
+          TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Not (isteğe bağlı)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Talep gönder')),
+        ],
+      )));
+      if (ok == true && ptId != null) {
+        await client.from('pt_appointments').insert({
+          'member_id': uid, 'pt_id': ptId,
+          'starts_at': starts.toIso8601String(),
+          'ends_at': starts.add(const Duration(minutes: 60)).toIso8601String(),
+          'status': 'pending', 'member_note': note.text.trim(),
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Randevu talebin PT eğitmenine gönderildi. Onaylandığında kesinleşecek.')));
+          setState(_refresh);
+        }
+      }
+      note.dispose();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PT randevusu talebi gönderilemedi.')));
+    }
+  }
   Future<void> _book(String classId) async{
     setState(()=>_busy=true);
     try{
@@ -46,6 +108,15 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Takvim ve dersler'),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),
     body:RefreshIndicator(onRefresh:()async=>setState(_refresh),child:ListView(padding:const EdgeInsets.all(16),children:[
+      Text('Birebir PT randevusu',style:Theme.of(context).textTheme.titleLarge),
+      Card(child: ListTile(
+        leading: const Icon(Icons.fitness_center),
+        title: const Text('PT eğitmeninden randevu iste'),
+        subtitle: const Text('Sana atanmış PT eğitmeninden birebir seans talep et.'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _busy ? null : _requestPtAppointment,
+      )),
+      const Divider(height:32),
       Text('Rezervasyonlarım',style:Theme.of(context).textTheme.titleLarge),
       FutureBuilder<List<Map<String,dynamic>>>(future:_bookings,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
