@@ -50,7 +50,7 @@ class MemberHomeScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Bildirimler',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemberNotificationsScreen())),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())),
             icon: const Icon(Icons.notifications_outlined),
           ),
           IconButton(
