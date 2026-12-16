@@ -128,7 +128,7 @@ for all to authenticated using (public.is_owner()) with check (public.is_owner()
 
 create policy workout_programs_read_related on public.workout_programs
 for select to authenticated using (
-  member_id = (select auth.uid()) or pt_id = (select auth.uid())
+  member_id = (select auth.uid())
   or public.is_owner() or public.has_active_assignment(member_id, array['pt']::public.app_role[])
 );
 create policy workout_programs_pt_manage on public.workout_programs
