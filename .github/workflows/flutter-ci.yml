@@ -62,6 +62,22 @@ jobs:
           cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
           if [ -d mobile/test ]; then cp -R mobile/test /tmp/h2hfitness/; fi
           sed -i 's/android:label="h2hfitness"/android:label="H2HFİTNESS"/' /tmp/h2hfitness/android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('/tmp/h2hfitness/android/app/src/main/AndroidManifest.xml')
+          content = manifest.read_text()
+          deep_link_filter = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="h2hfitness" android:host="login-callback" />
+                  </intent-filter>
+          '''
+          if 'android:scheme="h2hfitness"' not in content:
+              content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
+          manifest.write_text(content)
+          PY
 
       - name: Install dependencies
         working-directory: /tmp/h2hfitness
