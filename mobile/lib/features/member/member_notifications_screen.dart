@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class MemberNotificationsScreen extends StatefulWidget {
-  const MemberNotificationsScreen({super.key});
+class NotificationInboxScreen extends StatefulWidget {
+  const NotificationInboxScreen({super.key});
 
   @override
-  State<MemberNotificationsScreen> createState() => _MemberNotificationsScreenState();
+  State<NotificationInboxScreen> createState() => _NotificationInboxScreenState();
 }
 
-class _MemberNotificationsScreenState extends State<MemberNotificationsScreen> {
+class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _notifications;
   String? _busyId;
