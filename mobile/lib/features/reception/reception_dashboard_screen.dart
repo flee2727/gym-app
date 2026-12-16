@@ -225,9 +225,9 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
       bottomNavigationBar: RoleNavigationBar(
         currentIndex: 0,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Üyeler'),
-          NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'Dersler'),
-          NavigationDestination(icon: Icon(Icons.analytics_outlined), selectedIcon: Icon(Icons.analytics), label: 'Raporlar'),
+          NavigationDestination(icon: Icon(Icons.people), selectedIcon: Icon(Icons.people), label: 'Üyeler'),
+          NavigationDestination(icon: Icon(Icons.fact_check), selectedIcon: Icon(Icons.fact_check), label: 'Dersler'),
+          NavigationDestination(icon: Icon(Icons.analytics), selectedIcon: Icon(Icons.analytics), label: 'Raporlar'),
         ],
         onSelected: (index) {
           final page = index == 1 ? const GroupAttendanceScreen()
