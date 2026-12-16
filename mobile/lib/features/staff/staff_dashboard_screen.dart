@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'pt_program_editor_screen.dart';
+import 'pt_appointments_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -151,7 +152,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(_isPt ? 'PT paneli' : 'Diyetisyen paneli'),
-      actions: [IconButton(
+      actions: [
+        if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available)),
+        IconButton(
         tooltip: 'Çıkış yap',
         onPressed: () => Supabase.instance.client.auth.signOut(),
         icon: const Icon(Icons.logout),
