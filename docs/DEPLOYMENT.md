@@ -9,6 +9,10 @@
 3. Migration'ları sırayla uygula: `supabase db push`
 4. Örnek egzersizleri yükle: `supabase db seed`
 
+## Migration kapsamı
+
+`supabase db push` komutu Stage 1 çekirdek şema, Stage 2 antrenman/beslenme ve Stage 3 grup dersleri, rezervasyonlar, üyelik dondurma talepleri, duyurular ve şikâyet tablolarını sırayla uygular. Uygulamadan önce Supabase projesinin yedeğini al ve migration çıktısını kontrol et.
+
 ## QR Edge Function
 
 `supabase functions deploy qr-gateway`
@@ -16,6 +20,18 @@
 `DOOR_SCANNER_SECRET` değerini uzun, rastgele ve yalnızca kapı kontrolcüsü ile Edge Function arasında bilinen bir sır olarak tanımla. Service-role anahtarını Flutter uygulamasına veya Git deposuna kesinlikle koyma.
 
 Üye QR üretimi için doğrulanmış Supabase kullanıcı oturumu gerekir. Kapı tarayıcısı `redeem` isteğini `x-door-secret` başlığıyla gönderir. Fonksiyon yalnızca yetkili giriş ve check-in sonucu döndürür; fiziksel kilidi doğrudan çalıştırmaz. Kilit kontrolcüsünün marka/modeli, ağ protokolü ve yerel güvenlik gereksinimleri belirlenmeden kapı açma komutu eklenmeyecek.
+
+## AI öğün analizi Edge Function
+
+`supabase functions deploy meal-analysis`
+
+`supabase secrets set AI_API_KEY='SUNUCU_TARAFINDA_TUTULAN_API_ANAHTARI'`
+
+İsteğe bağlı model: `supabase secrets set AI_MODEL='gpt-4o-mini'`. Anahtar Flutter içine veya Git deposuna konulmaz. Öğün analizi yaklaşık tahmin üretir; tıbbi öneri değildir.
+
+## Üyelik sözleşmesi
+
+Türkçe örnek metin `docs/CONTRACT_TEMPLATE_TR.md` içindedir. Köşeli parantezli işletme bilgileri doldurulmalı ve gerçek kullanımdan önce hukukçu incelemesinden geçirilmelidir. Uygulama taslağı şu anda sözleşme metnini kabul ekranında tam metin olarak sunmuyor; bu dosya hukuki metin temelidir.
 
 ## Flutter
 
