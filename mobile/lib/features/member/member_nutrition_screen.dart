@@ -18,7 +18,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   void _refresh(){_meals=_loadMeals();_water=_loadWater();_plans=_loadPlans();}
   Future<List<Map<String,dynamic>>> _loadPlans() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,calories,protein_g,carbs_g,fat_g)').eq('member_id',uid).eq('active',true).order('starts_on',ascending:false);
+    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,version_number,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,calories,protein_g,carbs_g,fat_g)').eq('member_id',uid).eq('active',true).order('starts_on',ascending:false);
     return List<Map<String,dynamic>>.from(rows);
   }
   Future<List<Map<String,dynamic>>> _loadMeals() async {
@@ -72,7 +72,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
           return Card(child:ExpansionTile(
             leading:const Icon(Icons.assignment_turned_in),
             title:Text(plan['name'] as String),
-            subtitle:Text(plan['notes'] as String? ?? 'Diyetisyen tarafından atandı'),
+            subtitle:Text('Sürüm ${plan['version_number'] ?? 1} • ${plan['notes'] as String? ?? 'Diyetisyen tarafından atandı'}'),
             children:items.map((item){
               final labels={'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'};
               final macros=[if(item['calories']!=null) '${item['calories']} kcal',if(item['protein_g']!=null) 'P ${item['protein_g']}g',if(item['carbs_g']!=null) 'K ${item['carbs_g']}g',if(item['fat_g']!=null) 'Y ${item['fat_g']}g'].join(' • ');
