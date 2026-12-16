@@ -79,7 +79,8 @@ begin
   if not public.has_active_assignment(target_member, array['dietitian']::public.app_role[]) then
     raise exception 'Active dietitian assignment required' using errcode = '42501';
   end if;
-  if nullif(trim(plan_name), '') is null or jsonb_typeof(plan_items) <> 'array' or jsonb_array_length(plan_items) = 0 then
+  if nullif(trim(plan_name), '') is null or plan_items is null
+    or jsonb_typeof(plan_items) is distinct from 'array' or jsonb_array_length(plan_items) = 0 then
     raise exception 'Plan name and at least one meal item are required';
   end if;
 
