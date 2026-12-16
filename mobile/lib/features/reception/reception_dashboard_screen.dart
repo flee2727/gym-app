@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/theme/app_theme.dart';
 import '../staff/group_attendance_screen.dart';
 import '../owner/operations_reports_screen.dart';
 import '../member/member_notifications_screen.dart';
@@ -168,7 +169,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     final members = _filtered;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Resepsiyon'),
+        title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H RESEPSİYON', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]),
         actions: [
           IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_outlined)),
           IconButton(tooltip: 'Grup dersi katılımı', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen())), icon: const Icon(Icons.fact_check)),
@@ -179,33 +180,47 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
       ),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
           child: TextField(
             controller: _search,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search, color: AppTheme.lime),
               hintText: 'Üye adı veya telefonla ara',
-              border: OutlineInputBorder(),
+              filled: true,
+              fillColor: AppTheme.panel,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFF263650))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppTheme.lime)),
             ),
           ),
         ),
+        Padding(padding: const EdgeInsets.fromLTRB(20, 2, 20, 12), child: Row(children: [
+          const Icon(Icons.people_alt_outlined, color: AppTheme.lime, size: 19),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('ÜYE KAYITLARI', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1, fontSize: 11))),
+          Text('${members.length} sonuç', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+        ])),
         if (_loading) const LinearProgressIndicator(),
         if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
         Expanded(child: members.isEmpty
           ? Center(child: Text(_loading ? 'Üyeler yükleniyor…' : 'Eşleşen üye bulunamadı.'))
           : ListView.separated(
               itemCount: members.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, __) => const SizedBox(height: 7),
               itemBuilder: (context, index) {
                 final member = members[index];
-                return ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFF263650))),
+                  child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+                  leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person_outline, color: AppTheme.lime)),
                   title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                   subtitle: Text(member['phone'] as String? ?? 'Telefon yok'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _loading ? null : () => _showMember(member),
-                );
+                ));
               },
             )),
       ]),
