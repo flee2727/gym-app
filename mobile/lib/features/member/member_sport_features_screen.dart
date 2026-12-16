@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'member_calendar_screen.dart';
 import 'member_nutrition_screen.dart';
+import 'member_strength_league_screen.dart';
 
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
@@ -40,6 +41,7 @@ class MemberGrowthHubScreen extends StatelessWidget {
       const SizedBox(height: 18),
       _FeatureTile(icon: Icons.insights, title: 'Gelişim raporlarım', subtitle: 'Ölçümler ve antrenman geçmişi', onTap: () => _open(context, const DevelopmentCenterScreen())),
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
+      _FeatureTile(icon: Icons.leaderboard_outlined, title: 'H2H Güç Ligi', subtitle: 'İsteğe bağlı, takma adla güç sıralaması', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
       _FeatureTile(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'Genel antrenman ve alışkanlık desteği', onTap: () => _open(context, const SportsAssistantScreen())),
       _FeatureTile(icon: Icons.card_membership, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
