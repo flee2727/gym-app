@@ -27,7 +27,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
   }
   Future<void> _freeze(String id,String status)async{
     setState(()=>_busy=true);
-    try{await Supabase.instance.client.from('freeze_requests').update({'status':status,'reviewed_by':Supabase.instance.client.auth.currentUser!.id,'reviewed_at':DateTime.now().toIso8601String()}).eq('id',id);if(mounted)setState(_refresh);}
+    try{await Supabase.instance.client.rpc('owner_review_freeze_request',params:{'target_request':id,'approve_request':status=='approved'});if(mounted)setState(_refresh);}
     catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep güncellenemedi.')));}
     finally{if(mounted)setState(()=>_busy=false);}
   }
