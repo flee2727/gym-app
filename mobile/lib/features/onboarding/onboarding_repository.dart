@@ -17,7 +17,7 @@ class OnboardingRepository {
     final safeAnswers = <String, dynamic>{
       'sport_history': healthAnswers['sport_history'],
       'health_data_shared': healthConsent,
-      if (healthConsent) ...healthAnswers..remove('sport_history'),
+      if (healthConsent) ...healthAnswers,
     };
     await _client.from('health_forms').upsert({
       'member_id': user.id,
