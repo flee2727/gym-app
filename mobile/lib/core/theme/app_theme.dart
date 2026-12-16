@@ -6,6 +6,14 @@ abstract final class AppTheme {
   static const panelRaised = Color(0xFF1D2A40);
   static const lime = Color(0xFFA6FF00);
   static const muted = Color(0xFF9AA8BD);
+  static const accentSoft = Color(0x1FA6FF00);
+  static const surfaceBorder = Color(0xFF2A3B55);
+  static const success = Color(0xFF35D39A);
+  static const warning = Color(0xFFFFC857);
+  static const danger = Color(0xFFFF6B75);
+  static const radiusCard = 22.0;
+  static const radiusControl = 16.0;
+  static const pagePadding = 18.0;
 
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
@@ -14,7 +22,7 @@ abstract final class AppTheme {
       primary: lime,
       secondary: const Color(0xFF7CDB45),
       surface: panel,
-      error: const Color(0xFFFF6B75),
+      error: danger,
     );
     return ThemeData(
       useMaterial3: true,
@@ -57,7 +65,7 @@ abstract final class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF30415C)),
+          borderSide: const BorderSide(color: surfaceBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
