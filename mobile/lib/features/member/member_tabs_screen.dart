@@ -3,6 +3,7 @@ import 'member_home_screen.dart';
 import 'member_workout_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'member_calendar_screen.dart';
+import 'member_profile_screen.dart';
 
 class MemberTabsScreen extends StatefulWidget {
   const MemberTabsScreen({super.key});
@@ -16,7 +17,7 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
     MemberWorkoutScreen(),
     MemberNutritionScreen(),
     MemberCalendarScreen(),
-    _ComingSoonPage(title: 'Profil', icon: Icons.person_outline),
+    MemberProfileScreen(),
   ];
   @override
   Widget build(BuildContext context) => Scaffold(
