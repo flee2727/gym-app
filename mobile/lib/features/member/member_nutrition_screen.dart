@@ -66,7 +66,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
         if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
         if(s.hasError)return const Text('Öğün geçmişi yüklenemedi.');
         final rows=s.data??[];if(rows.isEmpty)return const Text('Henüz öğün kaydı yok.');
-        return Column(children:rows.map((meal){ final analysis=(meal['meal_analyses'] as List?)?.firstOrNull as Map?; return Card(child:ListTile(leading:const Icon(Icons.restaurant),title:Text(_label(meal['meal_type'] as String)),subtitle:Text(meal['description'] as String),trailing:analysis==null?const Icon(Icons.hourglass_empty):Text('${analysis['calories']??'—'} kcal')));}).toList());
+        return Column(children:rows.map((meal){ final analyses=meal['meal_analyses'] as List? ?? []; final analysis=analyses.isEmpty ? null : analyses.first as Map?; return Card(child:ListTile(leading:const Icon(Icons.restaurant),title:Text(_label(meal['meal_type'] as String)),subtitle:Text(meal['description'] as String),trailing:analysis==null?const Icon(Icons.hourglass_empty):Text('${analysis['calories']??'—'} kcal')));}).toList());
       }),
     ]),
   );
