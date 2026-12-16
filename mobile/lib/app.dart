@@ -3,7 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/app_config.dart';
 import 'features/auth/auth_screen.dart';
-import 'features/member/member_home_screen.dart';
+import 'features/member/member_tabs_screen.dart';
+import 'features/owner/owner_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/onboarding_screen.dart';
 
@@ -49,16 +50,32 @@ class _AppGate extends StatelessWidget {
       builder: (context, snapshot) {
         final session = snapshot.data?.session ?? client.auth.currentSession;
         if (session == null) return const AuthScreen();
-        return FutureBuilder<bool>(
-          future: OnboardingRepository(client).isComplete(),
-          builder: (context, onboarding) {
-            if (onboarding.connectionState != ConnectionState.done) {
+        return FutureBuilder<Map<String, dynamic>?>(
+          future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
+          builder: (context, profile) {
+            if (profile.connectionState != ConnectionState.done) {
               return const Scaffold(body: Center(child: CircularProgressIndicator()));
             }
-            if (onboarding.hasError) {
-              return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
+            if (profile.hasError || profile.data == null) {
+              return const Scaffold(body: Center(child: Text('Profil yüklenemedi. Veritabanı kurulumunu kontrol et.')));
             }
-            return onboarding.data == true ? const MemberHomeScreen() : const OnboardingScreen();
+            final role = profile.data!['role'] as String?;
+            if (role == 'owner') return const OwnerDashboardScreen();
+            if (role == 'pt' || role == 'dietitian' || role == 'reception') {
+              return const Scaffold(body: Center(child: Text('Personel paneli sonraki geliştirme aşamasında.')));
+            }
+            return FutureBuilder<bool>(
+              future: OnboardingRepository(client).isComplete(),
+              builder: (context, onboarding) {
+                if (onboarding.connectionState != ConnectionState.done) {
+                  return const Scaffold(body: Center(child: CircularProgressIndicator()));
+                }
+                if (onboarding.hasError) {
+                  return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
+                }
+                return onboarding.data == true ? const MemberTabsScreen() : const OnboardingScreen();
+              },
+            );
           },
         );
       },
