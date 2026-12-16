@@ -17,6 +17,7 @@ class OnboardingRepository {
     final safeAnswers = <String, dynamic>{
       'sport_history': healthAnswers['sport_history'],
       'health_data_shared': healthConsent,
+      'intake_version': 2,
       if (healthConsent) ...healthAnswers,
     };
     await _client.from('health_forms').upsert({
@@ -47,9 +48,11 @@ class OnboardingRepository {
     if (user == null) return false;
     final consents = await _client.from('consents').select('consent_kind,accepted').eq('member_id', user.id);
     final contract = await _client.from('contracts').select('id').eq('member_id', user.id).limit(1);
-    final health = await _client.from('health_forms').select('id').eq('member_id', user.id).limit(1);
+    final health = await _client.from('health_forms').select('id,answers').eq('member_id', user.id).limit(1);
     final accepted = (consents as List).where((row) => row['accepted'] == true).map((row) => row['consent_kind']).toSet();
     // Health-data consent is optional; declining it must not block gym access.
-    return accepted.contains('kvkk') && (contract as List).isNotEmpty && (health as List).isNotEmpty;
+    final healthRows = health as List;
+    final intakeVersion = healthRows.isEmpty ? 0 : ((healthRows.first['answers'] as Map?)?['intake_version'] as num?)?.toInt() ?? 0;
+    return accepted.contains('kvkk') && (contract as List).isNotEmpty && healthRows.isNotEmpty && intakeVersion >= 2;
   }
 }
