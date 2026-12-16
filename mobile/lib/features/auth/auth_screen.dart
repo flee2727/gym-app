@@ -45,11 +45,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   String _friendlyError(Object e) {
-    final s = e.toString();
-    if (s.contains('Invalid login credentials')) return 'E-posta veya şifre hatalı.';
-    if (s.contains('User already registered')) return 'Bu e-posta zaten kayıtlı.';
-    if (s.contains('Password should be')) return 'Şifre en az 8 karakter olmalı.';
-    return 'İşlem tamamlanamadı. Supabase ayarlarını kontrol et.';
+    final s = e.toString().toLowerCase();
+    if (s.contains('invalid login credentials')) return 'E-posta veya şifre hatalı.';
+    if (s.contains('user already registered')) return 'Bu e-posta zaten kayıtlı.';
+    if (s.contains('password should be')) return 'Şifre en az 8 karakter olmalı.';
+    if (s.contains('email address not authorized')) {
+      return 'Supabase deneme e-posta servisi bu adresi kabul etmiyor. Şimdilik yalnızca proje ekibindeki doğrulanmış adreslere e-posta gönderebiliyor.';
+    }
+    if (s.contains('email rate limit') || s.contains('over_email_send_rate_limit')) {
+      return 'E-posta gönderim sınırına ulaşıldı. Bir süre bekleyip tekrar dene.';
+    }
+    return 'İşlem tamamlanamadı. İnternet bağlantısını ve Supabase e-posta ayarlarını kontrol et.';
   }
 
   @override
@@ -143,11 +149,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           Center(child: TextButton(
                             onPressed: _busy ? null : () async {
                               if (_email.text.trim().isEmpty) { setState(() => _error = 'Önce e-posta adresini yaz.'); return; }
+                              setState(() { _busy = true; _error = null; });
                               try {
                                 await ref.read(authRepositoryProvider).resetPassword(_email.text);
-                                if (mounted) setState(() => _error = 'Şifre sıfırlama e-postası gönderildi.');
+                                if (mounted) setState(() => _error = 'Şifre sıfırlama isteği alındı. E-posta kutunu kontrol et.');
                               } catch (e) {
                                 if (mounted) setState(() => _error = _friendlyError(e));
+                              } finally {
+                                if (mounted) setState(() => _busy = false);
                               }
                             },
                             child: const Text('Şifremi unuttum'),
