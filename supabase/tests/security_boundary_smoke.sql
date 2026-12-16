@@ -240,6 +240,16 @@ begin
     raise exception 'PT-wide workout program policy is missing';
   end if;
   if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_set_staff_role'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%current_app_role%'
+  ) then
+    raise exception 'Owner-only staff authorization RPC is missing';
+  end if;
+  if has_function_privilege('anon','public.owner_set_staff_role(uuid,app_role)','EXECUTE') then
+    raise exception 'Anonymous users must not authorize staff roles';
+  end if;
+  if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='nutrition_plans'
       and policyname='nutrition_plans_dietitian_manage'
