@@ -23,6 +23,7 @@ begin
   select * into request_row from public.freeze_requests
   where id=target_request for update;
   if not found then raise exception 'Freeze request not found'; end if;
+  if approve_request is null then raise exception 'Approval decision is required'; end if;
   if request_row.status<>'pending'::public.freeze_request_status then
     raise exception 'Freeze request has already been reviewed';
   end if;
