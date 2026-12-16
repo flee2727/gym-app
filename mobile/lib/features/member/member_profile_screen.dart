@@ -65,45 +65,237 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     if(ok==true&&subject.text.trim().isNotEmpty&&message.text.trim().isNotEmpty){try{await Supabase.instance.client.from('complaints').insert({'member_id':_uid,'subject':subject.text.trim(),'message':message.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesajın işletmeye iletildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesaj gönderilemedi.')));}}
     subject.dispose();message.dispose();
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:AppTheme.lime),SizedBox(width:8),Text('PROFİLİM',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.6))]),actions:[IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.all(16),children:[
-    FutureBuilder<Map<String,dynamic>>(future:_profile,builder:(c,s)=>s.connectionState!=ConnectionState.done?const LinearProgressIndicator():Column(children:[
-      Container(width:double.infinity,padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:AppTheme.lime.withValues(alpha:.25))),child:Column(children:[CircleAvatar(radius:36,backgroundColor:AppTheme.lime.withValues(alpha:.14),child:const Icon(Icons.person,size:38,color:AppTheme.lime)),const SizedBox(height:12),Text(_name.text.isEmpty?'Üye profili':_name.text,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),const SizedBox(height:4),const Text('H2H FITNESS ÜYESİ',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.4))])),const SizedBox(height:16),
-      TextField(controller:_name,decoration:const InputDecoration(labelText:'Ad soyad')),
-      const SizedBox(height:8),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefon')),
-      const SizedBox(height:10),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'Kaydediliyor...':'Profili kaydet')),
-    ])),
-    const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-    FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
-      if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
-      final gym=s.data;
-      final phone=gym?['contact_phone']?.toString().trim()??'';
-      return Card(child:ListTile(
-        leading:const Icon(Icons.location_city),
-        title:Text(gym?['gym_name']?.toString()??'Spor salonu'),
-        subtitle:Text(phone.isEmpty?'Salon telefon numarası henüz eklenmedi.':phone),
-        trailing:phone.isEmpty?null:IconButton(tooltip:'Salonu ara',onPressed:()=>_callGym(phone),icon:const Icon(Icons.call)),
-        onTap:phone.isEmpty?null:()=>_callGym(phone),
-      ));
-    }),
-    const Divider(height:32),Text('Üyeliklerim',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-    FutureBuilder<List<Map<String,dynamic>>>(future:_memberships,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Üyelik kaydı bulunamadı.'));return Column(children:rows.map((m){final p=m['membership_packages'] as Map? ?? {};return ListTile(leading:const Icon(Icons.card_membership),title:Text(p['name'] as String? ?? 'Üyelik'),subtitle:Text('Bitiş: ${m['ends_at']} • ${m['status']}'));}).toList());}),
-    const Divider(height:32),Text('Dondurma taleplerim',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-    FutureBuilder<List<Map<String,dynamic>>>(future:_freezes,builder:(c,s){
-      if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
-      final rows=s.data??[];
-      if(rows.isEmpty)return const ListTile(title:Text('Dondurma talebin bulunmuyor.'));
-      return Column(children:rows.map((r){
-        final status=r['status']=='approved'?'Onaylandı':r['status']=='rejected'?'Reddedildi':'Bekliyor';
-        return ListTile(
-          leading:Icon(r['status']=='approved'?Icons.check_circle_outline:r['status']=='rejected'?Icons.cancel_outlined:Icons.hourglass_empty),
-          title:Text('${r['starts_on']} – ${r['ends_on']}'),
-          subtitle:Text(status),
-        );
-      }).toList());
-    }),
-    OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
-    OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
-    const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-    FutureBuilder<List<Map<String,dynamic>>>(future:_announcements,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Henüz duyuru yok.'));return Column(children:rows.map((a)=>Card(child:ListTile(leading:const Icon(Icons.campaign),title:Text(a['title'] as String),subtitle:Text(a['body'] as String)))).toList());}),
-  ]));
+  Widget _sectionTitle(String title, String subtitle, IconData icon) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+    child: Row(children: [
+      Container(width: 42, height: 42, decoration: BoxDecoration(
+        color: AppTheme.accentSoft, borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: AppTheme.lime)),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 2),
+        Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+      ])),
+    ]),
+  );
+
+  Widget _loadingOrError<T>(AsyncSnapshot<T> s, String error) {
+    if (s.connectionState != ConnectionState.done) {
+      return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+    }
+    if (s.hasError) return Padding(padding: const EdgeInsets.all(20), child: Text(error, style: const TextStyle(color: AppTheme.muted)));
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 4,
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Row(children: [
+          Icon(Icons.bolt, color: AppTheme.lime),
+          SizedBox(width: 8),
+          Text('HESABIM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6)),
+        ]),
+        actions: [
+          IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
+        ],
+        bottom: const TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [
+            Tab(icon: Icon(Icons.person_outline), text: 'Kişisel'),
+            Tab(icon: Icon(Icons.card_membership), text: 'Üyeliğim'),
+            Tab(icon: Icon(Icons.support_agent), text: 'Destek'),
+            Tab(icon: Icon(Icons.campaign_outlined), text: 'Duyurular'),
+          ],
+        ),
+      ),
+      body: TabBarView(children: [
+        _personalTab(),
+        _membershipTab(),
+        _supportTab(),
+        _announcementsTab(),
+      ]),
+    ),
+  );
+
+  Widget _personalTab() => FutureBuilder<Map<String,dynamic>>(
+    future: _profile,
+    builder: (context, s) {
+      if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (s.hasError) return const Center(child: Text('Profil bilgileri yüklenemedi. Yenile butonunu kullan.'));
+      final profile = s.data!;
+      return ListView(padding: const EdgeInsets.all(18), children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF263B50), Color(0xFF142236)]),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppTheme.lime.withValues(alpha: .28)),
+          ),
+          child: Row(children: [
+            CircleAvatar(radius: 34, backgroundColor: AppTheme.accentSoft,
+              child: const Icon(Icons.person, size: 36, color: AppTheme.lime)),
+            const SizedBox(width: 16),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_name.text.isEmpty ? 'H2H FITNESS ÜYESİ' : _name.text,
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text((profile['role'] ?? 'member').toString().toUpperCase(),
+                style: const TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+              const SizedBox(height: 3),
+              const Text('Hesap bilgilerini buradan yönetebilirsin.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+            ])),
+          ]),
+        ),
+        _sectionTitle('Kişisel bilgiler', 'İletişim bilgilerini güncel tut.', Icons.badge_outlined),
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+          TextField(controller: _name, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Ad soyad', prefixIcon: Icon(Icons.person_outline))),
+          const SizedBox(height: 12),
+          TextField(controller: _phone, keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Telefon', prefixIcon: Icon(Icons.phone_outlined))),
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined),
+            label: Text(_saving ? 'Kaydediliyor…' : 'Bilgilerimi kaydet'),
+          )),
+        ]))),
+        _sectionTitle('Güvenlik ve hesap', 'Oturum işlemleri ana ekrandaki hesap menüsünde.', Icons.shield_outlined),
+        Card(child: ListTile(
+          leading: const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
+          title: const Text('Hesap yetkisi'),
+          subtitle: const Text('Uygulama erişimin hesabındaki salon rolüne göre belirlenir.'),
+          trailing: const Icon(Icons.lock_outline, color: AppTheme.muted),
+        )),
+      ]);
+    },
+  );
+
+  Widget _membershipTab() => ListView(padding: const EdgeInsets.all(18), children: [
+    _sectionTitle('Üyelik bilgilerim', 'Paketlerini ve üyelik sürecini takip et.', Icons.card_membership),
+    FutureBuilder<List<Map<String,dynamic>>>(
+      future: _memberships,
+      builder: (context, s) {
+        if (s.connectionState != ConnectionState.done) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+        if (s.hasError) return const Text('Üyelik bilgileri yüklenemedi.');
+        final rows = s.data ?? [];
+        if (rows.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('Henüz üyelik kaydı bulunamadı. Paket bilgilerin burada görünecek.', style: TextStyle(color: AppTheme.muted))));
+        return Column(children: rows.map((m) {
+          final p = m['membership_packages'] as Map? ?? {};
+          final status = (m['status'] ?? '').toString();
+          final active = status == 'active';
+          return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.workspace_premium_outlined, color: AppTheme.lime, size: 28),
+              const SizedBox(width: 10),
+              Expanded(child: Text(p['name'] as String? ?? 'Üyelik paketi', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: active ? AppTheme.success.withValues(alpha:.12) : AppTheme.panelRaised, borderRadius: BorderRadius.circular(20)),
+                child: Text(active ? 'Aktif' : status, style: TextStyle(color: active ? AppTheme.success : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w800))),
+            ]),
+            const Divider(height: 22),
+            _infoLine(Icons.play_circle_outline, 'Başlangıç', _dateLabel(m['starts_at'])),
+            const SizedBox(height: 8),
+            _infoLine(Icons.event_available_outlined, 'Bitiş', _dateLabel(m['ends_at'])),
+          ])));
+        }).toList());
+      },
+    ),
+    _sectionTitle('Salon bilgileri', 'Gerektiğinde salonla doğrudan iletişime geç.', Icons.location_city),
+    FutureBuilder<Map<String,dynamic>?>(
+      future: _gym,
+      builder: (context, s) {
+        if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+        final gym = s.data;
+        final phone = gym?['contact_phone']?.toString().trim() ?? '';
+        return Card(child: ListTile(
+          leading: const Icon(Icons.fitness_center, color: AppTheme.lime),
+          title: Text(gym?['gym_name']?.toString() ?? 'H2H FITNESS'),
+          subtitle: Text(phone.isEmpty ? 'Salon telefon numarası eklenmemiş.' : phone),
+          trailing: phone.isEmpty ? null : IconButton(onPressed: () => _callGym(phone), icon: const Icon(Icons.call)),
+          onTap: phone.isEmpty ? null : () => _callGym(phone),
+        ));
+      },
+    ),
+  ]);
+
+  Widget _infoLine(IconData icon, String label, String value) => Row(children: [
+    Icon(icon, size: 18, color: AppTheme.muted),
+    const SizedBox(width: 9),
+    Text('$label: ', style: const TextStyle(color: AppTheme.muted)),
+    Expanded(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700))),
+  ]);
+
+  String _dateLabel(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '—';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Widget _supportTab() => ListView(padding: const EdgeInsets.all(18), children: [
+    _sectionTitle('Üyelik dondurma', 'Tarih aralığını belirleyip salon yönetimine talep gönder.', Icons.pause_circle_outline),
+    Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Planların veya seyahatin nedeniyle ara vermen gerekiyorsa talep oluşturabilirsin.', style: TextStyle(color: AppTheme.muted, height: 1.4)),
+      const SizedBox(height: 14),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _freeze, icon: const Icon(Icons.calendar_month), label: const Text('Dondurma talebi oluştur'))),
+    ]))),
+    const SizedBox(height: 8),
+    _sectionTitle('Taleplerimin durumu', 'Gönderdiğin son dondurma talepleri.', Icons.history),
+    FutureBuilder<List<Map<String,dynamic>>>(
+      future: _freezes,
+      builder: (context, s) {
+        if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+        if (s.hasError) return const Text('Talepler yüklenemedi.');
+        final rows = s.data ?? [];
+        if (rows.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Henüz bir dondurma talebin yok.', style: TextStyle(color: AppTheme.muted))));
+        return Column(children: rows.map((r) {
+          final status = r['status'] == 'approved' ? 'Onaylandı' : r['status'] == 'rejected' ? 'Reddedildi' : 'İnceleniyor';
+          final color = r['status'] == 'approved' ? AppTheme.success : r['status'] == 'rejected' ? AppTheme.danger : AppTheme.warning;
+          return Card(child: ListTile(
+            leading: Icon(Icons.event_note, color: color),
+            title: Text('${r['starts_on']} – ${r['ends_on']}'),
+            subtitle: Text(status),
+            trailing: Icon(Icons.circle, color: color, size: 10),
+          ));
+        }).toList());
+      },
+    ),
+    const SizedBox(height: 12),
+    _sectionTitle('Bize ulaş', 'Önerini veya yaşadığın sorunu salon yönetimine ilet.', Icons.forum_outlined),
+    Card(child: ListTile(
+      leading: const Icon(Icons.support_agent, color: AppTheme.lime),
+      title: const Text('Öneri veya şikâyet gönder'),
+      subtitle: const Text('Mesajın salon yönetimine iletilir.'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _complaint,
+    )),
+  ]);
+
+  Widget _announcementsTab() => FutureBuilder<List<Map<String,dynamic>>>(
+    future: _announcements,
+    builder: (context, s) {
+      if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (s.hasError) return const Center(child: Text('Duyurular yüklenemedi. Yeniden deneyebilirsin.'));
+      final rows = s.data ?? [];
+      if (rows.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(28), child: Text('Şu anda yayınlanmış bir salon duyurusu yok.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted))));
+      return ListView(padding: const EdgeInsets.all(18), children: [
+        _sectionTitle('Salon duyuruları', 'Salonundan gelen güncel bilgilendirmeler.', Icons.campaign_outlined),
+        ...rows.map((a) => Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(a['title']?.toString() ?? 'Duyuru', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          if ((a['published_at'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(_dateLabel(a['published_at']), style: const TextStyle(color: AppTheme.lime, fontSize: 11)),
+          ],
+          const SizedBox(height: 10),
+          Text(a['body']?.toString() ?? '', style: const TextStyle(color: AppTheme.muted, height: 1.4)),
+        ])))),
+      ]);
+    },
+  );
 }

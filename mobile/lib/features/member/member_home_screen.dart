@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/auth_providers.dart';
 import 'member_dashboard_provider.dart';
 import 'member_notifications_screen.dart';
+import 'member_sport_features_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
@@ -110,6 +111,32 @@ class MemberHomeScreen extends ConsumerWidget {
                 Icon(Icons.chevron_right, color: AppTheme.muted),
               ]),
             ),
+            const SizedBox(height: 18),
+            const Text('SANA ÖZEL', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+            const SizedBox(height: 10),
+            _HomeActionCard(
+              icon: Icons.auto_awesome,
+              title: 'AI spor asistanın',
+              subtitle: 'Antrenman ve alışkanlıkların hakkında sorularını yanıtla.',
+              label: 'Asistanı aç',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SportsAssistantScreen())),
+            ),
+            const SizedBox(height: 10),
+            _HomeActionCard(
+              icon: Icons.insights_outlined,
+              title: 'Günlük aktiviten',
+              subtitle: 'Bugünkü antrenman, öğün ve su kayıtlarını görüntüle.',
+              label: 'Aktiviteyi görüntüle',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyActivityScreen())),
+            ),
+            const SizedBox(height: 10),
+            _HomeActionCard(
+              icon: Icons.emoji_events_outlined,
+              title: 'Hedeflerin ve başarıların',
+              subtitle: 'Kazandığın rozetleri ve gelişim kayıtlarını keşfet.',
+              label: 'Gelişim merkezine git',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemberGrowthHubScreen())),
+            ),
           ]),
         ),
       ),
@@ -134,5 +161,37 @@ class _MetricCard extends StatelessWidget {
       Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
       Text(hint, style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
     ]),
+  );
+}
+
+class _HomeActionCard extends StatelessWidget {
+  const _HomeActionCard({required this.icon, required this.title, required this.subtitle, required this.label, required this.onTap});
+  final IconData icon;
+  final String title, subtitle, label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Container(width: 48, height: 48,
+            decoration: BoxDecoration(color: AppTheme.accentSoft, borderRadius: BorderRadius.circular(15)),
+            child: Icon(icon, color: AppTheme.lime, size: 25)),
+          const SizedBox(width: 13),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.3)),
+            const SizedBox(height: 8),
+            Text(label.toUpperCase(), style: const TextStyle(color: AppTheme.lime, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),
+          ])),
+          const Icon(Icons.arrow_forward_ios, size: 15, color: AppTheme.muted),
+        ]),
+      ),
+    ),
   );
 }
