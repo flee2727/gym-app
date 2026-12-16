@@ -61,6 +61,18 @@ begin
   end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='member_mark_notification_read' and p.prosecdef
+  ) then
+    raise exception 'Recipient-scoped notification read RPC is missing';
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='notification_outbox' and column_name='read_at'
+  ) then
+    raise exception 'In-app notification read receipt column is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='owner_assign_membership' and p.prosecdef
   ) then
     raise exception 'Membership assignment RPC must be SECURITY DEFINER';
