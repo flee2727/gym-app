@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
+import 'dietitian_plan_editor_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -205,6 +206,22 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
               children: [
                 if (!_isPt) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => DietitianPlanEditorScreen(
+                            memberId: student['id'] as String,
+                            memberName: student['full_name'] as String? ?? 'Danışan',
+                          ),
+                        )),
+                        icon: const Icon(Icons.restaurant_menu),
+                        label: const Text('Kişiye özel beslenme planı oluştur'),
+                      ),
+                    ),
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Align(
