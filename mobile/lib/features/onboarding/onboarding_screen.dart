@@ -71,9 +71,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     'none': false,
     'prefer_not_to_say': false,
   };
-  bool _kvkk = false, _healthConsent = false, _busy = false;
+  bool _kvkk = false, _healthConsent = false, _busy = false, _kvkkLoading = true;
   String _sportHistory = 'never';
+  String? _kvkkNotice;
+  String? _kvkkVersion;
+  String? _kvkkLoadError;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadKvkkNotice();
+  }
+
+  Future<void> _loadKvkkNotice() async {
+    try {
+      final rows = await Supabase.instance.client.from('gym_settings')
+          .select('kvkk_notice,kvkk_notice_version').order('created_at').limit(1);
+      if (rows.isNotEmpty) {
+        final row = rows.first;
+        _kvkkNotice = row['kvkk_notice'] as String?;
+        _kvkkVersion = row['kvkk_notice_version'] as String?;
+      }
+    } catch (_) {
+      _kvkkLoadError = 'Aydınlatma metni yüklenemedi. Veritabanı kurulumunu kontrol edin.';
+    } finally {
+      if (mounted) setState(() => _kvkkLoading = false);
+    }
+  }
 
   @override
   void dispose() { _signature.dispose(); _otherHealth.dispose(); super.dispose(); }
@@ -88,8 +113,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }[value]!;
 
   Future<void> _save() async {
+    if (_kvkkLoading || _kvkkNotice == null || _kvkkNotice!.trim().length < 100 || _kvkkVersion == null) {
+      setState(() => _error = 'İşletme henüz geçerli KVKK aydınlatma metnini tanımlamadı. Kayıt tamamlanamaz.');
+      return;
+    }
     if (!_kvkk || _signature.text.trim().length < 3) {
-      setState(() => _error = 'KVKK bilgilendirmesini onayla ve adını imza alanına yaz.');
+      setState(() => _error = 'KVKK aydınlatma metnini onayla ve adını imza alanına yaz.');
       return;
     }
     setState(() { _busy = true; _error = null; });
@@ -107,6 +136,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         healthAnswers: answers,
         healthConsent: _healthConsent,
         kvkkConsent: _kvkk,
+        kvkkVersion: _kvkkVersion!,
         signedName: _signature.text,
       );
       if (mounted) {
@@ -199,13 +229,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         title: const Text('Üyelik sözleşmesi taslağını oku'),
         children: [Padding(padding: const EdgeInsets.only(bottom: 12), child: SelectableText(_membershipContractText))],
       ),
-      CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        value: _kvkk,
-        onChanged: (v) => setState(() => _kvkk = v ?? false),
-        title: const Text('İşletmenin sunduğu KVKK aydınlatma metnini okudum.'),
-        subtitle: const Text('Bu uygulama sürümünde işletmeye özel KVKK aydınlatma metni henüz tanımlı değil. Gerçek kullanım öncesinde işletme onaylı metni üyeye ayrıca sunmalıdır.'),
-      ),
+      if (_kvkkLoading)
+        const ListTile(leading: CircularProgressIndicator(), title: Text('KVKK aydınlatma metni yükleniyor…'))
+      else if (_kvkkLoadError != null)
+        ListTile(leading: const Icon(Icons.error_outline), title: Text(_kvkkLoadError!))
+      else if (_kvkkNotice == null || _kvkkNotice!.trim().length < 100)
+        const ListTile(
+          leading: Icon(Icons.warning_amber),
+          title: Text('Kayıt şu anda tamamlanamıyor'),
+          subtitle: Text('Salon sahibi, Salon Ayarları bölümünden işletmeye özel ve hukukçu tarafından incelenmiş KVKK aydınlatma metnini eklemelidir.'),
+        )
+      else ...[
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('KVKK aydınlatma metnini oku (' + (_kvkkVersion ?? 'sürüm') + ')'),
+          children: [Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SelectableText(_kvkkNotice!),
+          )],
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _kvkk,
+          onChanged: (v) => setState(() => _kvkk = v ?? false),
+          title: const Text('KVKK aydınlatma metnini okudum.'),
+          subtitle: const Text('Bu onay, aydınlatma metninin tarafına sunulduğunu belirtir; sağlık verilerinin işlenmesine açık rıza yerine geçmez.'),
+        ),
+      ],
       const SizedBox(height: 8),
       TextField(controller: _signature, decoration: const InputDecoration(labelText: 'Ad soyad', border: OutlineInputBorder())),
       if (_error != null) ...[
