@@ -229,3 +229,12 @@ Stage 1–18 migration'ları sırayla uygulanmalıdır. Bu depodaki migration do
 - Migration, Supabase projesinde `pg_cron` etkinse üyelik hatırlatma üretimini 15 dakikada bir çalışacak şekilde zamanlar. Aynı isimdeki eski görev varsa yenisiyle değiştirilir.
 - `pg_cron` etkin değilse migration hata vermez; Supabase Dashboard üzerinden eklentiyi etkinleştirip `public.enqueue_membership_reminders()` fonksiyonunu 15 dakikada bir çağıran `gym-membership-reminders` görevini tanımlayın.
 - Bu zamanlama yalnızca bildirimleri uygulama içi kuyruğa ekler. Android push teslimatı için FCM token kayıt ve teslimat worker'ı ayrıca gereklidir.
+
+
+## Stage 19 – üyelik dondurma onayının gerçek etkisi
+
+- `202612160019_membership_freeze_enforcement.sql` Stage 1–18 sonrasında uygulanmalıdır.
+- Salon sahibi dondurma talebini onayladığında veya reddettiğinde doğrudan tablo güncellemesi yerine yetkili RPC çalışır.
+- Onay öncesi tarih aralığı, salonun dondurma gün sınırı, aktif üyelik kapsamı ve diğer onaylı dondurma aralıkları doğrulanır.
+- Onaylanan gün sayısı üyeliğin bitiş tarihine eklenir. Onaylı dondurma günlerinde resepsiyon giriş RPC'si üyeyi içeri almaz.
+- Üye Profilim ekranında dondurma taleplerinin bekleyen/onaylanan/reddedilen durumlarını görebilir. İşlem audit_log kaydına yazılır.
