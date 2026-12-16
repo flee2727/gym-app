@@ -20,6 +20,30 @@ create table public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Create a member profile automatically after Supabase Auth registration.
+-- Role is hard-coded to member; client metadata cannot grant staff privileges.
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  insert into public.profiles(id, full_name, role)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'Yeni Üye'),
+    'member'::public.app_role
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$;
+
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_auth_user();
+
 create table public.membership_packages (
   id uuid primary key default gen_random_uuid(),
   name text not null,
