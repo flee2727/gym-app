@@ -50,3 +50,13 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - **Üye takibi:** Üyeliği sona eren/olmayan, 7 gün içinde bitecek ve son 14 günde giriş kaydı bulunmayan üyeler listelenir. Bu ekran yalnızca üyelik ve giriş kayıtlarını kullanır; sağlık formu veya özel mesaj verilerini açmaz.
 - **Personel ilerleme görünümü:** PT paneli son antrenman setlerini; diyetisyen paneli ise son su kayıtlarının toplamını ve öğün kayıtlarını gösterir.
 - Bu ekranlar için Stage 1–3 migration'larının Supabase projesine uygulanmış ve RLS politikalarının etkin olması gerekir. Kodun GitHub'a eklenmiş olması veritabanının otomatik güncellendiği anlamına gelmez.
+
+
+## Birebir PT programı ve randevu akışı
+
+- PT panelinde hazır program listesi veya herkese açık program paylaşımı bulunmaz. PT, yalnızca kendisine aktif atanmış danışanı seçerek o kişiye özel program oluşturur.
+- Program düzenleyicide 1–7 antrenman günü eklenebilir. Her günün adı, egzersizleri, set sayısı, tekrar hedefi, hedef ağırlığı, dinlenme süresi ve teknik notları ayrı ayrı belirlenir.
+- Kaydetme işlemi programı seçilen danışanın `member_id` alanıyla oluşturur. Üye yalnızca kendi aktif programlarını görür; PT ise yalnızca aktif ataması bulunan danışanın programlarını yönetebilir.
+- Egzersiz kataloğu ortak hareket listesidir; bu katalog bir hazır antrenman programı değildir. Program yapısı ve egzersiz seçimi PT tarafından danışana özel oluşturulur.
+- Üye Takvim sekmesinden kendisine atanmış PT'den 60 dakikalık birebir seans talep edebilir. Talep PT panelindeki **Birebir PT randevuları** ekranına düşer; PT onaylayabilir, reddedebilir veya tamamlandı olarak işaretleyebilir.
+- Randevu ve kişisel program akışları Stage 1–3 veritabanı migration'larının uygulanmasını ve PT atamalarının oluşturulmasını gerektirir.
