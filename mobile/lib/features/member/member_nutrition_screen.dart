@@ -56,13 +56,14 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   @override Widget build(BuildContext context)=>Scaffold(
     appBar: AppBar(title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('BESLENMEM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]), actions: [IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh))]),
     body:ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
+      Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(23),border:Border.all(color:AppTheme.lime.withValues(alpha:.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Icon(Icons.water_drop,color:AppTheme.lime),const SizedBox(width:9),Text('BUGÜNKÜ SU TAKİBİ',style:Theme.of(context).textTheme.labelLarge?.copyWith(color:AppTheme.lime,fontWeight:FontWeight.w800,letterSpacing:1))]),
+        const SizedBox(height:10),Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
         FutureBuilder<int>(future:_water,builder:(c,s)=>Text('${((s.data??0)/1000).toStringAsFixed(2)} / 2.00 L',style:Theme.of(context).textTheme.headlineMedium)),
         const SizedBox(height:8),Wrap(spacing:8,children:[250,500].map((ml)=>OutlinedButton.icon(onPressed:_busy?null:()=>_addWater(ml),icon:const Icon(Icons.water_drop),label:Text('+$ml ml'))).toList())
-      ]))),
+      ]),
       const SizedBox(height:12),
-      Text('Diyetisyenimin planı',style:Theme.of(context).textTheme.titleLarge),
+      Text('Diyetisyenimin planı',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       FutureBuilder<List<Map<String,dynamic>>>(future:_plans,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Beslenme planı yüklenemedi.'));
@@ -83,7 +84,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
         }).toList());
       }),
       const SizedBox(height:12),
-      Text('Öğün ekle',style:Theme.of(context).textTheme.titleLarge),
+      Text('Öğün ekle',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
       const SizedBox(height:8),
       DropdownButtonFormField<String>(value:_type,decoration:const InputDecoration(labelText:'Öğün türü'),items:const [
         DropdownMenuItem(value:'breakfast',child:Text('Kahvaltı')),DropdownMenuItem(value:'lunch',child:Text('Öğle')),DropdownMenuItem(value:'dinner',child:Text('Akşam')),DropdownMenuItem(value:'snack',child:Text('Ara öğün'))],onChanged:(v)=>setState(()=>_type=v??'breakfast')),
