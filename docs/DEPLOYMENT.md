@@ -42,3 +42,11 @@ Türkçe örnek metin `docs/CONTRACT_TEMPLATE_TR.md` içindedir. Köşeli parant
 `flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
 
 Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman mobil uygulamaya eklenmez.
+
+
+## İşletme paneli – üyelik ve takip modülleri
+
+- **Üyelik ve paketler:** İşletme operasyonları ekranından paket oluşturulabilir, paketler pasife alınabilir ve seçilen üyeye başlangıç tarihiyle üyelik tanımlanabilir. Süre, paketin `duration_days` alanından hesaplanır.
+- **Üye takibi:** Üyeliği sona eren/olmayan, 7 gün içinde bitecek ve son 14 günde giriş kaydı bulunmayan üyeler listelenir. Bu ekran yalnızca üyelik ve giriş kayıtlarını kullanır; sağlık formu veya özel mesaj verilerini açmaz.
+- **Personel ilerleme görünümü:** PT paneli son antrenman setlerini; diyetisyen paneli ise son su kayıtlarının toplamını ve öğün kayıtlarını gösterir.
+- Bu ekranlar için Stage 1–3 migration'larının Supabase projesine uygulanmış ve RLS politikalarının etkin olması gerekir. Kodun GitHub'a eklenmiş olması veritabanının otomatik güncellendiği anlamına gelmez.
