@@ -95,6 +95,12 @@ begin
   end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_review_freeze_request' and p.prosecdef
+  ) then
+    raise exception 'Owner-only freeze review RPC is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='owner_assign_membership' and p.prosecdef
   ) then
     raise exception 'Membership assignment RPC must be SECURITY DEFINER';
