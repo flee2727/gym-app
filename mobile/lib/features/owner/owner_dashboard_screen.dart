@@ -32,7 +32,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final membershipRows = await client.from('memberships')
       .select('member_id,starts_at,ends_at,status')
       .inFilter('member_id', ids)
-      .order('ends_at', ascending: false);
+      .order('starts_at', ascending: false);
     final latestByMember = <String, Map<String, dynamic>>{};
     for (final row in membershipRows) {
       final memberId = row['member_id'] as String;
