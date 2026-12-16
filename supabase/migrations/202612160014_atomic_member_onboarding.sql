@@ -22,7 +22,7 @@ declare
   safe_answers jsonb;
   field_name text;
 begin
-  if member_id is null or public.current_app_role() <> 'member'::public.app_role then
+  if member_id is null or public.current_app_role() is distinct from 'member'::public.app_role then
     raise exception 'Member role required' using errcode='42501';
   end if;
   if length(trim(coalesce(p_signed_name,''))) < 3 then
