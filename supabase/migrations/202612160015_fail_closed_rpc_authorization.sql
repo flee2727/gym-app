@@ -228,7 +228,7 @@ begin
     '05f403034a19651bb0baf13163ad19ce8c0252fe4afeaefbfab10588997748e',
     trim(p_signed_name),now());
 end;
-$;
+$$;
 
 revoke all on function public.reception_checkin(uuid) from public;
 revoke all on function public.reception_checkout(uuid) from public;
