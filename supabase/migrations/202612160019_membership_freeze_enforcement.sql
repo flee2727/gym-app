@@ -1,6 +1,10 @@
 -- Stage 19: freeze approvals extend membership and block check-in during approved dates.
 begin;
 
+-- Membership and freeze state changes must pass through audited server RPCs.
+revoke insert, update, delete on public.memberships from authenticated;
+revoke update on public.freeze_requests from authenticated;
+
 create or replace function public.owner_review_freeze_request(target_request uuid, approve_request boolean)
 returns void
 language plpgsql
