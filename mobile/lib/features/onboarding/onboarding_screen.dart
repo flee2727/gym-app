@@ -93,7 +93,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await OnboardingRepository(Supabase.instance.client).saveOnboarding(
         healthAnswers: answers,
         healthConsent: _healthConsent,
-        kvkkConsent: _kvkk,
         kvkkVersion: _kvkkVersion!,
         contractVersion: _contractVersion!,
         signedName: _signature.text,
