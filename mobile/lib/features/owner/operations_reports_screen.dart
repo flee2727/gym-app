@@ -23,7 +23,7 @@ class _OperationsReportsScreenState extends State<OperationsReportsScreen>{
   }
   Future<void> _pickDay()async{
     final selected=await showDatePicker(context:context,initialDate:day,firstDate:DateTime.now().subtract(const Duration(days:365)),lastDate:DateTime.now());
-    if(selected!=null)setState(()=>day=selected).._load();
+    if(selected!=null){setState(()=>day=selected);setState(_load);}
   }
   Widget _metric(String title,dynamic value,IconData icon)=>Expanded(child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[Icon(icon),const SizedBox(height:6),Text('${value??0}',style:Theme.of(context).textTheme.headlineSmall),Text(title,textAlign:TextAlign.center)]))));
   @override Widget build(BuildContext context)=>Scaffold(
