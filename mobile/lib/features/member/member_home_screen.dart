@@ -1,11 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_providers.dart';
 import 'member_dashboard_provider.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
+
+  Future<void> _showQr(BuildContext context) async {
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'qr-gateway',
+        body: {'action': 'create'},
+      );
+      if (response.status != 200 || response.data is! Map || response.data['token'] == null) {
+        throw StateError('QR oluşturulamadı.');
+      }
+      final token = response.data['token'] as String;
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Giriş QR kodun'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            QrImageView(data: token, size: 220, backgroundColor: Colors.white),
+            const SizedBox(height: 12),
+            const Text('Bu kod 30 saniye geçerlidir ve yalnızca bir kez kullanılabilir.'),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat'))],
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('QR oluşturulamadı. Aktif üyeliğini ve QR servisini kontrol et.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,10 +83,12 @@ class MemberHomeScreen extends ConsumerWidget {
                 value: data.occupancyPercent == null ? 'Henüz ayarlanmadı' : '%${data.occupancyPercent}',
               ),
               const SizedBox(height: 12),
-              const Card(child: ListTile(
-                leading: Icon(Icons.qr_code_2),
-                title: Text('Giriş QR kodu'),
-                subtitle: Text('Tek kullanımlık güvenli QR sistemi sonraki adımda bağlanacak.'),
+              Card(child: ListTile(
+                leading: const Icon(Icons.qr_code_2),
+                title: const Text('Giriş QR kodu'),
+                subtitle: const Text('30 saniyelik, tek kullanımlık giriş kodu oluştur.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showQr(context),
               )),
               const Card(child: ListTile(
                 leading: Icon(Icons.fitness_center),
