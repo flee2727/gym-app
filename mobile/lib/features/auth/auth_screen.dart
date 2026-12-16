@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'auth_providers.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -45,7 +46,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       padding: const EdgeInsets.all(24),
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
         child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Icon(Icons.fitness_center, color: Color(0xFF20C5C7), size: 54),
+          Center(
+            child: SizedBox(
+              width: 156,
+              height: 156,
+              child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
+            ),
+          ),
           const SizedBox(height: 16),
           Text(_register ? 'Hesap oluştur' : 'Tekrar hoş geldin',
             textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
