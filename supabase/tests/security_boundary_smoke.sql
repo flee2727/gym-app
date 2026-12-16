@@ -119,6 +119,20 @@ begin
   end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_end_membership' and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%pg_advisory_xact_lock%'
+  ) then
+    raise exception 'Membership termination must serialize with assignment operations';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_assign_membership' and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%pg_advisory_xact_lock%'
+  ) then
+    raise exception 'Membership assignment must serialize per member';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='owner_assign_membership' and p.prosecdef
   ) then
     raise exception 'Membership assignment RPC must be SECURITY DEFINER';
