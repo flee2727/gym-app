@@ -8,6 +8,7 @@ class MemberNutritionScreen extends StatefulWidget {
   State<MemberNutritionScreen> createState()=>_MemberNutritionScreenState();
 }
 class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
+  late Future<bool> _hasActivePt;
   late Future<List<Map<String,dynamic>>> _meals;
   late Future<int> _water;
   late Future<List<Map<String,dynamic>>> _plans;
@@ -16,7 +17,15 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   bool _busy=false;
   @override void initState(){super.initState();_refresh();}
   @override void dispose(){_description.dispose();super.dispose();}
-  void _refresh(){_meals=_loadMeals();_water=_loadWater();_plans=_loadPlans();}
+  void _refresh(){_hasActivePt=_loadActivePtAssignment();_meals=_loadMeals();_water=_loadWater();_plans=_loadPlans();}
+  Future<bool> _loadActivePtAssignment() async {
+    final client=Supabase.instance.client;
+    final user=client.auth.currentUser;
+    if(user==null)return false;
+    final rows=await client.from('pt_assignments').select('id')
+      .eq('member_id',user.id).eq('staff_role','pt').eq('active',true).limit(1);
+    return rows.isNotEmpty;
+  }
   Future<List<Map<String,dynamic>>> _loadPlans() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
     final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,version_number,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,calories,protein_g,carbs_g,fat_g)').eq('member_id',uid).eq('active',true).order('starts_on',ascending:false);
@@ -55,7 +64,32 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   String _label(String value)=>const {'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'}[value]??value;
   @override Widget build(BuildContext context)=>Scaffold(
     appBar: AppBar(title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('BESLENMEM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]), actions: [IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh))]),
-    body:ListView(padding:const EdgeInsets.all(16),children:[
+    body:FutureBuilder<bool>(future:_hasActivePt,builder:(context,assignment){
+      if(assignment.connectionState!=ConnectionState.done){
+        return const Center(child:CircularProgressIndicator());
+      }
+      if(assignment.hasError){
+        return Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(
+          'PT ataması kontrol edilemedi. İnternet bağlantını kontrol edip yeniden dene.',
+          textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.error),
+        )));
+      }
+      if(assignment.data!=true){
+        return Center(child:Padding(padding:const EdgeInsets.all(24),child:Container(
+          padding:const EdgeInsets.all(24),
+          decoration:BoxDecoration(color:AppTheme.panel,borderRadius:BorderRadius.circular(24),border:Border.all(color:const Color(0xFF263650))),
+          child:Column(mainAxisSize:MainAxisSize.min,children:[
+            const Icon(Icons.lock_outline,color:AppTheme.lime,size:42),
+            const SizedBox(height:14),
+            Text('Beslenme alanı PT üyelerine özel',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800),textAlign:TextAlign.center),
+            const SizedBox(height:8),
+            const Text('Bu alan, aktif PT ataman olduğunda açılır. PT ataman etkinleştirildiğinde sana özel beslenme planı, öğün ve su takibi burada kullanılabilir.',textAlign:TextAlign.center,style:TextStyle(color:AppTheme.muted)),
+            const SizedBox(height:16),
+            OutlinedButton.icon(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh),label:const Text('Tekrar kontrol et')),
+          ]),
+        )));
+      }
+      return ListView(padding:const EdgeInsets.all(16),children:[
       Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(23),border:Border.all(color:AppTheme.lime.withValues(alpha:.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[const Icon(Icons.water_drop,color:AppTheme.lime),const SizedBox(width:9),Text('BUGÜNKÜ SU TAKİBİ',style:Theme.of(context).textTheme.labelLarge?.copyWith(color:AppTheme.lime,fontWeight:FontWeight.w800,letterSpacing:1))]),
         const SizedBox(height:10),Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
@@ -97,6 +131,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
         final rows=s.data??[];if(rows.isEmpty)return const Text('Henüz öğün kaydı yok.');
         return Column(children:rows.map((meal){ final analyses=meal['meal_analyses'] as List? ?? []; final analysis=analyses.isEmpty ? null : analyses.first as Map?; return Card(child:ListTile(leading:const Icon(Icons.restaurant),title:Text(_label(meal['meal_type'] as String)),subtitle:Text(meal['description'] as String),trailing:analysis==null?const Icon(Icons.hourglass_empty):Text('${analysis['calories']??'—'} kcal')));}).toList());
       }),
-    ]),
+    ]);
+    }),
   );
 }
