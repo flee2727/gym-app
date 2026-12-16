@@ -51,7 +51,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           'registration_number': _registrationNumber.text.trim(),
         });
         if (mounted) setState(() {
-          _error = 'Başvurun alındı. Platform yöneticisi inceleyip e-posta adresinden sana dönüş yapacak.';
+          _error = 'Başvurun alındı. İnceleme sürecinde aynı e-posta ile normal hesap oluşturup e-postanı doğrula. Onaydan sonra salon sahibi yetkin açılacak.';
           _ownerApply = false;
         });
       } else if (_register) {
