@@ -1,4 +1,4 @@
-SPOR SALONU ÜYELİK VE HİZMET SÖZLEŞMESİ — TASLAK
+# SPOR SALONU ÜYELİK VE HİZMET SÖZLEŞMESİ — TASLAK
 
 HUKUKİ İNCELEME GEREKTİRİR. Bu metin örnek taslaktır; gerçek kullanımdan önce işletme bilgileri doldurulmalı ve Türkiye'de yetkin bir hukukçu tarafından incelenmelidir.
 
