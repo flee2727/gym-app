@@ -1,4 +1,4 @@
-name: Flutter CI and Android APK
+name: H2HFİTNESS CI and Android APK
 
 on:
   push:
@@ -11,7 +11,35 @@ permissions:
   contents: read
 
 jobs:
+  supabase-security:
+    name: Supabase migrations and security smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase and apply all migrations
+        run: |
+          supabase start
+          supabase db reset
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run database security boundary checks
+        run: |
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
+
   flutter:
+    name: Flutter analysis, tests and Android debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -25,28 +53,29 @@ jobs:
 
       - name: Prepare Android runner project
         run: |
-          flutter create --platforms=android --org com.gymapp --project-name gym_app /tmp/gym_app
-          cp -R mobile/lib /tmp/gym_app/
-          cp -R mobile/assets /tmp/gym_app/
-          cp mobile/pubspec.yaml /tmp/gym_app/pubspec.yaml
-          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/gym_app/pubspec.lock; fi
-          cp mobile/analysis_options.yaml /tmp/gym_app/analysis_options.yaml
-          if [ -d mobile/test ]; then cp -R mobile/test /tmp/gym_app/; fi
+          flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          cp -R mobile/lib /tmp/h2hfitness/
+          cp -R mobile/assets /tmp/h2hfitness/
+          cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
+          if [ -d mobile/test ]; then cp -R mobile/test /tmp/h2hfitness/; fi
+          sed -i 's/android:label="h2hfitness"/android:label="H2HFİTNESS"/' /tmp/h2hfitness/android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
-        working-directory: /tmp/gym_app
+        working-directory: /tmp/h2hfitness
         run: flutter pub get
 
       - name: Analyze
-        working-directory: /tmp/gym_app
+        working-directory: /tmp/h2hfitness
         run: flutter analyze --no-pub
 
-      - name: Run tests
-        working-directory: /tmp/gym_app
+      - name: Run Flutter tests
+        working-directory: /tmp/h2hfitness
         run: flutter test --no-pub
 
-      - name: Build Android debug APK
-        working-directory: /tmp/gym_app
+      - name: Build H2HFİTNESS debug APK
+        working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -55,10 +84,10 @@ jobs:
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
-      - name: Upload debug APK
+      - name: Upload H2HFİTNESS debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: gym-app-debug-apk
-          path: /tmp/gym_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: h2hfitness-debug-apk
+          path: /tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
