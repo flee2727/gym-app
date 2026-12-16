@@ -27,7 +27,7 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
     for (final profile in profiles) {
       final id = profile['id'] as String;
       final memberships = await client.from('memberships')
-          .select('ends_at,status,membership_packages(name)')
+          .select('starts_at,ends_at,status,membership_packages(name)')
           .eq('member_id', id)
           .order('ends_at', ascending: false)
           .limit(1);
@@ -71,9 +71,10 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
         for (final row in rows) {
           final membership = row['membership'] as Map<String, dynamic>?;
           final end = DateTime.tryParse(membership?['ends_at']?.toString() ?? '');
-          if (membership == null || membership['status'] != 'active' || end == null || end.isBefore(now)) {
+          final start = DateTime.tryParse(membership?['starts_at']?.toString() ?? '');
+          if (membership == null || membership['status'] != 'active' || start == null || end == null || end.isBefore(now)) {
             expired.add(row);
-          } else if (end.difference(now).inDays <= 7) {
+          } else if (!start.isAfter(now) && end.difference(now).inDays <= 7) {
             ending.add(row);
           }
           final visit = DateTime.tryParse(row['last_checkin']?.toString() ?? '');
