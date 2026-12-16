@@ -10,7 +10,11 @@ class StaffDashboardScreen extends StatefulWidget {
 
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _students;
+  late Future<List<Map<String, dynamic>>> _exercises;
   final _programName = TextEditingController();
+  final _sets = TextEditingController(text: '3');
+  final _reps = TextEditingController(text: '10-12');
+  String? _selectedExercise;
   String? _selectedMember;
   bool _saving = false;
 
@@ -20,11 +24,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   void initState() {
     super.initState();
     _students = _loadStudents();
+    _exercises = _loadExercises();
   }
 
   @override
   void dispose() {
     _programName.dispose();
+    _sets.dispose();
+    _reps.dispose();
     super.dispose();
   }
 
@@ -45,9 +52,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     return List<Map<String, dynamic>>.from(profiles);
   }
 
+  Future<List<Map<String, dynamic>>> _loadExercises() async {
+    final rows = await Supabase.instance.client.from('exercises').select('id,name,muscle_group').order('name');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   Future<void> _createProgram() async {
     final memberId = _selectedMember;
-    if (memberId == null || _programName.text.trim().isEmpty) return;
+    if (memberId == null || _programName.text.trim().isEmpty || _selectedExercise == null) return;
     setState(() => _saving = true);
     try {
       final client = Supabase.instance.client;
@@ -56,10 +68,16 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         'member_id': memberId,
         'name': _programName.text.trim(),
       }).select('id').single();
-      await client.from('workout_days').insert({
+      final day = await client.from('workout_days').insert({
         'program_id': program['id'],
         'day_number': 1,
         'title': '1. Gün',
+      }).select('id').single();
+      await client.from('workout_items').insert({
+        'day_id': day['id'],
+        'exercise_id': _selectedExercise,
+        'target_sets': int.tryParse(_sets.text) ?? 3,
+        'target_reps': _reps.text.trim().isEmpty ? '10' : _reps.text.trim(),
       });
       _programName.clear();
       if (mounted) {
@@ -114,6 +132,26 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ),
             const SizedBox(height: 10),
             TextField(controller: _programName, decoration: const InputDecoration(labelText: 'Program adı', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _exercises,
+              builder: (context, exerciseSnapshot) {
+                if (exerciseSnapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+                final exercises = exerciseSnapshot.data ?? [];
+                return DropdownButtonFormField<String>(
+                  value: _selectedExercise,
+                  decoration: const InputDecoration(labelText: 'İlk egzersiz', border: OutlineInputBorder()),
+                  items: exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
+                  onChanged: (v) => setState(() => _selectedExercise = v),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: TextField(controller: _sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set', border: OutlineInputBorder()))),
+              const SizedBox(width: 10),
+              Expanded(child: TextField(controller: _reps, decoration: const InputDecoration(labelText: 'Tekrar', border: OutlineInputBorder()))),
+            ]),
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: _saving ? null : _createProgram,
