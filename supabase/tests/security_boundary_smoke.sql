@@ -219,3 +219,58 @@ begin
     raise exception 'Achievement awards must be server-calculated for the signed-in member';
   end if;
 end;$$;
+
+-- Shared staff directory, PT/dietitian assignment, and opt-in strength league.
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='profiles'
+      and policyname='profiles_select_staff_member_directory'
+      and cmd='SELECT'
+  ) then
+    raise exception 'Shared member directory policy is missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='workout_programs'
+      and policyname='workout_programs_pt_manage'
+      and coalesce(with_check,'') like '%current_app_role%'
+  ) then
+    raise exception 'PT-wide workout program policy is missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='nutrition_plans'
+      and policyname='nutrition_plans_dietitian_manage'
+      and coalesce(with_check,'') like '%current_app_role%'
+  ) then
+    raise exception 'Dietitian-wide nutrition plan policy is missing';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.member_leaderboard_settings'::regclass) then
+    raise exception 'Strength league settings must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.member_leaderboard_settings','SELECT')
+     or has_table_privilege('anon','public.member_leaderboard_settings','INSERT') then
+    raise exception 'Anonymous users must not access strength league settings';
+  end if;
+  if has_function_privilege('anon','public.get_member_strength_leaderboard(uuid,integer)','EXECUTE') then
+    raise exception 'Anonymous users must not access the strength leaderboard';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='get_member_strength_leaderboard'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%show_strength%'
+  ) then
+    raise exception 'Strength leaderboard must expose only opt-in pseudonymous records';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='health_forms'
+      and cmd in ('SELECT','ALL')
+      and coalesce(qual,'') like '%has_active_assignment%'
+  ) then
+    raise exception 'Health form access must remain assignment-scoped';
+  end if;
+end;
+$$;
