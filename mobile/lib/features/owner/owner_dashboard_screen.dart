@@ -128,9 +128,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       currentIndex: 0,
       destinations: const [
         NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
-        NavigationDestination(icon: Icon(Icons.card_membership_outlined), selectedIcon: Icon(Icons.card_membership), label: 'Üyelikler'),
-        NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'İşlemler'),
-        NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+        NavigationDestination(icon: Icon(Icons.card_membership), selectedIcon: Icon(Icons.card_membership), label: 'Üyelikler'),
+        NavigationDestination(icon: Icon(Icons.tune), selectedIcon: Icon(Icons.tune), label: 'İşlemler'),
+        NavigationDestination(icon: Icon(Icons.groups), selectedIcon: Icon(Icons.groups), label: 'Personel'),
       ],
       onSelected: (index) {
         final page = index == 1 ? const OwnerMembershipScreen()
