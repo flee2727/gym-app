@@ -174,3 +174,23 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Telefon alanı boş bırakılabilir. Numara henüz verilmediyse uygulama sahte/örnek bir numara göstermez.
 - `url_launcher` Flutter bağımlılığı eklendi; `flutter pub get` ile kilit dosyası güncellenmelidir.
 - Telefon numarası herkese açık internet sayfasında yayınlanmaz; yalnızca oturum açmış uygulama kullanıcılarına gösterilir. Salon ayarlarını değiştirme yetkisi mevcut RLS uyarınca owner rolündedir.
+
+
+## Stage 13 – işletmeye özel KVKK aydınlatma metni
+
+- `202612160013_kvkk_notice_configuration.sql` Stage 1–12 sonrasında uygulanmalıdır.
+- Salon sahibi, **Salon Ayarları** ekranına işletmenin kendi KVKK aydınlatma metnini ve sürümünü girer.
+- Üye onboarding ekranı bu metni sunar; metin yoksa veya geçerli uzunlukta değilse onboarding tamamlanmaz.
+- Metin sürümü değiştiğinde üye yeni sürümü yeniden görüp onaylamalıdır. İşletme metni hukukçu incelemesinden geçirmelidir; uygulama hukuki uygunluğu doğrulamaz.
+
+## Stage 14 – atomik ve sunucu kontrollü onboarding
+
+- `202612160014_atomic_member_onboarding.sql` Stage 1–13 sonrasında uygulanmalıdır.
+- Üyenin KVKK metni sürümü, sözleşme kabulü ve sağlık formu tek bir SECURITY DEFINER RPC işlemi içinde kaydedilir. İşlem başarısız olursa kısmi kabul kaydı oluşmaz.
+- İstemcinin `consents` ve `contracts` tablolarına doğrudan INSERT yetkisi kaldırılır. RPC, kullanıcının üye rolünü ve işletmenin güncel KVKK metin sürümünü sunucuda doğrular.
+- Sağlık verisi açık rızası isteğe bağlı kalır. Rıza yoksa hassas sağlık alanları sunucu tarafında temizlenerek kaydedilmez; yalnızca spor geçmişi, rıza durumu ve form sürümü tutulur.
+- Eski KVKK sürümünü kabul etmiş üyeler, işletme yeni bir sürüm yayınladığında güncel metni yeniden onaylamadan üye ekranlarına geçemez.
+
+## Migration sırası güncellemesi
+
+Stage 1–14 migration'ları sırayla uygulanmalıdır. Bu depodaki migration dosyalarının bulunması, canlı Supabase projesine uygulandıkları anlamına gelmez. Önce yedek alınmalı, staging/test projesinde migration ve RLS testleri çalıştırılmalı, ardından kontrollü canlı dağıtım yapılmalıdır.
