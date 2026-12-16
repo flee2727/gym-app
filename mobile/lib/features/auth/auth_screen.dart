@@ -42,6 +42,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           final profile = await Supabase.instance.client.from('profiles')
               .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
           final actualRole = profile?['role'] as String?;
+          if (actualRole == null ||
+              !['member', 'pt', 'dietitian', 'owner', 'reception'].contains(actualRole)) {
+            throw StateError('Hesap yetkisi doğrulanamadı. Salon yöneticisiyle iletişime geç.');
+          }
           final isStaffRole = ['pt', 'dietitian', 'owner', 'reception'].contains(actualRole);
           if (_staffLogin != isStaffRole) {
             throw StateError('Giriş türü hesap yetkinle eşleşmiyor. Doğru giriş ekranını kullan.');
