@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MemberNutritionScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   }
   String _label(String value)=>const {'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'}[value]??value;
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Beslenmem'),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('BESLENMEM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]), actions: [IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh))]),
     body:ListView(padding:const EdgeInsets.all(16),children:[
       Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
