@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class ReceptionDashboardScreen extends StatefulWidget {
+  const ReceptionDashboardScreen({super.key});
+  @override
+  State<ReceptionDashboardScreen> createState() => _ReceptionDashboardScreenState();
+}
+
+class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
+  final _client = Supabase.instance.client;
+  final _search = TextEditingController();
+  bool _loading = false;
+  String? _error;
+  List<Map<String, dynamic>> _members = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMembers();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMembers() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final rows = await _client.from('profiles')
+          .select('id,full_name,phone')
+          .eq('role', 'member')
+          .order('full_name')
+          .limit(500);
+      if (mounted) setState(() => _members = List<Map<String, dynamic>>.from(rows));
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Üye listesi yüklenemedi. Resepsiyon erişim izinlerini kontrol edin.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  List<Map<String, dynamic>> get _filtered {
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return _members;
+    return _members.where((m) =>
+      (m['full_name'] as String? ?? '').toLowerCase().contains(q) ||
+      (m['phone'] as String? ?? '').toLowerCase().contains(q)
+    ).toList();
+  }
+
+  Future<Map<String, dynamic>> _membership(String memberId) async {
+    final rows = await _client.from('memberships')
+        .select('id,status,starts_at,ends_at,membership_packages(name)')
+        .eq('member_id', memberId)
+        .order('ends_at', ascending: false)
+        .limit(1);
+    return rows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(rows.first);
+  }
+
+  Future<Map<String, dynamic>?> _openCheckin(String memberId) async {
+    final rows = await _client.from('checkins')
+        .select('id,checked_in_at')
+        .eq('member_id', memberId)
+        .isFilter('checked_out_at', null)
+        .order('checked_in_at', ascending: false)
+        .limit(1);
+    return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+  }
+
+  bool _hasValidMembership(Map<String, dynamic> membership) {
+    if (membership['status'] != 'active') return false;
+    final start = DateTime.tryParse(membership['starts_at']?.toString() ?? '');
+    final end = DateTime.tryParse(membership['ends_at']?.toString() ?? '');
+    final now = DateTime.now();
+    return start != null && end != null && !now.isBefore(start) && now.isBefore(end);
+  }
+
+  Future<void> _showMember(Map<String, dynamic> member) async {
+    final id = member['id'] as String;
+    setState(() => _loading = true);
+    try {
+      final results = await Future.wait([_membership(id), _openCheckin(id)]);
+      final membership = results[0] as Map<String, dynamic>;
+      final checkin = results[1] as Map<String, dynamic>?;
+      if (!mounted) return;
+      final valid = _hasValidMembership(membership);
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(member['full_name'] as String? ?? 'Üye', style: Theme.of(context).textTheme.titleLarge),
+            Text(member['phone'] as String? ?? 'Telefon kayıtlı değil'),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(valid ? Icons.verified : Icons.warning_amber, color: valid ? Colors.green : Colors.orange),
+              title: Text(valid ? 'Üyelik aktif' : 'Geçerli aktif üyelik bulunamadı'),
+              subtitle: Text(membership.isEmpty ? 'Üyelik kaydı yok' : 'Bitiş: ${membership['ends_at']}'),
+            ),
+            if (checkin != null) ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.login),
+              title: const Text('Şu anda salonda'),
+              subtitle: Text('Giriş: ${checkin['checked_in_at']}'),
+            ),
+            const SizedBox(height: 8),
+            if (checkin == null)
+              FilledButton.icon(
+                onPressed: !valid ? null : () async {
+                  try {
+                    await _client.from('checkins').insert({'member_id': id});
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                    if (mounted) _message('Giriş kaydedildi.');
+                  } catch (_) { if (mounted) _message('Giriş kaydedilemedi. Tekrar kontrol edin.'); }
+                },
+                icon: const Icon(Icons.login), label: const Text('Giriş kaydet'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: () async {
+                  try {
+                    await _client.from('checkins').update({'checked_out_at': DateTime.now().toUtc().toIso8601String()}).eq('id', checkin['id']);
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                    if (mounted) _message('Çıkış kaydedildi.');
+                  } catch (_) { if (mounted) _message('Çıkış kaydedilemedi. Tekrar kontrol edin.'); }
+                },
+                icon: const Icon(Icons.logout), label: const Text('Çıkış kaydet'),
+              ),
+          ]),
+        )),
+      );
+    } catch (_) {
+      if (mounted) _message('Üyelik veya giriş bilgisi alınamadı.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _message(String value) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+    _loadMembers();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final members = _filtered;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Resepsiyon'),
+        actions: [
+          IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
+          IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
+        ],
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Üye adı veya telefonla ara',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        if (_loading) const LinearProgressIndicator(),
+        if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
+        Expanded(child: members.isEmpty
+          ? Center(child: Text(_loading ? 'Üyeler yükleniyor…' : 'Eşleşen üye bulunamadı.'))
+          : ListView.separated(
+              itemCount: members.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final member = members[index];
+                return ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                  title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
+                  subtitle: Text(member['phone'] as String? ?? 'Telefon yok'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _loading ? null : () => _showMember(member),
+                );
+              },
+            )),
+      ]),
+    );
+  }
+}
