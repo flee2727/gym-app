@@ -11,6 +11,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _packages;
   late Future<List<Map<String, dynamic>>> _members;
+  late Future<List<Map<String, dynamic>>> _activeMemberships;
   bool _busy = false;
 
   @override
@@ -23,6 +24,11 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     _packages = _client.from('membership_packages')
         .select('id,name,duration_days,price,active')
         .order('created_at', ascending: false)
+        .then((rows) => List<Map<String, dynamic>>.from(rows));
+    _activeMemberships = _client.from('memberships')
+        .select('id,member_id,starts_at,ends_at,membership_packages(name),profiles(full_name,phone)')
+        .eq('status', 'active')
+        .order('ends_at')
         .then((rows) => List<Map<String, dynamic>>.from(rows));
     _members = _client.from('profiles')
         .select('id,full_name,phone')
@@ -155,6 +161,16 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     }
   }
 
+  Future<void> _endMembership(String id) async {
+    setState(() => _busy = true);
+    try {
+      await _client.rpc('owner_end_membership', params: {'target_membership': id});
+      if (mounted) { _message('Üyelik sonlandırıldı.'); setState(_refresh); }
+    } catch (_) {
+      if (mounted) _message('Üyelik sonlandırılamadı. Yetkiyi ve migration durumunu kontrol et.');
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
   void _message(String value) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
@@ -195,6 +211,28 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
               onChanged: _busy ? null : (_) => _togglePackage(p['id'] as String, p['active'] == true),
             ),
           ))).toList());
+        },
+      ),
+      const Divider(height: 32),
+      Text('Aktif üyelikler', style: Theme.of(context).textTheme.titleLarge),
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: _activeMemberships,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+          if (snapshot.hasError) return const ListTile(title: Text('Aktif üyelikler yüklenemedi.'));
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) return const ListTile(title: Text('Aktif üyelik bulunamadı.'));
+          return Column(children: rows.map((m) {
+            final profile = m['profiles'] as Map? ?? {};
+            final pack = m['membership_packages'] as Map? ?? {};
+            final end = DateTime.tryParse(m['ends_at']?.toString() ?? '')?.toLocal();
+            final endLabel = end == null ? '-' : '${end.day}.${end.month}.${end.year}';
+            return Card(child: ListTile(
+              title: Text(profile['full_name']?.toString() ?? 'Üye'),
+              subtitle: Text('${pack['name'] ?? 'Paket'} • Bitiş: $endLabel'),
+              trailing: IconButton(tooltip: 'Üyeliği sonlandır', onPressed: _busy ? null : () => _endMembership(m['id'] as String), icon: const Icon(Icons.block)),
+            ));
+          }).toList());
         },
       ),
       const Divider(height: 32),
