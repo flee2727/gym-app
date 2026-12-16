@@ -212,3 +212,12 @@ Stage 1–14 migration'ları sırayla uygulanmalıdır. Bu depodaki migration do
 - Sunucu, KVKK ve sözleşme sürümlerinin halen güncel olduğunu doğrular; sözleşme metninin SHA-256 özetini veritabanında saklar.
 - Sözleşme metni değiştiğinde sürüm numarası da artırılmalıdır. Eski sürümü kabul eden üyeler güncel sürümü yeniden kabul eder.
 - Bu uygulama akışı elektronik imza mevzuatına uygun nitelikli elektronik imza iddiasında bulunmaz; üyeden alınan beyan, uygulama içi kabul kaydıdır.
+
+
+## Stage 17 – uygulama içi bildirim kutusu
+
+- `202612160017_in_app_notification_inbox.sql` Stage 1–16 sonrasında uygulanmalıdır.
+- Üyeler Ana Sayfa'daki zil simgesinden kendilerine ait bildirimleri görüntüler. Bildirime dokununca okundu bilgisi sunucu RPC'siyle kaydedilir.
+- RLS yalnızca bildirimin alıcısına okuma izni verir; okundu bilgisi de alıcı kimliği kontrol edilen RPC ile değiştirilir.
+- Grup dersi rezervasyonu/katılımı, PT randevu talebi/durum değişikliği ve zamanlanmış üyelik hatırlatmaları kuyrukta oluştuğunda uygulama içi kutuda görünür.
+- **Telefon push bildirimi hâlâ ayrı iştir:** FCM cihaz token kaydı ve sunucu teslimat worker'ı bu aşamada eklenmedi. Bu nedenle uygulama içi kutu ile Android push bildirimi birbirinden ayrı değerlendirilmelidir.
