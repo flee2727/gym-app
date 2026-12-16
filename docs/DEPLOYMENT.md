@@ -79,3 +79,16 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Form yalnızca üyenin kendi beyanını tutar. Otomatik tıbbi risk sınıflandırması yapılmaz; `risk_level` değeri `unknown` bırakılır.
 - KVKK aydınlatma metninin gerçek ve hukuken onaylanmış sürümü yayına alınmadan önce işletme tarafından eklenmelidir. Bu geliştirme hukuki onay yerine geçmez.
 - `Onayla ve Gönder` sonrasında üye ana ekrana yönlendirilir. Onboarding tamamlanma kontrolü sağlık verisi açık rızasını zorunlu tutmaz.
+
+
+## Stage 5 – PT gelişim takibi ve beslenme planı sürümleri
+
+- `202612160005_pt_progress_and_nutrition_history.sql` migration'ı Stage 1–4 sonrasında uygulanmalıdır.
+- PT, yalnızca aktif olarak kendisine atanmış üyeler için kilo, yağ oranı, bel/göğüs/kol/bacak ölçümleri ve kısa takip notu ekleyebilir.
+- PT gelişim ekranı ölçüm geçmişini ve üyenin kaydettiği antrenman setlerini birlikte gösterir. Ölçümler sağlık/beden verisi olduğundan yalnızca üye ve aktif atanmış PT erişebilir.
+- Diyetisyen yeni plan gönderdiğinde önceki aktif plan arşivlenir; yeni plan sürüm numarası alır. İşlem `create_individual_nutrition_plan` RPC'si içinde atomik yürütülür.
+- Diyetisyen danışan kartından plan geçmişini; üye ise yalnızca güncel aktif planını görür.
+- Üye onboarding kontrolü `intake_version >= 2` şartını arar. Bu nedenle mevcut üyeler de yeni spor geçmişi/sağlık beyanı ekranını bir kez tamamlamadan üye sekmelerine erişemez.
+- Ekran yalnızca üye rolü için zorunludur; PT, diyetisyen, resepsiyon ve işletme hesaplarına üye sağlık formu dayatılmaz.
+- Sağlık verisi açık rızası isteğe bağlıdır. Rıza verilmezse yalnızca spor geçmişi ve rıza verilmediği bilgisi saklanır; sağlık seçimi ve serbest metin saklanmaz.
+- Canlı Supabase veritabanına uygulama öncesi Stage 1–5 migration sırası, mevcut tablolar, RLS politikaları, fonksiyonlar ve yedek kontrol edilmelidir. Bu repo commit'leri migration'ların canlı veritabanına uygulandığı anlamına gelmez.
