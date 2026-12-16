@@ -115,5 +115,7 @@ begin
 end;
 $$;
 
-revoke all on function public.complete_member_onboarding(jsonb,boolean,text,text,text) from public;
+-- Supabase local defaults may grant newly created public-schema functions to anon.
+-- Explicitly remove both direct and inherited public access before granting authenticated members.
+revoke all on function public.complete_member_onboarding(jsonb,boolean,text,text,text) from anon, public;
 grant execute on function public.complete_member_onboarding(jsonb,boolean,text,text,text) to authenticated;
