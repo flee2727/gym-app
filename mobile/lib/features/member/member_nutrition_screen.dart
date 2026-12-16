@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class MemberNutritionScreen extends StatefulWidget {
+  const MemberNutritionScreen({super.key});
+  @override
+  State<MemberNutritionScreen> createState()=>_MemberNutritionScreenState();
+}
+class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
+  late Future<List<Map<String,dynamic>>> _meals;
+  late Future<int> _water;
+  final _description=TextEditingController();
+  String _type='breakfast';
+  bool _busy=false;
+  @override void initState(){super.initState();_refresh();}
+  @override void dispose(){_description.dispose();super.dispose();}
+  void _refresh(){_meals=_loadMeals();_water=_loadWater();}
+  Future<List<Map<String,dynamic>>> _loadMeals() async {
+    final uid=Supabase.instance.client.auth.currentUser!.id;
+    final rows=await Supabase.instance.client.from('meals').select('id,meal_type,description,eaten_at,meal_analyses(calories,protein_g,carbs_g,fat_g,ai_comment)').eq('member_id',uid).order('eaten_at',ascending:false).limit(30);
+    return List<Map<String,dynamic>>.from(rows);
+  }
+  Future<int> _loadWater() async {
+    final uid=Supabase.instance.client.auth.currentUser!.id;
+    final start=DateTime(DateTime.now().year,DateTime.now().month,DateTime.now().day).toIso8601String();
+    final rows=await Supabase.instance.client.from('water_logs').select('amount_ml').eq('member_id',uid).gte('logged_at',start);
+    return rows.fold<int>(0,(sum,row)=>sum+(row['amount_ml'] as int));
+  }
+  Future<void> _addMeal() async {
+    if(_description.text.trim().isEmpty)return;
+    setState(()=>_busy=true);
+    try{
+      final client=Supabase.instance.client; final uid=client.auth.currentUser!.id;
+      final meal=await client.from('meals').insert({'member_id':uid,'meal_type':_type,'description':_description.text.trim()}).select('id').single();
+      _description.clear();
+      try{await client.functions.invoke('meal-analysis',body:{'meal_id':meal['id']});}catch(_){}
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Öğün kaydedildi. AI analizi etkinse sonuç birazdan görünür.')));
+      setState(_refresh);
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Öğün kaydedilemedi.')));}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  Future<void> _addWater(int ml) async{
+    setState(()=>_busy=true);
+    try{await Supabase.instance.client.from('water_logs').insert({'member_id':Supabase.instance.client.auth.currentUser!.id,'amount_ml':ml});setState(_refresh);}
+    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Su kaydı eklenemedi.')));}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  String _label(String value)=>const {'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'}[value]??value;
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Beslenmem'),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),
+    body:ListView(padding:const EdgeInsets.all(16),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
+        FutureBuilder<int>(future:_water,builder:(c,s)=>Text('${((s.data??0)/1000).toStringAsFixed(2)} / 2.00 L',style:Theme.of(context).textTheme.headlineMedium)),
+        const SizedBox(height:8),Wrap(spacing:8,children:[250,500].map((ml)=>OutlinedButton.icon(onPressed:_busy?null:()=>_addWater(ml),icon:const Icon(Icons.water_drop),label:Text('+$ml ml'))).toList())
+      ]))),
+      const SizedBox(height:12),
+      Text('Öğün ekle',style:Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height:8),
+      DropdownButtonFormField<String>(value:_type,decoration:const InputDecoration(labelText:'Öğün türü'),items:const [
+        DropdownMenuItem(value:'breakfast',child:Text('Kahvaltı')),DropdownMenuItem(value:'lunch',child:Text('Öğle')),DropdownMenuItem(value:'dinner',child:Text('Akşam')),DropdownMenuItem(value:'snack',child:Text('Ara öğün'))],onChanged:(v)=>setState(()=>_type=v??'breakfast')),
+      const SizedBox(height:8),TextField(controller:_description,maxLines:3,decoration:const InputDecoration(labelText:'Yediklerini yaz',hintText:'Örn. yumurta, peynir, tam buğday ekmeği')),
+      const SizedBox(height:8),FilledButton.icon(onPressed:_busy?null:_addMeal,icon:const Icon(Icons.add),label:Text(_busy?'Kaydediliyor...':'Öğünü kaydet')),
+      const Divider(height:32),Text('Son öğünler',style:Theme.of(context).textTheme.titleLarge),
+      FutureBuilder<List<Map<String,dynamic>>>(future:_meals,builder:(c,s){
+        if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+        if(s.hasError)return const Text('Öğün geçmişi yüklenemedi.');
+        final rows=s.data??[];if(rows.isEmpty)return const Text('Henüz öğün kaydı yok.');
+        return Column(children:rows.map((meal){ final analysis=(meal['meal_analyses'] as List?)?.firstOrNull as Map?; return Card(child:ListTile(leading:const Icon(Icons.restaurant),title:Text(_label(meal['meal_type'] as String)),subtitle:Text(meal['description'] as String),trailing:analysis==null?const Icon(Icons.hourglass_empty):Text('${analysis['calories']??'—'} kcal')));}).toList());
+      }),
+    ]),
+  );
+}
