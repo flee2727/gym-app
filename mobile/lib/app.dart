@@ -8,6 +8,7 @@ import 'features/owner/owner_dashboard_screen.dart';
 import 'features/staff/staff_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/reception/reception_dashboard_screen.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({super.key});
@@ -66,7 +67,7 @@ class _AppGate extends StatelessWidget {
               return StaffDashboardScreen(role: role!);
             }
             if (role == 'reception') {
-              return const Scaffold(body: Center(child: Text('Resepsiyon paneli sonraki geliştirme aşamasında.')));
+              return const ReceptionDashboardScreen();
             }
             return FutureBuilder<bool>(
               future: OnboardingRepository(client).isComplete(),
