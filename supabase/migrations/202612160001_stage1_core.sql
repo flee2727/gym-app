@@ -354,6 +354,11 @@ $$;
 revoke all on function public.owner_get_health_form(uuid) from public;
 grant execute on function public.owner_get_health_form(uuid) to authenticated;
 
+-- Reception must not receive birth dates or other non-directory columns.
+-- Column grants complement RLS; RLS alone cannot hide individual columns.
+revoke select on table public.profiles from anon, authenticated;
+grant select (id, full_name, phone, role, avatar_url) on table public.profiles to authenticated;
+
 -- Default privileges are intentionally not broadened. Supabase grants table
 -- access separately; RLS remains the row-level boundary.
 commit();
