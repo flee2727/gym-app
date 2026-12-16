@@ -361,6 +361,23 @@ create policy assignments_owner_manage on public.pt_assignments
 for all to authenticated
 using (public.is_owner()) with check (public.is_owner());
 
+-- Return only the aggregate occupancy percentage, never other members' check-in rows.
+create or replace function public.get_gym_occupancy()
+returns integer
+language sql stable security definer
+set search_path = ''
+as $
+  select case
+    when coalesce((select gs.capacity from public.gym_settings gs order by gs.created_at limit 1), 0) <= 0 then null
+    else least(100, round(
+      (select count(*)::numeric from public.checkins c where c.checked_out_at is null) * 100
+      / (select gs.capacity::numeric from public.gym_settings gs order by gs.created_at limit 1)
+    )::integer)
+  end
+$;
+revoke all on function public.get_gym_occupancy() from public;
+grant execute on function public.get_gym_occupancy() to authenticated;
+
 -- Audit rows can only be written by trusted database functions/service role.
 create policy audit_log_owner_read on public.audit_log
 for select to authenticated using (public.is_owner());
