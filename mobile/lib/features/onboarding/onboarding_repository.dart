@@ -14,33 +14,11 @@ class OnboardingRepository {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Oturum bulunamadı.');
 
-    // Do not persist sensitive health answers unless the member explicitly opts in.
-    final safeAnswers = <String, dynamic>{
-      'sport_history': healthAnswers['sport_history'],
-      'health_data_shared': healthConsent,
-      'intake_version': 2,
-      if (healthConsent) ...healthAnswers,
-    };
-    await _client.from('health_forms').upsert({
-      'member_id': user.id,
-      'answers': safeAnswers,
-      // This is a self-reported intake form, not a medical risk assessment.
-      'risk_level': 'unknown',
-      'submitted_at': DateTime.now().toUtc().toIso8601String(),
-    }, onConflict: 'member_id');
-
-    final now = DateTime.now().toUtc().toIso8601String();
-    await _client.from('consents').insert([
-      {'member_id': user.id, 'consent_kind': 'kvkk', 'version': kvkkVersion, 'accepted': kvkkConsent, 'accepted_at': now},
-      {'member_id': user.id, 'consent_kind': 'health_data', 'version': 'v1.1', 'accepted': healthConsent, 'accepted_at': healthConsent ? now : null},
-    ]);
-
-    await _client.from('contracts').insert({
-      'member_id': user.id,
-      'contract_version': 'draft-v1.1',
-      'contract_text_hash': '05f403034a19651bb0baf13163ad19ce8c0252fe4afeaefbfab10588997748e',
-      'signature_data': signedName.trim(),
-      'signed_at': now,
+    await _client.rpc('complete_member_onboarding', params: {
+      'p_health_answers': healthAnswers,
+      'p_health_consent': healthConsent,
+      'p_kvkk_version': kvkkVersion,
+      'p_signed_name': signedName.trim(),
     });
   }
 
