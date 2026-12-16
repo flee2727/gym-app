@@ -94,6 +94,11 @@ begin
     raise exception 'In-app notification read receipt column is missing';
   end if;
   if not exists (
+    select 1 from pg_trigger where tgname='freeze_request_notification' and not tgisinternal
+  ) then
+    raise exception 'Freeze review notification trigger is missing';
+  end if;
+  if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='owner_review_freeze_request' and p.prosecdef
   ) then
