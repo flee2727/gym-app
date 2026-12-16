@@ -193,7 +193,7 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 
 ## Migration sırası güncellemesi
 
-Stage 1–19 migration'ları sırayla uygulanmalıdır. Bu depodaki migration dosyalarının bulunması, canlı Supabase projesine uygulandıkları anlamına gelmez. Önce yedek alınmalı, staging/test projesinde migration ve RLS testleri çalıştırılmalı, ardından kontrollü canlı dağıtım yapılmalıdır.
+Stage 1–20 migration'ları sırayla uygulanmalıdır. Bu depodaki migration dosyalarının bulunması, canlı Supabase projesine uygulandıkları anlamına gelmez. Önce yedek alınmalı, staging/test projesinde migration ve RLS testleri çalıştırılmalı, ardından kontrollü canlı dağıtım yapılmalıdır.
 
 
 ## Stage 15 – ayrıcalıklı RPC'lerde kapalı varsayılan yetkilendirme
@@ -238,3 +238,10 @@ Stage 1–19 migration'ları sırayla uygulanmalıdır. Bu depodaki migration do
 - Onay öncesi tarih aralığı, salonun dondurma gün sınırı, aktif üyelik kapsamı ve diğer onaylı dondurma aralıkları doğrulanır.
 - Onaylanan gün sayısı üyeliğin bitiş tarihine eklenir. Onaylı dondurma günlerinde resepsiyon giriş RPC'si üyeyi içeri almaz.
 - Üye Profilim ekranında dondurma taleplerinin bekleyen/onaylanan/reddedilen durumlarını görebilir. İşlem audit_log kaydına yazılır.
+
+
+## Stage 20 – KVKK ve sözleşme sürüm değişikliği koruması
+
+- `202612160020_legal_document_version_guard.sql` Stage 1–19 sonrasında uygulanmalıdır.
+- KVKK aydınlatma metni veya üyelik sözleşmesi değiştirildiğinde aynı sürüm numarasıyla kaydetme veritabanı trigger'ı tarafından reddedilir.
+- Böylece yalnızca uygulama arayüzüne güvenilmez; metin değişikliği sürüm artışıyla yapılır ve üyeler güncel metni yeniden onaylamak zorunda kalır.
