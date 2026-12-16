@@ -392,8 +392,10 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen> {
         throw StateError(data is Map ? (data['error']?.toString() ?? 'Asistan şu anda kullanılamıyor.') : 'Asistan şu anda kullanılamıyor.');
       }
       if (mounted) setState(() => _answer = data['answer'] as String);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.');
+    } catch (error) {
+      if (mounted) setState(() => _error = error is StateError
+          ? error.message.toString()
+          : 'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
