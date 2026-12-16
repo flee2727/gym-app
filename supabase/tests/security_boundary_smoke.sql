@@ -246,7 +246,7 @@ begin
   ) then
     raise exception 'Owner-only staff authorization RPC is missing';
   end if;
-  if has_function_privilege('anon','public.owner_set_staff_role(uuid,app_role)','EXECUTE') then
+  if has_function_privilege('anon','public.owner_set_staff_role(uuid,public.app_role)','EXECUTE') then
     raise exception 'Anonymous users must not authorize staff roles';
   end if;
   if not exists (
