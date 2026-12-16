@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'member_profile_insights.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -90,7 +91,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
+    length: 7,
     child: Scaffold(
       appBar: AppBar(
         title: const Row(children: [
@@ -106,7 +107,10 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
           tabAlignment: TabAlignment.start,
           tabs: [
             Tab(icon: Icon(Icons.person_outline), text: 'Kişisel'),
-            Tab(icon: Icon(Icons.card_membership), text: 'Üyeliğim'),
+            Tab(icon: Icon(Icons.card_membership), text: 'Üyelik'),
+            Tab(icon: Icon(Icons.fitness_center), text: 'Antrenman'),
+            Tab(icon: Icon(Icons.straighten), text: 'Ölçümler'),
+            Tab(icon: Icon(Icons.health_and_safety_outlined), text: 'Sağlık'),
             Tab(icon: Icon(Icons.support_agent), text: 'Destek'),
             Tab(icon: Icon(Icons.campaign_outlined), text: 'Duyurular'),
           ],
@@ -115,6 +119,9 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       body: TabBarView(children: [
         _personalTab(),
         _membershipTab(),
+        const MemberWorkoutHistoryTab(),
+        const MemberMeasurementsTab(),
+        const MemberHealthSummaryTab(),
         _supportTab(),
         _announcementsTab(),
       ]),
@@ -148,7 +155,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
               Text((profile['role'] ?? 'member').toString().toUpperCase(),
                 style: const TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
               const SizedBox(height: 3),
-              const Text('Hesap bilgilerini buradan yönetebilirsin.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Text(Supabase.instance.client.auth.currentUser?.email ?? 'E-posta bilgisi yok', style: const TextStyle(color: Colors.white70, fontSize: 11)),
             ])),
           ]),
         ),
@@ -166,7 +173,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
             label: Text(_saving ? 'Kaydediliyor…' : 'Bilgilerimi kaydet'),
           )),
         ]))),
-        _sectionTitle('Güvenlik ve hesap', 'Oturum işlemleri ana ekrandaki hesap menüsünde.', Icons.shield_outlined),
+        _sectionTitle('Hesap güvenliği', 'E-posta adresin giriş hesabından alınır ve burada değiştirilemez.', Icons.shield_outlined),
         Card(child: ListTile(
           leading: const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
           title: const Text('Hesap yetkisi'),
