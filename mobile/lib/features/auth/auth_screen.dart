@@ -16,7 +16,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false, _busy = false;
+  final _gymName = TextEditingController();
+  final _gymAddress = TextEditingController();
+  final _gymPhone = TextEditingController();
+  final _registrationNumber = TextEditingController();
+  bool _register = false, _busy = false, _ownerApply = false;
   bool _staffLogin = false;
   String? _error;
 
@@ -25,6 +29,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _gymName.dispose();
+    _gymAddress.dispose();
+    _gymPhone.dispose();
+    _registrationNumber.dispose();
     super.dispose();
   }
 
@@ -33,7 +41,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() { _busy = true; _error = null; });
     try {
       final auth = ref.read(authRepositoryProvider);
-      if (_register) {
+      if (_ownerApply) {
+        await Supabase.instance.client.rpc('submit_owner_application', params: {
+          'applicant_name': _name.text.trim(),
+          'applicant_email': _email.text.trim().toLowerCase(),
+          'requested_gym_name': _gymName.text.trim(),
+          'requested_gym_address': _gymAddress.text.trim(),
+          'requested_gym_phone': _gymPhone.text.trim(),
+          'registration_number': _registrationNumber.text.trim(),
+        });
+        if (mounted) setState(() {
+          _error = 'Başvurun alındı. Platform yöneticisi inceleyip e-posta adresinden sana dönüş yapacak.';
+          _ownerApply = false;
+        });
+      } else if (_register) {
         final confirmed = await auth.signUp(fullName: _name.text, email: _email.text, password: _password.text);
         if (mounted && !confirmed) setState(() => _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
       } else {
@@ -126,13 +147,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     child: Form(
                       key: _formKey,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text(_register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
+                        Text(_ownerApply ? 'Salon sahibi başvurusu' : _register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
                           style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
-                        Text(_register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
+                        Text(_ownerApply ? 'H2H FITNESS salonunun yönetimini üstlenmek için başvurunu gönder.' : _register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
                           style: const TextStyle(color: AppTheme.muted, height: 1.4)),
                         const SizedBox(height: 18),
-                        if (!_register) ...[
+                        if (!_register && !_ownerApply) ...[
                           SegmentedButton<bool>(
                             segments: const [
                               ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Üye Girişi')),
@@ -153,7 +174,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        if (_register) ...[
+                        if (_register || _ownerApply) ...[
                           TextFormField(controller: _name, textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(labelText: 'Ad soyad', prefixIcon: Icon(Icons.person_outline)),
                             validator: (v) => (v == null || v.trim().length < 2) ? 'Ad soyad gir.' : null),
@@ -162,10 +183,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
                           decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.mail_outline)),
                           validator: (v) => (v == null || !v.contains('@')) ? 'Geçerli e-posta gir.' : null),
-                        const SizedBox(height: 13),
-                        TextFormField(controller: _password, obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
-                          validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
+                        if (_ownerApply) ...[
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _gymName,
+                            decoration: const InputDecoration(labelText: 'Salonun adı', prefixIcon: Icon(Icons.fitness_center)),
+                            validator: (v) => (v == null || v.trim().length < 2) ? 'Salon adını gir.' : null),
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _gymAddress, maxLines: 2,
+                            decoration: const InputDecoration(labelText: 'Salonun açık adresi', prefixIcon: Icon(Icons.location_on_outlined)),
+                            validator: (v) => (v == null || v.trim().length < 8) ? 'Açık adresi gir.' : null),
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _gymPhone, keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(labelText: 'Salon telefonu', prefixIcon: Icon(Icons.phone_outlined)),
+                            validator: (v) => (v == null || v.trim().length < 7) ? 'Salon telefonunu gir.' : null),
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _registrationNumber,
+                            decoration: const InputDecoration(labelText: 'Vergi / işletme kayıt numarası (isteğe bağlı)', prefixIcon: Icon(Icons.assignment_outlined))),
+                          const SizedBox(height: 8),
+                          const Text('Başvuru onaylanmadan hiçbir hesaba salon sahibi yetkisi verilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+                        ] else ...[
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _password, obscureText: true,
+                            decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
+                            validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 14),
                           Container(
@@ -178,14 +219,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         FilledButton(
                           onPressed: _busy ? null : _submit,
                           child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.navy))
-                            : Text(_register ? 'HESAP OLUŞTUR' : 'GİRİŞ YAP'),
+                            : Text(_ownerApply ? 'BAŞVURU GÖNDER' : _register ? 'HESAP OLUŞTUR' : 'GİRİŞ YAP'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed: _busy || _staffLogin ? null : () => setState(() { _register = !_register; _error = null; }),
+                          onPressed: _busy || _staffLogin || _ownerApply ? null : () => setState(() { _register = !_register; _error = null; }),
                           child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : (_staffLogin ? 'Personel hesapları salon sahibi tarafından açılır' : 'Hesabın yok mu? Kayıt ol')),
                         ),
-                        if (!_register)
+                        if (!_register && !_ownerApply)
                           Center(child: TextButton(
                             onPressed: _busy ? null : () async {
                               if (_email.text.trim().isEmpty) { setState(() => _error = 'Önce e-posta adresini yaz.'); return; }
