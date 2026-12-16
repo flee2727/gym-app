@@ -46,17 +46,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
   Future<List<Map<String, dynamic>>> _loadStudents() async {
     final client = Supabase.instance.client;
-    final userId = client.auth.currentUser!.id;
-    final assignments = await client.from('pt_assignments')
-      .select('member_id')
-      .eq('staff_id', userId)
-      .eq('staff_role', widget.role)
-      .eq('active', true);
-    final ids = assignments.map((row) => row['member_id'] as String).toList();
-    if (ids.isEmpty) return [];
+    // Staff can browse the shared member directory. Sensitive health,
+    // nutrition and workout records remain protected by their own RLS policies.
     final profiles = await client.from('profiles')
       .select('id,full_name,phone')
-      .inFilter('id', ids)
+      .eq('role', 'member')
       .order('full_name');
     return List<Map<String, dynamic>>.from(profiles);
   }
