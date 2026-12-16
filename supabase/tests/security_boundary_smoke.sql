@@ -218,6 +218,32 @@ begin
   ) then
     raise exception 'Achievement awards must be server-calculated for the signed-in member';
   end if;
+  if not (select relrowsecurity from pg_class where oid='public.owner_applications'::regclass) then
+    raise exception 'Owner applications must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.owner_applications','SELECT')
+     or has_table_privilege('anon','public.owner_applications','INSERT')
+     or has_table_privilege('authenticated','public.owner_applications','INSERT')
+     or has_table_privilege('authenticated','public.owner_applications','UPDATE')
+     or has_table_privilege('authenticated','public.owner_applications','DELETE') then
+    raise exception 'Applicants must submit through the validated owner application RPC only';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='submit_owner_application'
+      and p.prosecdef
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+  ) then
+    raise exception 'Validated owner application RPC must be available without granting table writes';
+  end if;
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname='public' and tablename='owner_applications'
+      and indexdef like '%UNIQUE%' and indexdef like '%approved%'
+  ) then
+    raise exception 'Single approved salon owner constraint is missing';
+  end if;
+
 end;$$;
 
 -- Shared staff directory, PT/dietitian assignment, and opt-in strength league.
