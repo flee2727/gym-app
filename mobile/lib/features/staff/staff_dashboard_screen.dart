@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'pt_program_editor_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -167,40 +168,31 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           Text(_isPt ? 'Öğrencilerim' : 'Danışanlarım', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 12),
           if (_isPt) ...[
-            DropdownButtonFormField<String>(
-              value: _selectedMember,
-              decoration: const InputDecoration(labelText: 'Öğrenci seç', border: OutlineInputBorder()),
-              items: students.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text(s['full_name'] as String))).toList(),
-              onChanged: (v) => setState(() => _selectedMember = v),
-            ),
-            const SizedBox(height: 10),
-            TextField(controller: _programName, decoration: const InputDecoration(labelText: 'Program adı', border: OutlineInputBorder())),
-            const SizedBox(height: 10),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _exercises,
-              builder: (context, exerciseSnapshot) {
-                if (exerciseSnapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-                final exercises = exerciseSnapshot.data ?? [];
-                return DropdownButtonFormField<String>(
-                  value: _selectedExercise,
-                  decoration: const InputDecoration(labelText: 'İlk egzersiz', border: OutlineInputBorder()),
-                  items: exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
-                  onChanged: (v) => setState(() => _selectedExercise = v),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: TextField(controller: _sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set', border: OutlineInputBorder()))),
-              const SizedBox(width: 10),
-              Expanded(child: TextField(controller: _reps, decoration: const InputDecoration(labelText: 'Tekrar', border: OutlineInputBorder()))),
-            ]),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: _saving ? null : _createProgram,
-              icon: const Icon(Icons.add),
-              label: Text(_saving ? 'Kaydediliyor...' : 'Program oluştur'),
-            ),
+            Card(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Birebir antrenman programı', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                const Text('Her danışan için ayrı günler ve egzersizler belirle. Program yalnızca seçtiğin üyeye atanır. Hazır program paylaşımı yoktur.'),
+                const SizedBox(height: 12),
+                ...students.map((student) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(child: Icon(Icons.person)),
+                  title: Text(student['full_name'] as String? ?? 'Danışan'),
+                  subtitle: const Text('Kişiye özel program oluştur'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                      builder: (_) => PtProgramEditorScreen(
+                        memberId: student['id'] as String,
+                        memberName: student['full_name'] as String? ?? 'Danışan',
+                      ),
+                    ));
+                    if (changed == true && mounted) setState(() {});
+                  },
+                )),
+              ]),
+            )),
             const Divider(height: 28),
           ],
           ...students.map((student) => Card(
