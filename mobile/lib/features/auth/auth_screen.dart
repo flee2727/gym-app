@@ -38,12 +38,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         if (mounted && !confirmed) setState(() => _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
       } else {
         await auth.signIn(email: _email.text, password: _password.text);
-        final profile = await Supabase.instance.client.from('profiles')
-            .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
-        final actualRole = profile?['role'] as String?;
-        if (actualRole != _selectedWorkspace) {
+        try {
+          final profile = await Supabase.instance.client.from('profiles')
+              .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
+          final actualRole = profile?['role'] as String?;
+          if (actualRole != _selectedWorkspace) {
+            throw StateError('Bu hesap seçilen çalışma alanına ait değil. Hesabının doğru alanını seç.');
+          }
+        } catch (_) {
           await auth.signOut();
-          throw StateError('Bu hesap seçilen çalışma alanına ait değil. Hesabının doğru alanını seç.');
+          rethrow;
         }
       }
     } catch (e) {
