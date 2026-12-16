@@ -25,14 +25,15 @@ bool _isPasswordRecoveryLink(Uri uri) {
 
 Future<void> _handleAuthLink(Uri uri) async {
   if (uri.scheme != 'h2hfitness' || uri.host != 'login-callback') return;
+  final isRecovery = _isPasswordRecoveryLink(uri);
+  if (isRecovery) AuthRepository.passwordRecoveryPending = true;
   try {
     await Supabase.instance.client.auth.getSessionFromUrl(uri);
-    if (_isPasswordRecoveryLink(uri)) {
-      AuthRepository.passwordRecoveryPending = true;
-    }
   } on AuthException {
+    if (isRecovery) AuthRepository.passwordRecoveryPending = false;
     // Invalid or expired confirmation links are handled by the normal sign-in flow.
   } catch (_) {
+    if (isRecovery) AuthRepository.passwordRecoveryPending = false;
     // Do not crash app startup if an email link is expired or malformed.
   }
 }
