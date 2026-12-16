@@ -347,9 +347,9 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='platform_admin_review_owner_application'
       and p.prosecdef
-      and pg_get_functiondef(p.oid) like '%platform_admin%'
-      and pg_get_functiondef(p.oid) like '%FOR UPDATE%'
-      and pg_get_functiondef(p.oid) like '%email_confirmed_at%'
+      and lower(pg_get_functiondef(p.oid)) like '%platform_admin%'
+      and lower(pg_get_functiondef(p.oid)) like '%for update%'
+      and lower(pg_get_functiondef(p.oid)) like '%email_confirmed_at%'
   ) then
     raise exception 'Owner review must enforce admin claim, pending row lock and verified email';
   end if;
