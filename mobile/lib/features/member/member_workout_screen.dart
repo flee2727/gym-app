@@ -18,7 +18,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       .eq('member_id', uid).eq('active', true).order('created_at', ascending: false);
     final result = <Map<String, dynamic>>[];
     for (final p in programs) {
-      final days = await client.from('workout_days').select('id,title,day_number,workout_items(id,target_sets,target_reps,target_weight,notes,exercises(name,muscle_group))')
+      final days = await client.from('workout_days').select('id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,exercises(name,muscle_group))')
         .eq('program_id', p['id']).order('day_number');
       result.add({...p, 'days': days});
     }
@@ -67,7 +67,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
           ...(day['workout_items'] as List).map<Widget>((raw){
             final item=Map<String,dynamic>.from(raw as Map);
             final exercise=item['exercises'] as Map? ?? {};
-            return ListTile(leading:const Icon(Icons.sports_gymnastics),title:Text(exercise['name'] as String? ?? 'Egzersiz'),subtitle:Text('${item['target_sets']} set • ${item['target_reps']} tekrar'),trailing:IconButton(onPressed:_saving?null:()=>_logSet(item),icon:const Icon(Icons.add_task),tooltip:'Set kaydet'));
+            return ListTile(leading:const Icon(Icons.sports_gymnastics),title:Text(exercise['name'] as String? ?? 'Egzersiz'),subtitle:Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),trailing:IconButton(onPressed:_saving?null:()=>_logSet(item),icon:const Icon(Icons.add_task),tooltip:'Set kaydet'));
           }),
         ])).toList(),
       ))).toList());
