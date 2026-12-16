@@ -93,7 +93,7 @@ $$;
 
 create or replace function public.enqueue_freeze_review_notification()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $$
 begin
   if old.status is distinct from new.status and new.status in (
     'approved'::public.freeze_request_status,
@@ -112,7 +112,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger freeze_request_notification
 after update of status on public.freeze_requests
