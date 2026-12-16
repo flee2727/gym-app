@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'core/config/app_config.dart';
+import 'features/auth/auth_screen.dart';
+import 'features/member/member_home_screen.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({super.key});
@@ -7,47 +12,45 @@ class GymApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const navy = Color(0xFF101827);
     const cyan = Color(0xFF20C5C7);
-
     return MaterialApp(
       title: 'Gym App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: cyan,
-          brightness: Brightness.dark,
-          surface: navy,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: cyan, brightness: Brightness.dark, surface: navy),
         scaffoldBackgroundColor: navy,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: navy,
-          foregroundColor: Colors.white,
-          centerTitle: false,
-        ),
+        appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white),
+        inputDecorationTheme: const InputDecorationTheme(filled: true),
       ),
-      home: const _StartupScreen(),
+      home: const _AppGate(),
     );
   }
 }
 
-class _StartupScreen extends StatelessWidget {
-  const _StartupScreen();
+class _AppGate extends StatelessWidget {
+  const _AppGate();
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.fitness_center, size: 56, color: Color(0xFF20C5C7)),
-            SizedBox(height: 16),
-            Text('GYM APP', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
-            Text('Proje iskeleti hazır.'),
-          ],
-        ),
-      ),
+    if (!AppConfig.isConfigured) {
+      return const Scaffold(
+        body: Center(child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Supabase bağlantısı ayarlanmamış. Uygulamayı SUPABASE_URL ve SUPABASE_ANON_KEY ile başlat.'),
+        )),
+      );
+    }
+    final client = Supabase.instance.client;
+    return StreamBuilder<AuthState>(
+      stream: client.auth.onAuthStateChange,
+      initialData: AuthState(AuthChangeEvent.initialSession, client.auth.currentSession),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        final session = snapshot.data?.session ?? client.auth.currentSession;
+        return session == null ? const AuthScreen() : const MemberHomeScreen();
+      },
     );
   }
 }
