@@ -15,6 +15,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
   final _freezeDays = TextEditingController();
   final _kvkkNotice = TextEditingController();
   final _kvkkVersion = TextEditingController(text: 'v1');
+  final _contractText = TextEditingController();
+  final _contractVersion = TextEditingController(text: 'draft-v1');
   bool _loading = true;
   bool _saving = false;
   String? _rowId;
@@ -25,6 +27,7 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
   void dispose() {
     _name.dispose(); _phone.dispose(); _capacity.dispose(); _freezeDays.dispose();
     _kvkkNotice.dispose(); _kvkkVersion.dispose();
+    _contractText.dispose(); _contractVersion.dispose();
     super.dispose();
   }
 
@@ -32,7 +35,7 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
     setState(() => _loading = true);
     try {
       final rows = await _client.from('gym_settings')
-          .select('id,gym_name,contact_phone,capacity,freeze_limit_days,kvkk_notice,kvkk_notice_version')
+          .select('id,gym_name,contact_phone,capacity,freeze_limit_days,kvkk_notice,kvkk_notice_version,membership_contract_text,membership_contract_version')
           .order('created_at').limit(1);
       if (rows.isNotEmpty) {
         final row = rows.first;
@@ -43,6 +46,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         _freezeDays.text = row['freeze_limit_days'].toString();
         _kvkkNotice.text = row['kvkk_notice'] as String? ?? '';
         _kvkkVersion.text = row['kvkk_notice_version'] as String? ?? 'v1';
+        _contractText.text = row['membership_contract_text'] as String? ?? '';
+        _contractVersion.text = row['membership_contract_version'] as String? ?? 'draft-v1';
       } else {
         _name.text = 'Gym App';
         _phone.clear();
@@ -50,6 +55,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         _freezeDays.text = '30';
         _kvkkNotice.clear();
         _kvkkVersion.text = 'v1';
+        _contractText.clear();
+        _contractVersion.text = 'draft-v1';
       }
     } catch (_) {
       if (mounted) _message('Salon ayarları yüklenemedi. Gerekli migration durumunu kontrol edin.');
@@ -64,6 +71,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
     final phone = _phone.text.trim();
     final notice = _kvkkNotice.text.trim();
     final noticeVersion = _kvkkVersion.text.trim();
+    final contractText = _contractText.text.trim();
+    final contractVersion = _contractVersion.text.trim();
     if (_name.text.trim().isEmpty || capacity == null || capacity < 1 ||
         freezeDays == null || freezeDays < 0) {
       _message('Salon adı, pozitif kapasite ve geçerli dondurma sınırı girin.');
@@ -78,6 +87,10 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
       _message('KVKK metni en az 100 karakter olmalı; sürüm 1–32 karakter olmalı.');
       return;
     }
+    if (contractText.isNotEmpty && (contractText.length < 200 || contractText.length > 30000 || contractVersion.isEmpty || contractVersion.length > 40)) {
+      _message('Sözleşme metni en az 200 karakter olmalı; sürüm 1–40 karakter olmalı.');
+      return;
+    }
     setState(() => _saving = true);
     try {
       final values = {
@@ -87,6 +100,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         'freeze_limit_days': freezeDays,
         'kvkk_notice': notice.isEmpty ? null : notice,
         'kvkk_notice_version': noticeVersion.isEmpty ? 'v1' : noticeVersion,
+        'membership_contract_text': contractText.isEmpty ? null : contractText,
+        'membership_contract_version': contractVersion.isEmpty ? 'draft-v1' : contractVersion,
       };
       if (_rowId == null) {
         final row = await _client.from('gym_settings').insert(values).select('id').single();
@@ -144,6 +159,24 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
           decoration: const InputDecoration(
             labelText: 'KVKK aydınlatma metni',
             hintText: 'İşletmenizin onaylı KVKK aydınlatma metnini buraya yapıştırın.',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const Divider(height: 32),
+        Text('Üyelik sözleşmesi', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 6),
+        const Text('İşletmenize ait gerçek sözleşme metnini ekleyin. Ücret, iptal, dondurma, hizmet kapsamı ve işletme bilgilerini açıkça belirtin; hukukçu incelemesinden geçirin.'),
+        const SizedBox(height: 12),
+        TextField(controller: _contractVersion, decoration: const InputDecoration(labelText: 'Sözleşme sürümü', hintText: 'v1.0', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _contractText,
+          minLines: 10,
+          maxLines: 20,
+          decoration: const InputDecoration(
+            labelText: 'Üyelik sözleşmesi tam metni',
+            hintText: 'İşletmenizin onaylı üyelik sözleşmesini buraya yapıştırın.',
             alignLabelWithHint: true,
             border: OutlineInputBorder(),
           ),
