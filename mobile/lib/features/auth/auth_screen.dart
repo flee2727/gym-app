@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/access/role_access.dart';
 import 'auth_providers.dart';
+import '../member/member_sport_features_screen.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -262,7 +263,24 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ]),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
+                  const Text('HESAP AÇMADAN KEŞFET',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.lime, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                  const SizedBox(height: 6),
+                  Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovementLibraryScreen())),
+                      icon: const Icon(Icons.accessibility_new),
+                      label: const Text('Hareket kütüphanesi'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyTipsScreen())),
+                      icon: const Icon(Icons.lightbulb_outline),
+                      label: const Text('Günlük öneriler'),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
                   const Text('H2HFİTNESS  •  ANTRENMANIN YENİ MERKEZİ',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppTheme.muted, fontSize: 10, letterSpacing: 1.1)),
