@@ -254,6 +254,54 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                       )).toList());
                     },
                   ),
+                if (_isPt) FutureBuilder<List<Map<String, dynamic>>>(
+                  future: Supabase.instance.client.from('workout_logs')
+                    .select('performed_at,set_number,reps,weight,exercises(name)')
+                    .eq('member_id', student['id'])
+                    .order('performed_at', ascending: false)
+                    .limit(15)
+                    .then((rows) => List<Map<String, dynamic>>.from(rows)),
+                  builder: (context, logs) {
+                    if (logs.connectionState != ConnectionState.done) return const Padding(
+                      padding: EdgeInsets.all(12), child: LinearProgressIndicator());
+                    if (logs.hasError) return const ListTile(title: Text('Antrenman geçmişi yüklenemedi.'));
+                    final entries = logs.data ?? [];
+                    if (entries.isEmpty) return const ListTile(title: Text('Henüz antrenman kaydı yok.'));
+                    return Column(children: [
+                      const ListTile(leading: Icon(Icons.insights), title: Text('Son antrenman kayıtları')),
+                      ...entries.map((entry) {
+                        final exercise = entry['exercises'] as Map? ?? {};
+                        final date = DateTime.tryParse(entry['performed_at'] as String? ?? '')?.toLocal();
+                        final stamp = date == null ? '' : '${date.day}.${date.month} • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+                        return ListTile(
+                          dense: true,
+                          title: Text(exercise['name'] as String? ?? 'Egzersiz'),
+                          subtitle: Text('${entry['reps']} tekrar • ${entry['weight']} kg • Set ${entry['set_number']}'),
+                          trailing: Text(stamp),
+                        );
+                      }),
+                    ]);
+                  },
+                ),
+                if (!_isPt) FutureBuilder<List<Map<String, dynamic>>>(
+                  future: Supabase.instance.client.from('water_logs')
+                    .select('amount_ml,logged_at')
+                    .eq('member_id', student['id'])
+                    .order('logged_at', ascending: false)
+                    .limit(12)
+                    .then((rows) => List<Map<String, dynamic>>.from(rows)),
+                  builder: (context, water) {
+                    if (water.connectionState != ConnectionState.done) return const Padding(
+                      padding: EdgeInsets.all(12), child: LinearProgressIndicator());
+                    final entries = water.data ?? [];
+                    final total = entries.fold<int>(0, (sum, row) => sum + (row['amount_ml'] as int? ?? 0));
+                    return ListTile(
+                      leading: const Icon(Icons.water_drop),
+                      title: Text('Son 12 kayıtta ${total} ml su'),
+                      subtitle: Text('${entries.length} su kaydı görüntülendi'),
+                    );
+                  },
+                ),
               ],
             ),
           )),
