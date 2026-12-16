@@ -33,7 +33,12 @@ class AuthRepository {
   );
 
   Future<void> updatePassword(String password) async {
-    await _client.auth.updateUser(UserAttributes(password: password));
     passwordRecoveryPending = false;
+    try {
+      await _client.auth.updateUser(UserAttributes(password: password));
+    } catch (_) {
+      passwordRecoveryPending = true;
+      rethrow;
+    }
   }
 }
