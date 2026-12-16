@@ -154,5 +154,32 @@ begin
   ) then
     raise exception 'Group class capacity trigger is missing';
   end if;
+
+  -- Every client-facing read path must have SQL privileges as well as an RLS policy.
+  if not has_table_privilege('authenticated','public.profiles','SELECT')
+     or not has_table_privilege('authenticated','public.memberships','SELECT')
+     or not has_table_privilege('authenticated','public.membership_packages','SELECT')
+     or not has_table_privilege('authenticated','public.freeze_requests','SELECT')
+     or not has_table_privilege('authenticated','public.announcements','SELECT')
+     or not has_table_privilege('authenticated','public.workout_programs','SELECT')
+     or not has_table_privilege('authenticated','public.meals','SELECT')
+     or not has_table_privilege('authenticated','public.nutrition_plans','SELECT')
+     or not has_table_privilege('authenticated','public.water_logs','SELECT')
+     or not has_table_privilege('authenticated','public.consents','SELECT')
+     or not has_table_privilege('authenticated','public.contracts','SELECT')
+     or not has_table_privilege('authenticated','public.health_forms','SELECT') then
+    raise exception 'A member-facing SELECT grant is missing';
+  end if;
+  if has_table_privilege('authenticated','public.consents','INSERT')
+     or has_table_privilege('authenticated','public.contracts','INSERT')
+     or has_table_privilege('authenticated','public.health_forms','INSERT')
+     or has_table_privilege('authenticated','public.memberships','INSERT')
+     or has_table_privilege('authenticated','public.memberships','UPDATE')
+     or has_table_privilege('authenticated','public.freeze_requests','UPDATE')
+     or has_table_privilege('authenticated','public.checkins','INSERT')
+     or has_table_privilege('authenticated','public.pt_appointments','INSERT') then
+    raise exception 'An RPC-only write boundary was weakened by table grants';
+  end if;
+
 end;
-$$;
+$;
