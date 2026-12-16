@@ -187,5 +187,4 @@ begin
     raise exception 'An RPC-only write boundary was weakened by table grants';
   end if;
 
-end;
-$;
+end;$$;
