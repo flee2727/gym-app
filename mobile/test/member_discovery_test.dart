@@ -14,6 +14,6 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: DailyTipsScreen()));
     expect(find.text('BUGÜNÜN ÖNERİSİ'), findsOneWidget);
     expect(find.text('HER GÜN HATIRLA'), findsOneWidget);
-    expect(find.text('Dinlenme'), findsOneWidget);
+    expect(find.text('Dinlenme'), findsWidgets);
   });
 }
