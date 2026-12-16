@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/theme/app_theme.dart';
 import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
@@ -156,7 +157,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(_isPt ? 'PT paneli' : 'Diyetisyen paneli'),
+      title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5))]),
       actions: [
         IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_outlined)),
         IconButton(tooltip: 'Üyelere açık çalışma saatlerim', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())), icon: const Icon(Icons.schedule)),
@@ -174,12 +175,16 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (snapshot.hasError) return const Center(child: Text('Öğrenci listesi yüklenemedi. Atamaları kontrol et.'));
         final students = snapshot.data ?? [];
         if (students.isEmpty) return const Center(child: Text('Henüz sana atanmış öğrenci yok.'));
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Text(_isPt ? 'Öğrencilerim' : 'Danışanlarım', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 12),
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
+          const Text('PROFESYONEL PANEL', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
+          const SizedBox(height: 6),
+          Text(_isPt ? 'Öğrencilerim' : 'Danışanlarım', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          Text('${students.length} aktif danışan', style: const TextStyle(color: AppTheme.muted)),
+          const SizedBox(height: 18),
           if (_isPt) ...[
             Card(child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Birebir antrenman programı', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 6),
@@ -187,7 +192,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 const SizedBox(height: 12),
                 ...students.map((student) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(child: Icon(Icons.person)),
+                  leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
                   title: Text(student['full_name'] as String? ?? 'Danışan'),
                   subtitle: const Text('Kişiye özel program oluştur'),
                   trailing: const Icon(Icons.chevron_right),
@@ -207,7 +212,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           ],
           ...students.map((student) => Card(
             child: ExpansionTile(
-              leading: const CircleAvatar(child: Icon(Icons.person)),
+              leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
               title: Text(student['full_name'] as String? ?? 'Üye'),
               subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
               children: [
