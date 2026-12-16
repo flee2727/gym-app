@@ -7,7 +7,6 @@ class OnboardingRepository {
   Future<void> saveOnboarding({
     required Map<String, dynamic> healthAnswers,
     required bool healthConsent,
-    required bool kvkkConsent,
     required String kvkkVersion,
     required String contractVersion,
     required String signedName,
