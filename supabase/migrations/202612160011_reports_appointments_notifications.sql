@@ -7,7 +7,9 @@ returns uuid language plpgsql security definer set search_path=''
 as $$
 declare package_row public.membership_packages%rowtype; new_id uuid; new_end timestamptz;
 begin
- if not public.is_owner() then raise exception 'Owner role required' using errcode='42501'; end if;
+ if (select auth.uid()) is null or not public.is_owner() then raise exception 'Owner role required' using errcode='42501'; end if;
+ if starts_on is null then raise exception 'Membership start date is required'; end if;
+ perform pg_advisory_xact_lock(hashtextextended('membership:'||target_member::text,0));
  perform 1 from public.profiles where id=target_member and role='member'::public.app_role for update;
  if not found then raise exception 'Member not found'; end if;
  select * into package_row from public.membership_packages where id=target_package and active for share;
