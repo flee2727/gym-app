@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -267,12 +269,19 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
   String? _token;
   bool _busy = false;
   String? _error;
+  Timer? _qrExpiryTimer;
   late Future<Map<String, dynamic>?> _membership;
 
   @override
   void initState() {
     super.initState();
     _membership = _loadMembership();
+  }
+
+  @override
+  void dispose() {
+    _qrExpiryTimer?.cancel();
+    super.dispose();
   }
 
   Future<Map<String, dynamic>?> _loadMembership() async {
@@ -288,7 +297,13 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
       final response = await _client.functions.invoke('qr-gateway', body: {'action': 'create'});
       final data = response.data;
       if (response.status != 200 || data is! Map || data['token'] is! String) throw StateError('QR oluşturulamadı.');
-      if (mounted) setState(() => _token = data['token'] as String);
+      if (mounted) {
+        _qrExpiryTimer?.cancel();
+        setState(() => _token = data['token'] as String);
+        _qrExpiryTimer = Timer(const Duration(seconds: 30), () {
+          if (mounted) setState(() => _token = null);
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'QR oluşturulamadı. Aktif üyeliğini ve bağlantını kontrol et.');
     } finally {
