@@ -10,11 +10,13 @@ class OwnerDashboardScreen extends StatefulWidget {
 
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _members;
+  late Future<int?> _occupancy;
 
   @override
   void initState() {
     super.initState();
     _members = _loadMembers();
+    _occupancy = _loadOccupancy();
   }
 
   Future<List<Map<String, dynamic>>> _loadMembers() async {
@@ -35,7 +37,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return rows;
   }
 
-  void _refresh() => setState(() => _members = _loadMembers());
+  Future<int?> _loadOccupancy() async {
+    final value = await Supabase.instance.client.rpc('get_gym_occupancy');
+    return value as int?;
+  }
+
+  void _refresh() => setState(() { _members = _loadMembers(); _occupancy = _loadOccupancy(); });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -59,6 +66,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            FutureBuilder<int?>(
+              future: _occupancy,
+              builder: (context, occupancy) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.groups_2, color: Color(0xFF20C5C7), size: 30),
+                  title: const Text('Anlık salon doluluğu'),
+                  subtitle: Text(occupancy.hasError ? 'Doluluğa şu an ulaşılamıyor.' : occupancy.data == null ? 'Salon kapasitesi tanımlanmamış.' : 'Kapasitenin ${occupancy.data}%’i dolu'),
+                  trailing: occupancy.connectionState == ConnectionState.waiting
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(occupancy.data == null ? '—' : '${occupancy.data}%', style: Theme.of(context).textTheme.headlineSmall),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Text('Üyeler', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             Text('Toplam kayıtlı üye: ${members.length}'),
