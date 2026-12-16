@@ -73,6 +73,7 @@ create or replace function public.get_reception_daily_report(report_day date def
 returns table(checkins_count bigint,checkouts_count bigint,unique_members bigint,currently_inside bigint)
 language plpgsql stable security definer set search_path=''
 as $$
+declare local_start timestamptz; local_end timestamptz;
 begin
   if (select auth.uid()) is null or not coalesce(
     public.is_owner() or public.current_app_role()='reception'::public.app_role,
@@ -80,10 +81,13 @@ begin
   ) then
     raise exception 'Reception or owner role required' using errcode='42501';
   end if;
+  if report_day is null then raise exception 'Report date is required'; end if;
+  local_start:=report_day::timestamp at time zone 'Europe/Istanbul';
+  local_end:=(report_day+1)::timestamp at time zone 'Europe/Istanbul';
   return query
-  select count(*) filter(where c.checked_in_at>=report_day::timestamptz and c.checked_in_at<(report_day+1)::timestamptz),
-         count(*) filter(where c.checked_out_at>=report_day::timestamptz and c.checked_out_at<(report_day+1)::timestamptz),
-         count(distinct c.member_id) filter(where c.checked_in_at>=report_day::timestamptz and c.checked_in_at<(report_day+1)::timestamptz),
+  select count(*) filter(where c.checked_in_at>=local_start and c.checked_in_at<local_end),
+         count(*) filter(where c.checked_out_at>=local_start and c.checked_out_at<local_end),
+         count(distinct c.member_id) filter(where c.checked_in_at>=local_start and c.checked_in_at<local_end),
          (select count(*) from public.checkins x where x.checked_out_at is null)
   from public.checkins c;
 end;
@@ -93,6 +97,7 @@ create or replace function public.get_group_attendance_report(from_day date,to_d
 returns table(class_id uuid,class_title text,starts_at timestamptz,capacity integer,booked_count bigint,attended_count bigint,no_show_count bigint,cancelled_count bigint)
 language plpgsql stable security definer set search_path=''
 as $$
+declare local_start timestamptz; local_end timestamptz;
 begin
   if (select auth.uid()) is null or not coalesce(
     public.is_owner() or public.current_app_role()='reception'::public.app_role,
@@ -103,6 +108,8 @@ begin
   if from_day is null or to_day is null or to_day<from_day or to_day-from_day>366 then
     raise exception 'Invalid date range';
   end if;
+  local_start:=from_day::timestamp at time zone 'Europe/Istanbul';
+  local_end:=(to_day+1)::timestamp at time zone 'Europe/Istanbul';
   return query
   select c.id,c.title,c.starts_at,c.capacity,
     count(b.id) filter(where b.status='booked'),
@@ -111,7 +118,7 @@ begin
     count(b.id) filter(where b.status='cancelled')
   from public.group_classes c
   left join public.class_bookings b on b.class_id=c.id
-  where c.starts_at>=from_day::timestamptz and c.starts_at<(to_day+1)::timestamptz
+  where c.starts_at>=local_start and c.starts_at<local_end
   group by c.id,c.title,c.starts_at,c.capacity
   order by c.starts_at desc;
 end;
