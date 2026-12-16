@@ -156,15 +156,6 @@ as $$
   select coalesce(public.current_app_role() = 'owner'::public.app_role, false)
 $$;
 
-create or replace function public.has_active_assignment(target_member uuid, allowed_roles public.app_role[] default array['pt','dietitian']::public.app_role[])
-returns boolean language sql stable security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.pt_assignments_placeholder
-  )
-$$;
-
 -- Assignment table is included now so all access checks are enforceable.
 create table public.pt_assignments (
   id uuid primary key default gen_random_uuid(),
