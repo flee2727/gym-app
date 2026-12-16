@@ -116,6 +116,15 @@ jobs:
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
 
+      - name: Install Android NDK with retry
+        run: |
+          for attempt in 1 2 3; do
+            yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358" && exit 0
+            echo "NDK download attempt $attempt failed; retrying..."
+            sleep 8
+          done
+          exit 1
+
       - name: Build H2HFİTNESS debug APK
         working-directory: /tmp/h2hfitness
         env:
