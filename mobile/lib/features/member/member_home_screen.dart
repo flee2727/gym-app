@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_providers.dart';
 import 'member_dashboard_provider.dart';
+import 'member_notifications_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
@@ -48,6 +49,11 @@ class MemberHomeScreen extends ConsumerWidget {
         title: const Text('Ana Sayfa'),
         actions: [
           IconButton(
+            tooltip: 'Bildirimler',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemberNotificationsScreen())),
+            icon: const Icon(Icons.notifications_outlined),
+          ),
+          IconButton(
             tooltip: 'Yenile',
             onPressed: () => ref.invalidate(memberDashboardProvider),
             icon: const Icon(Icons.refresh),
@@ -90,11 +96,7 @@ class MemberHomeScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showQr(context),
               )),
-              const Card(child: ListTile(
-                leading: Icon(Icons.fitness_center),
-                title: Text('Antrenman programım'),
-                subtitle: Text('Antrenman modülü hazırlanıyor.'),
-              )),
+
               if (data.error != null) Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(data.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
