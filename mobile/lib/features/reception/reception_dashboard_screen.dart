@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../staff/group_attendance_screen.dart';
 
 class ReceptionDashboardScreen extends StatefulWidget {
   const ReceptionDashboardScreen({super.key});
@@ -153,6 +154,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
       appBar: AppBar(
         title: const Text('Resepsiyon'),
         actions: [
+          IconButton(tooltip: 'Grup dersi katılımı', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen())), icon: const Icon(Icons.fact_check)),
           IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
           IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
         ],
