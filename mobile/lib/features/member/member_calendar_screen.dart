@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'staff_availability_screen.dart';
 
 class MemberCalendarScreen extends StatefulWidget {
   const MemberCalendarScreen({super.key});
@@ -108,6 +109,9 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Takvim ve dersler'),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),
     body:RefreshIndicator(onRefresh:()async=>setState(_refresh),child:ListView(padding:const EdgeInsets.all(16),children:[
+      Text('Eğitmenler',style:Theme.of(context).textTheme.titleLarge),
+      Card(child:ListTile(leading:const Icon(Icons.schedule),title:const Text('Eğitmen çalışma saatleri'),subtitle:const Text('Aktif eğitmenleri ve yayınladıkları saatleri gör.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const StaffAvailabilityScreen())))),
+      const SizedBox(height:12),
       Text('Birebir PT randevusu',style:Theme.of(context).textTheme.titleLarge),
       Card(child: ListTile(
         leading: const Icon(Icons.fitness_center),
