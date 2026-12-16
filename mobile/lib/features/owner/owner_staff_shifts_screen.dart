@@ -36,4 +36,119 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
   reason.dispose();
  }
  Future<void> _review(String id,String status)async{await db.from('staff_leave_requests').update({'status':status,'reviewed_by':db.auth.currentUser!.id,'reviewed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',id);if(mounted)setState(_load);}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Personel vardiya ve izinleri'),actions:[IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh))]),floatingActionButton:FloatingActionButton.extended(onPressed:_addShift,icon:const Icon(Icons.add),label:const Text('Vardiya ekle')),body:ListView(padding:const EdgeInsets.all(16),children:[Text('Vardiya takvimi ve geçmişi',style:Theme.of(context).textTheme.titleLarge),FutureBuilder(future:_shifts,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();return Column(children:(s.data??[]).map((r)=>ListTile(leading:const Icon(Icons.schedule),title:Text((r['profiles'] as Map?)?['full_name']?.toString()??'Personel'),subtitle:Text('${_fmt(r['starts_at'])} – ${_fmt(r['ends_at'])}')).toList());}),const Divider(),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Expanded(child:Text('İzin kayıtları ve karar geçmişi',style:Theme.of(context).textTheme.titleLarge)),TextButton.icon(onPressed:_addLeave,icon:const Icon(Icons.add),label:const Text('İzin ekle'))]),FutureBuilder(future:_leave,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Bekleyen izin yok.'));return Column(children:rows.map((r)=>ListTile(title:Text((r['profiles'] as Map?)?['full_name']?.toString()??'Personel'),subtitle:Text('${r['starts_on']} – ${r['ends_on']} • ${r['reason']??''}'),trailing:r['status']=='pending'?PopupMenuButton<String>(onSelected:(v)=>_review(r['id'] as String,v),itemBuilder:(_)=>const [PopupMenuItem(value:'approved',child:Text('Onayla')),PopupMenuItem(value:'rejected',child:Text('Reddet'))]):Chip(label:Text(r['status']=='approved'?'Onaylandı':'Reddedildi')))).toList());})]));}
+ @override
+ Widget build(BuildContext context) {
+   return Scaffold(
+     appBar: AppBar(
+       title: const Text('Personel vardiya ve izinleri'),
+       actions: [
+         IconButton(
+           onPressed: () => setState(_load),
+           icon: const Icon(Icons.refresh),
+         ),
+       ],
+     ),
+     floatingActionButton: FloatingActionButton.extended(
+       onPressed: _addShift,
+       icon: const Icon(Icons.add),
+       label: const Text('Vardiya ekle'),
+     ),
+     body: ListView(
+       padding: const EdgeInsets.all(16),
+       children: [
+         Text('Vardiya takvimi ve geçmişi',
+             style: Theme.of(context).textTheme.titleLarge),
+         FutureBuilder<List<Map<String, dynamic>>>(
+           future: _shifts,
+           builder: (context, snapshot) {
+             if (snapshot.connectionState != ConnectionState.done) {
+               return const LinearProgressIndicator();
+             }
+             if (snapshot.hasError) {
+               return const ListTile(title: Text('Vardiyalar yüklenemedi.'));
+             }
+             final rows = snapshot.data ?? [];
+             if (rows.isEmpty) {
+               return const ListTile(title: Text('Henüz vardiya kaydı yok.'));
+             }
+             return Column(
+               children: rows.map((row) {
+                 final profile = row['profiles'] as Map?;
+                 return ListTile(
+                   leading: const Icon(Icons.schedule),
+                   title: Text(profile?['full_name']?.toString() ?? 'Personel'),
+                   subtitle: Text(
+                     '${_fmt(row['starts_at'])} – ${_fmt(row['ends_at'])}',
+                   ),
+                 );
+               }).toList(),
+             );
+           },
+         ),
+         const Divider(),
+         Row(
+           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+           children: [
+             Expanded(
+               child: Text('İzin kayıtları ve karar geçmişi',
+                   style: Theme.of(context).textTheme.titleLarge),
+             ),
+             TextButton.icon(
+               onPressed: _addLeave,
+               icon: const Icon(Icons.add),
+               label: const Text('İzin ekle'),
+             ),
+           ],
+         ),
+         FutureBuilder<List<Map<String, dynamic>>>(
+           future: _leave,
+           builder: (context, snapshot) {
+             if (snapshot.connectionState != ConnectionState.done) {
+               return const LinearProgressIndicator();
+             }
+             if (snapshot.hasError) {
+               return const ListTile(title: Text('İzin kayıtları yüklenemedi.'));
+             }
+             final rows = snapshot.data ?? [];
+             if (rows.isEmpty) {
+               return const ListTile(title: Text('İzin kaydı yok.'));
+             }
+             return Column(
+               children: rows.map((row) {
+                 final profile = row['profiles'] as Map?;
+                 final status = row['status']?.toString() ?? '';
+                 return ListTile(
+                   title: Text(profile?['full_name']?.toString() ?? 'Personel'),
+                   subtitle: Text(
+                     '${row['starts_on']} – ${row['ends_on']} • ${row['reason'] ?? ''}',
+                   ),
+                   trailing: status == 'pending'
+                       ? PopupMenuButton<String>(
+                           onSelected: (value) =>
+                               _review(row['id'] as String, value),
+                           itemBuilder: (_) => const [
+                             PopupMenuItem(
+                               value: 'approved',
+                               child: Text('Onayla'),
+                             ),
+                             PopupMenuItem(
+                               value: 'rejected',
+                               child: Text('Reddet'),
+                             ),
+                           ],
+                         )
+                       : Chip(
+                           label: Text(
+                             status == 'approved' ? 'Onaylandı' : 'Reddedildi',
+                           ),
+                         ),
+                 );
+               }).toList(),
+             );
+           },
+         ),
+       ],
+     ),
+   );
+ }
+}
