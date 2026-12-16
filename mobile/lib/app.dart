@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/theme/app_theme.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/member/member_tabs_screen.dart';
@@ -15,18 +16,10 @@ class GymApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF101827);
-    const cyan = Color(0xFF20C5C7);
     return MaterialApp(
       title: 'H2HFİTNESS',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: cyan, brightness: Brightness.dark, surface: navy),
-        scaffoldBackgroundColor: navy,
-        appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: Colors.white),
-        inputDecorationTheme: const InputDecorationTheme(filled: true),
-      ),
+      theme: AppTheme.dark,
       home: const _AppGate(),
     );
   }
