@@ -34,6 +34,24 @@ begin
   ) then
     raise exception 'Owner received direct health_forms SELECT access; use audited RPC only';
   end if;
+  if has_table_privilege('authenticated','public.consents','INSERT') then
+    raise exception 'Authenticated clients must not directly insert KVKK consent records';
+  end if;
+  if has_table_privilege('authenticated','public.contracts','INSERT') then
+    raise exception 'Authenticated clients must not directly insert contract acceptance records';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='complete_member_onboarding' and p.prosecdef
+  ) then
+    raise exception 'Atomic onboarding RPC must be SECURITY DEFINER';
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='gym_settings' and column_name='kvkk_notice'
+  ) then
+    raise exception 'Owner-managed KVKK notice column is missing';
+  end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='owner_assign_membership' and p.prosecdef
