@@ -202,3 +202,13 @@ Stage 1–14 migration'ları sırayla uygulanmalıdır. Bu depodaki migration do
 - Resepsiyon giriş/çıkış, grup dersi katılımı, operasyon raporları ve PT randevu talebi RPC'leri kullanıcı rolü eksik veya geçersiz olduğunda erişimi reddeder.
 - PT randevu talepleri, aynı PT veya üye için eşzamanlı çakışan talepleri azaltmak amacıyla işlem seviyesinde advisory lock kullanır.
 - Onboarding RPC'si de üye rolünü sunucu tarafında açıkça doğrular. Yetki kontrolü belirsiz/null sonuç verirse işlem reddedilir.
+
+
+## Stage 16 – işletmeye özel üyelik sözleşmesi
+
+- `202612160016_membership_contract_configuration.sql` Stage 1–15 sonrasında uygulanmalıdır.
+- Salon sahibi, Salon Ayarları ekranından kendi üyelik sözleşmesini ve sürümünü tanımlar. Taslak metin en az 200 karakter olmalıdır ve hukukçu incelemesi gerekir.
+- Üye, onboarding sırasında güncel sözleşmenin tam metnini okuyup ayrı kabul kutusunu işaretler; adını yazarak kabulünü tamamlar.
+- Sunucu, KVKK ve sözleşme sürümlerinin halen güncel olduğunu doğrular; sözleşme metninin SHA-256 özetini veritabanında saklar.
+- Sözleşme metni değiştiğinde sürüm numarası da artırılmalıdır. Eski sürümü kabul eden üyeler güncel sürümü yeniden kabul eder.
+- Bu uygulama akışı elektronik imza mevzuatına uygun nitelikli elektronik imza iddiasında bulunmaz; üyeden alınan beyan, uygulama içi kabul kaydıdır.
