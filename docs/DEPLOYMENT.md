@@ -92,3 +92,12 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Ekran yalnızca üye rolü için zorunludur; PT, diyetisyen, resepsiyon ve işletme hesaplarına üye sağlık formu dayatılmaz.
 - Sağlık verisi açık rızası isteğe bağlıdır. Rıza verilmezse yalnızca spor geçmişi ve rıza verilmediği bilgisi saklanır; sağlık seçimi ve serbest metin saklanmaz.
 - Canlı Supabase veritabanına uygulama öncesi Stage 1–5 migration sırası, mevcut tablolar, RLS politikaları, fonksiyonlar ve yedek kontrol edilmelidir. Bu repo commit'leri migration'ların canlı veritabanına uygulandığı anlamına gelmez.
+
+
+## Stage 6 – atomik birebir PT programı kaydı
+
+- `202612160006_atomic_pt_workout_programs.sql` Stage 1–5 sonrasında uygulanmalıdır.
+- PT programı, günleri ve egzersizleri tek bir veritabanı RPC işlemiyle kaydedilir. Herhangi bir egzersiz veya gün kaydı başarısız olursa işlem bütünüyle geri alınır; yarım program bırakılmaz.
+- Yeni program oluşturulurken aynı üyenin önceki aktif programı arşivlenir. Yeni program yalnızca seçilen üyeye atanır.
+- RPC, oturum açmış kullanıcının seçilen üyeye aktif PT ataması olduğunu sunucu tarafında doğrular. İstemciden PT kimliği kabul etmez.
+- Bu migration henüz canlı Supabase projesine uygulanmış değildir. Uygulamadan önce yedek alınmalı ve Stage 1–6 sırası doğrulanmalıdır.
