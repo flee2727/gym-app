@@ -164,3 +164,13 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - `.github/workflows/flutter-ci.yml` her push ve pull request'te Flutter bağımlılıklarını kurar, `flutter analyze`, `flutter test` ve Android debug APK derlemesini çalıştırır.
 - Şema güvenlik kontrolleri için test veritabanında `psql -f supabase/tests/security_boundary_smoke.sql` çalıştırılabilir. Bu kontrol RLS'yi farklı kullanıcı rolleriyle uçtan uca taklit etmez.
 - GitHub Actions'ın yeşil olması gerçek cihaz testi veya Supabase canlı RLS testi yerine geçmez. Veritabanı migration'ları canlı projeye ayrıca, yedek ve kontrollü test sonrası uygulanmalıdır.
+
+
+## Stage 12 – salon iletişim telefonu
+
+- `202612160012_gym_contact_phone.sql` migration'ı Stage 1–11 sonrasında uygulanmalıdır.
+- Salon sahibi, Salon Ayarları ekranından salonun genel iletişim telefonunu kaydeder veya günceller.
+- Telefon numarası oturum açmış üyelerin Profilim ekranında salon adıyla birlikte görüntülenir; dokunulduğunda cihazın telefon arama ekranı açılır.
+- Telefon alanı boş bırakılabilir. Numara henüz verilmediyse uygulama sahte/örnek bir numara göstermez.
+- `url_launcher` Flutter bağımlılığı eklendi; `flutter pub get` ile kilit dosyası güncellenmelidir.
+- Telefon numarası herkese açık internet sayfasında yayınlanmaz; yalnızca oturum açmış uygulama kullanıcılarına gösterilir. Salon ayarlarını değiştirme yetkisi mevcut RLS uyarınca owner rolündedir.
