@@ -71,7 +71,7 @@ create or replace function public.owner_create_freeze_request(
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $owner_freeze$
 declare
   actor uuid := (select auth.uid());
   local_day date := (now() at time zone 'Europe/Istanbul')::date;
@@ -140,8 +140,7 @@ begin
   );
   return new_request_id;
 end;
-$;
-
+$owner_freeze$;
 revoke all on function public.owner_create_freeze_request(uuid, date, date, text) from public, anon;
 grant execute on function public.owner_create_freeze_request(uuid, date, date, text) to authenticated;
 
