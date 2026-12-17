@@ -29,7 +29,7 @@ jobs:
 
       - name: Start local Supabase and apply all migrations
         run: |
-          supabase start -x inbucket
+          supabase start -x mailpit,studio
           supabase db reset
 
       - name: Install PostgreSQL client
