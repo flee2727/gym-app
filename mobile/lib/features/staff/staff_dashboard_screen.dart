@@ -10,6 +10,7 @@ import 'pt_member_progress_screen.dart';
 import 'staff_availability_manage_screen.dart';
 import '../member/member_notifications_screen.dart';
 import '../member/pt_messaging_screen.dart';
+import '../community/community_hub_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -228,6 +229,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           Text(_isPt ? 'Salon Üyeleri' : 'Salon Üyeleri', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Text('${students.length} kayıtlı üye', style: const TextStyle(color: AppTheme.muted)),
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen())),
+            icon: const Icon(Icons.forum_outlined),
+            label: const Text('Salon topluluğu ve etkinlikler'),
+          )),
           if (_isPt) ...[
             const SizedBox(height: 14),
             FutureBuilder<Map<String, dynamic>?>(
