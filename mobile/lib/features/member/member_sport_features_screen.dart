@@ -31,7 +31,16 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
       .eq('staff_role', 'pt')
       .eq('active', true)
       .limit(1);
-    return rows.isNotEmpty;
+    if (rows.isEmpty) return false;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final memberships = await _client.from('memberships')
+      .select('id')
+      .eq('member_id', _memberId)
+      .eq('status', 'active')
+      .lte('starts_at', now)
+      .gt('ends_at', now)
+      .limit(1);
+    return memberships.isNotEmpty;
   }
 
   void _open(BuildContext context, Widget page) {
