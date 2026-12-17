@@ -693,7 +693,7 @@ class DailyTipsScreen extends StatelessWidget {
   ('Beslenme','Öğünlerinde çeşitliliği önemse; özel diyet gerekiyorsa uzman desteği al.','Kısıtlayıcı diyetlere yönelme.'),
  ];
  @override Widget build(BuildContext context){final tip=tips[DateTime.now().difference(DateTime(2024,1,1)).inDays%tips.length];return Scaffold(appBar:AppBar(title:const Text('GÜNLÜK ÖNERİLER')),body:ListView(padding:const EdgeInsets.all(20),children:[
-  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF29445A),Color(0xFF111D2C)]),borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    const Icon(Icons.lightbulb_outline,color:AppTheme.lime,size:32),const SizedBox(height:12),const Text('BUGÜNÜN ÖNERİSİ',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1.3,fontSize:11)),const SizedBox(height:8),
    Text(tip.$1,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text(tip.$2,style:const TextStyle(color:Colors.white,height:1.5)),const SizedBox(height:12),Text(tip.$3,style:const TextStyle(color:Colors.white70,fontSize:12)),
   ])),
