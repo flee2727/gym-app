@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'owner_membership_screen.dart';
 import 'owner_insights_screen.dart';
@@ -54,7 +55,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.white60)),
+        Text(subtitle, style: const TextStyle(fontSize: 12, color: AppTheme.muted)),
         const SizedBox(height: 8),
         ...tiles,
       ]),
@@ -65,7 +66,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
     contentPadding: EdgeInsets.zero,
     leading: Container(
       width: 42, height: 42,
-      decoration: BoxDecoration(color: const Color(0xFF252525), borderRadius: BorderRadius.circular(13)),
+      decoration: BoxDecoration(color: const AppTheme.panelRaised, borderRadius: BorderRadius.circular(13)),
       child: Icon(icon, color: Colors.white),
     ),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -74,8 +75,8 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
     onTap: onTap,
   );
 
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:Color(0xFFA6FF00)),SizedBox(width:8),Text('OPERASYON MERKEZİ',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.5))]),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
-    Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFA6FF00).withValues(alpha:.25))),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('YÖNETİM PANELİ',style:TextStyle(color:Color(0xFFA6FF00),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.5)),SizedBox(height:7),Text('Salon operasyonlarını tek yerden yönet.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800))]),),
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:AppTheme.lime),SizedBox(width:8),Text('OPERASYON MERKEZİ',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.5))]),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
+    Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const AppTheme.lime.withValues(alpha:.25))),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('YÖNETİM PANELİ',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.5)),SizedBox(height:7),Text('Salon operasyonlarını tek yerden yönet.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800))]),),
     const SizedBox(height:14),
     Column(children: [
       _toolSection('Üye ve üyelik', 'Üyelik paketlerini ve üye gelişimini yönet.', [
