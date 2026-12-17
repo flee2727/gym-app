@@ -6,6 +6,7 @@ import 'owner_membership_screen.dart';
 import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
+import 'owner_ai_assistant_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -95,6 +96,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppTheme.accentSoft,
+                  child: Icon(Icons.auto_awesome, color: AppTheme.lime),
+                ),
+                title: const Text('Yönetim AI asistanı'),
+                subtitle: const Text('Dersler, katılım, vardiyalar ve salon doluluğu'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const OwnerAiAssistantScreen()),
+                ),
+              ),
+            ),
             const SizedBox(height: 22),
             Row(children: [
               Expanded(child: Text('Üye yönetimi', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
