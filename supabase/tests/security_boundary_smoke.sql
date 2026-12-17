@@ -608,3 +608,58 @@ begin
   end if;
 end;
 $$;
+
+-- PT salon presence and PT self-assignment remain authenticated, role-scoped paths.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.staff_presence'::regclass) then
+    raise exception 'PT salon presence must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.staff_presence','SELECT')
+     or has_table_privilege('anon','public.staff_presence','INSERT')
+     or has_table_privilege('anon','public.staff_presence','UPDATE')
+     or has_table_privilege('anon','public.staff_presence','DELETE') then
+    raise exception 'Anonymous users must not access staff presence';
+  end if;
+  if has_table_privilege('authenticated','public.staff_presence','INSERT')
+     or has_table_privilege('authenticated','public.staff_presence','UPDATE')
+     or has_table_privilege('authenticated','public.staff_presence','DELETE') then
+    raise exception 'PT presence changes must use scoped check-in/out RPCs';
+  end if;
+  if has_function_privilege('anon','public.pt_check_in()','EXECUTE')
+     or has_function_privilege('anon','public.pt_check_out()','EXECUTE') then
+    raise exception 'Anonymous users must not mark PT salon presence';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='pt_check_in' and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+  ) or not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='pt_check_out' and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+  ) then
+    raise exception 'PT presence RPCs must enforce the authenticated PT role';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='pt_assignments'
+      and policyname='pt_self_assign_active_member_insert'
+      and cmd='INSERT'
+      and coalesce(with_check,'') like '%current_app_role%'
+      and coalesce(with_check,'') like '%memberships%'
+  ) then
+    raise exception 'PT self-assignment must be restricted to active members and PT role';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='pt_assignments'
+      and policyname='pt_self_assign_active_member_update'
+      and cmd='UPDATE'
+      and coalesce(qual,'') like '%auth.uid%'
+      and coalesce(with_check,'') like '%memberships%'
+  ) then
+    raise exception 'PT self-assignment upsert must remain scoped to the signed-in PT';
+  end if;
+end;
+$$;
