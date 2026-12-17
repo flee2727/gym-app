@@ -107,7 +107,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF142139), AppTheme.navy, Color(0xFF080D17)],
+          colors: [Color(0xFF292929), AppTheme.navy, Color(0xFF000000)],
         ),
       ),
       child: SafeArea(
@@ -124,9 +124,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       width: 124, height: 124,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF2EBDD),
+                        color: const Color(0xFFF7F7F7),
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF171715), width: 4),
+                        border: Border.all(color: const Color(0xFFFFFFFF), width: 3),
                         boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, spreadRadius: 1, offset: Offset(0, 10))],
                       ),
                       child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
@@ -144,7 +144,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.panel.withValues(alpha: .96),
                       borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: const Color(0xFF2B3B55)),
+                      border: Border.all(color: AppTheme.surfaceBorder),
                       boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 28, offset: Offset(0, 12))],
                     ),
                     child: Form(
