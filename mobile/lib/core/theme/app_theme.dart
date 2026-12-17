@@ -1,31 +1,31 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppTheme {
-  // H2HFITNESS identity palette: anthracite 60%, white 25%,
-  // signature orange 10%, metallic grey 5%.
-  static const navy = Color(0xFF34383C);
-  static const panel = Color(0xFF3D4246);
-  static const panelRaised = Color(0xFF474D52);
-  static const lime = Color(0xFFF07824); // Kept as a compatibility alias.
-  static const orange = Color(0xFFF07824);
-  static const white = Color(0xFFF5F5F3);
-  static const muted = Color(0xFFA8ADB2);
-  static const accentSoft = Color(0x26F07824);
-  static const surfaceBorder = Color(0xFF596066);
-  static const success = Color(0xFF64C99A);
-  static const warning = Color(0xFFE6B65C);
-  static const danger = Color(0xFFE87575);
+  // H2HFITNESS monochrome identity: premium black, white and graphite.
+  static const navy = Color(0xFF080808);
+  static const panel = Color(0xFF171717);
+  static const panelRaised = Color(0xFF242424);
+  static const lime = Color(0xFFFFFFFF); // Compatibility alias.
+  static const orange = Color(0xFFFFFFFF); // Compatibility alias.
+  static const white = Color(0xFFF7F7F7);
+  static const muted = Color(0xFFAAAAAA);
+  static const accentSoft = Color(0x26FFFFFF);
+  static const surfaceBorder = Color(0xFF3B3B3B);
+  static const success = Color(0xFFBDBDBD);
+  static const warning = Color(0xFF929292);
+  static const danger = Color(0xFFE0E0E0);
   static const radiusCard = 22.0;
   static const radiusControl = 16.0;
   static const pagePadding = 18.0;
 
   static ThemeData get dark {
+    const monochrome = Color(0xFFF7F7F7);
     final scheme = ColorScheme.fromSeed(
-      seedColor: orange,
+      seedColor: monochrome,
       brightness: Brightness.dark,
-      primary: orange,
+      primary: monochrome,
       onPrimary: navy,
-      secondary: white,
+      secondary: const Color(0xFFBDBDBD),
       onSecondary: navy,
       surface: panel,
       onSurface: white,
@@ -41,7 +41,7 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(radiusCard),
           side: const BorderSide(color: surfaceBorder),
         ),
       ),
@@ -55,14 +55,13 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: panel,
         indicatorColor: accentSoft,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
-          TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? orange : muted,
-          )),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+          fontSize: 11,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          color: states.contains(WidgetState.selected) ? white : muted,
+        )),
         iconTheme: WidgetStateProperty.resolveWith((states) =>
-          IconThemeData(color: states.contains(WidgetState.selected) ? orange : muted)),
+          IconThemeData(color: states.contains(WidgetState.selected) ? white : muted)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -71,29 +70,29 @@ abstract final class AppTheme {
         hintStyle: const TextStyle(color: muted),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(radiusControl),
           borderSide: const BorderSide(color: surfaceBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(radiusControl),
           borderSide: const BorderSide(color: surfaceBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: orange, width: 1.5),
+          borderRadius: BorderRadius.circular(radiusControl),
+          borderSide: const BorderSide(color: white, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: orange,
+          backgroundColor: white,
           foregroundColor: navy,
           minimumSize: const Size.fromHeight(54),
           textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusControl)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: orange),
+        style: TextButton.styleFrom(foregroundColor: white),
       ),
       dividerColor: surfaceBorder,
       snackBarTheme: SnackBarThemeData(
