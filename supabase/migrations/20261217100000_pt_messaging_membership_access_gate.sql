@@ -291,6 +291,7 @@ grant execute on function public.mark_pt_member_messages_read(uuid, uuid) to aut
 
 -- Enable live chat updates without creating or modifying objects in the
 -- protected realtime schema.
+
 do $
 begin
   if not exists (
