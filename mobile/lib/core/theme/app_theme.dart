@@ -1,27 +1,34 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppTheme {
-  static const navy = Color(0xFF0B1220);
-  static const panel = Color(0xFF151F32);
-  static const panelRaised = Color(0xFF1D2A40);
-  static const lime = Color(0xFFA6FF00);
-  static const muted = Color(0xFF9AA8BD);
-  static const accentSoft = Color(0x1FA6FF00);
-  static const surfaceBorder = Color(0xFF2A3B55);
-  static const success = Color(0xFF35D39A);
-  static const warning = Color(0xFFFFC857);
-  static const danger = Color(0xFFFF6B75);
+  // H2HFITNESS identity palette: anthracite 60%, white 25%,
+  // signature orange 10%, metallic grey 5%.
+  static const navy = Color(0xFF34383C);
+  static const panel = Color(0xFF3D4246);
+  static const panelRaised = Color(0xFF474D52);
+  static const lime = Color(0xFFF07824); // Kept as a compatibility alias.
+  static const orange = Color(0xFFF07824);
+  static const white = Color(0xFFF5F5F3);
+  static const muted = Color(0xFFA8ADB2);
+  static const accentSoft = Color(0x26F07824);
+  static const surfaceBorder = Color(0xFF596066);
+  static const success = Color(0xFF64C99A);
+  static const warning = Color(0xFFE6B65C);
+  static const danger = Color(0xFFE87575);
   static const radiusCard = 22.0;
   static const radiusControl = 16.0;
   static const pagePadding = 18.0;
 
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
-      seedColor: lime,
+      seedColor: orange,
       brightness: Brightness.dark,
-      primary: lime,
-      secondary: const Color(0xFF7CDB45),
+      primary: orange,
+      onPrimary: navy,
+      secondary: white,
+      onSecondary: navy,
       surface: panel,
+      onSurface: white,
       error: danger,
     );
     return ThemeData(
@@ -35,27 +42,27 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Color(0xFF263650)),
+          side: const BorderSide(color: surfaceBorder),
         ),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: navy,
-        foregroundColor: Colors.white,
+        foregroundColor: white,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: panel,
-        indicatorColor: lime.withValues(alpha: 0.16),
+        indicatorColor: accentSoft,
         labelTextStyle: WidgetStateProperty.resolveWith((states) =>
           TextStyle(
             fontSize: 11,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? lime : muted,
+            color: states.contains(WidgetState.selected) ? orange : muted,
           )),
         iconTheme: WidgetStateProperty.resolveWith((states) =>
-          IconThemeData(color: states.contains(WidgetState.selected) ? lime : muted)),
+          IconThemeData(color: states.contains(WidgetState.selected) ? orange : muted)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -73,12 +80,12 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: lime, width: 1.5),
+          borderSide: const BorderSide(color: orange, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: lime,
+          backgroundColor: orange,
           foregroundColor: navy,
           minimumSize: const Size.fromHeight(54),
           textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
@@ -86,9 +93,9 @@ abstract final class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: lime),
+        style: TextButton.styleFrom(foregroundColor: orange),
       ),
-      dividerColor: const Color(0xFF263650),
+      dividerColor: surfaceBorder,
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: panelRaised,
