@@ -744,3 +744,92 @@ begin
   end if;
 end;
 $$;
+
+-- Community event date, capacity, attendee identity and PT request boundaries.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.community_messages'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.community_events'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.community_event_attendees'::regclass) then
+    raise exception 'Community tables must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.community_messages','SELECT')
+     or has_table_privilege('anon','public.community_messages','INSERT')
+     or has_table_privilege('anon','public.community_events','SELECT')
+     or has_table_privilege('anon','public.community_events','INSERT')
+     or has_table_privilege('anon','public.community_event_attendees','SELECT')
+     or has_table_privilege('anon','public.community_event_attendees','INSERT') then
+    raise exception 'Anonymous users must not access community data';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_messages' and policyname='community_messages_read_authorized'
+      and cmd='SELECT'
+  ) or not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_messages' and policyname='community_messages_insert_self_authorized'
+      and cmd='INSERT' and coalesce(with_check,'') like '%auth.uid%'
+  ) then
+    raise exception 'Community messages must be limited to authorized gym users and their own sender identity';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_events' and policyname='community_events_staff_create'
+      and cmd='INSERT'
+  ) then
+    raise exception 'Only authorized staff may create community events';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_event_attendees' and policyname='community_event_attendees_join_self'
+      and cmd='INSERT' and coalesce(with_check,'') like '%auth.uid%'
+  ) then
+    raise exception 'Event registration must be self-service and identity-bound';
+  end if;
+  if not exists (
+    select 1 from pg_trigger where tgname='community_event_capacity_guard' and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger where tgname='community_event_dates_guard' and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger where tgname='community_event_attendee_prepare' and not tgisinternal
+  ) then
+    raise exception 'Community event date, capacity and attendee identity triggers are required';
+  end if;
+  if has_function_privilege('anon','public.community_prepare_message()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_message()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_message()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_message()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('anon','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_dates()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_dates()','EXECUTE') then
+    raise exception 'Trigger-only community functions must not be callable through the Data API';
+  end if;
+  if has_table_privilege('authenticated','public.notification_outbox','INSERT')
+     or has_table_privilege('authenticated','public.notification_outbox','UPDATE')
+     or has_table_privilege('authenticated','public.notification_outbox','DELETE') then
+    raise exception 'Community notifications must be queued by trusted database triggers, not client writes';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='member_request_pt_appointment'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%a.starts_on <= appointment_start::date%'
+      and pg_get_functiondef(p.oid) like '%m.status%'
+  ) then
+    raise exception 'PT meeting request RPC must enforce valid assignment dates and active membership';
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public'
+      and tablename='community_messages'
+  ) then
+    raise exception 'Community chat must be included in Supabase Realtime publication';
+  end if;
+end;
+$$;
