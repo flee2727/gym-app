@@ -22,11 +22,14 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
   late final Future<bool> _hasPtAssignment = _loadPtAssignment();
 
   Future<bool> _loadPtAssignment() async {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
     final rows = await _client.from('pt_assignments')
       .select('id')
       .eq('member_id', _memberId)
       .eq('staff_role', 'pt')
       .eq('active', true)
+      .lte('starts_on', today)
+      .or('ends_on.is.null,ends_on.gte.$today')
       .limit(1);
     if (rows.isEmpty) return false;
     final now = DateTime.now().toUtc().toIso8601String();
@@ -417,7 +420,7 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF293D51), Color(0xFF101827)]),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppTheme.panelRaised, AppTheme.navy]),
               borderRadius: BorderRadius.circular(26),
               border: Border.all(color: AppTheme.lime.withValues(alpha: .5)),
             ),
