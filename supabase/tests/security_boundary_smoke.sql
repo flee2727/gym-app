@@ -833,3 +833,23 @@ begin
   end if;
 end;
 $$;
+
+-- Public pricing is exposed through a narrow read-only RPC, never direct table access.
+do $$
+begin
+  if not has_function_privilege('anon','public.get_public_membership_catalogue()','EXECUTE') then
+    raise exception 'Anonymous visitors must be able to read the public membership catalogue';
+  end if;
+  if has_table_privilege('anon','public.membership_packages','SELECT')
+     or has_table_privilege('anon','public.gym_settings','SELECT') then
+    raise exception 'Anonymous visitors must not receive direct table access for public pricing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='get_public_membership_catalogue'
+      and p.prosecdef
+  ) then
+    raise exception 'Public catalogue must use a narrowly scoped SECURITY DEFINER function';
+  end if;
+end;
+$$;
