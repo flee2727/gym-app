@@ -86,7 +86,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               future: _occupancy,
               builder: (context, occupancy) => Card(
                 child: ListTile(
-                  leading: const Icon(Icons.groups_2, color: Color(0xFF20C5C7), size: 30),
+                  leading: const Icon(Icons.groups_2, color: AppTheme.white, size: 30),
                   title: const Text('Anlık salon doluluğu'),
                   subtitle: Text(occupancy.hasError ? 'Doluluğa şu an ulaşılamıyor.' : occupancy.data == null ? 'Salon kapasitesi tanımlanmamış.' : 'Kapasitenin ${occupancy.data}%’i dolu'),
                   trailing: occupancy.connectionState == ConnectionState.waiting
