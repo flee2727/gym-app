@@ -462,8 +462,32 @@ begin
 end;
 $;
 
+-- Member self check-in is an authenticated, member-only RPC; no direct check-in writes.
+do $
+begin
+  if has_function_privilege('anon','public.member_checkin()','EXECUTE') then
+    raise exception 'Anonymous users must not execute member self check-in';
+  end if;
+  if not has_function_privilege('authenticated','public.member_checkin()','EXECUTE') then
+    raise exception 'Authenticated members must be able to call member self check-in';
+  end if;
+  if has_table_privilege('authenticated','public.checkins','INSERT') then
+    raise exception 'Members must create check-ins through the validated RPC only';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='member_checkin'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+      and pg_get_functiondef(p.oid) like '%No valid active membership%'
+  ) then
+    raise exception 'Member self check-in must validate role and active membership';
+  end if;
+end;
+$;
+
 -- Exercise catalogue and PT/member messaging access boundaries.
-do $$
+do $
 begin
   if not (select relrowsecurity from pg_class where oid='public.exercises'::regclass) then
     raise exception 'Exercise catalogue must have RLS enabled';
