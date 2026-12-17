@@ -29,6 +29,21 @@ class HealthActivityService {
 
   Future<void> configure() => _health.configure();
 
+  Future<List<HealthDataType>> _grantedReadTypes() async {
+    if (Platform.isIOS) {
+      // HealthKit intentionally does not disclose read authorization state.
+      return _types;
+    }
+
+    final granted = <HealthDataType>[];
+    for (final type in _types) {
+      if (await _health.hasPermissions([type]) == true) {
+        granted.add(type);
+      }
+    }
+    return granted;
+  }
+
   Future<bool> requestReadAccess() async {
     await configure();
     if (Platform.isAndroid) {
@@ -40,27 +55,46 @@ class HealthActivityService {
       if (sdkStatus != HealthConnectSdkStatus.sdkAvailable) {
         throw StateError('Bu cihazda Health Connect kullanılamıyor.');
       }
+
       final activityPermission = await Permission.activityRecognition.request();
       if (!activityPermission.isGranted) {
         throw StateError('Adım verileri için fiziksel aktivite izni gerekli.');
       }
     }
-    return _health.requestAuthorization(_types);
+
+    // The plugin can return false when the permission sheet is already open or
+    // cannot be displayed. Verify the actual per-type grants afterwards so
+    // previously granted permissions are not incorrectly reported as failed.
+    await _health.requestAuthorization(_types);
+    return (await _grantedReadTypes()).isNotEmpty;
   }
 
   Future<HealthActivitySummary> readToday() async {
     await configure();
+    final grantedTypes = await _grantedReadTypes();
+    if (grantedTypes.isEmpty) {
+      throw StateError('Health Connect için gerekli okuma izinleri bulunamadı. Uygulama izinlerini kontrol et.');
+    }
+
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
     final end = start.add(const Duration(days: 1));
 
-    final steps = (await _health.getTotalStepsInInterval(start, end)) ?? 0;
+    final hasSteps = grantedTypes.contains(HealthDataType.STEPS);
+    final steps = hasSteps
+        ? (await _health.getTotalStepsInInterval(start, end)) ?? 0
+        : 0;
 
-    final points = await _health.getHealthDataFromTypes(
-      types: _types.where((type) => type != HealthDataType.STEPS).toList(),
-      startTime: start,
-      endTime: end,
-    );
+    final readableMetricTypes = grantedTypes
+        .where((type) => type != HealthDataType.STEPS)
+        .toList();
+    final points = readableMetricTypes.isEmpty
+        ? <HealthDataPoint>[]
+        : await _health.getHealthDataFromTypes(
+            types: readableMetricTypes,
+            startTime: start,
+            endTime: end,
+          );
 
     double sumFor(HealthDataType type) {
       return points
