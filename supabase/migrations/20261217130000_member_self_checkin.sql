@@ -6,7 +6,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = '';
-as $member_checkin$;
+as $member_checkin$
 declare
   actor uuid := (select auth.uid());
   open_id uuid;
