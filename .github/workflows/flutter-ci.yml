@@ -2,9 +2,9 @@ name: H2HFİTNESS CI and Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "feature/h2hfitness-role-workout-chat-reports-20261217"]
   pull_request:
-    branches: [main, master, "feature/sporty-role-workspaces-20261216", "feature/member-directory-staff-access-20261216", "feature/exercise-library-daily-workout-20261217"]
+    branches: [main, master, "feature/sporty-role-workspaces-20261216", "feature/member-directory-staff-access-20261216", "feature/exercise-library-daily-workout-20261217", "feature/h2hfitness-role-workout-chat-reports-20261217"]
   workflow_dispatch:
 
 concurrency:
