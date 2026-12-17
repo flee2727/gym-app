@@ -212,7 +212,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
                 final member = members[index];
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: const AppTheme.surfaceBorder)),
+                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: AppTheme.surfaceBorder)),
                   child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
                   leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person_outline, color: AppTheme.lime)),
