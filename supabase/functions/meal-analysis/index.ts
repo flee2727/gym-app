@@ -35,6 +35,13 @@ Deno.serve(async (request) => {
   if (ptAssignmentError || !ptAssignment) {
     return reply({ error: "AI nutrition estimates are available only to members with an active PT assignment." }, 403);
   }
+  const membershipNow = new Date().toISOString();
+  const { data: activeMembership, error: membershipError } = await userClient.from("memberships")
+    .select("id").eq("member_id", authData.user.id).eq("status", "active")
+    .lte("starts_at", membershipNow).gt("ends_at", membershipNow).limit(1).maybeSingle();
+  if (membershipError || !activeMembership) {
+    return reply({ error: "An active membership is required to use AI features." }, 403);
+  }
 
   let body: { meal_id?: string } = {};
   try { body = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
