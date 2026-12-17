@@ -182,7 +182,9 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
 
   void _reloadMessages() {
     if (!mounted) return;
-    setState(() => _messages = _loadMessages());
+    setState(() {
+      _messages = _loadMessages();
+    });
     _markRead();
   }
 
