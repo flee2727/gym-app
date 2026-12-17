@@ -107,7 +107,7 @@ class _DemoModeScreenState extends State<DemoModeScreen> {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex.clamp(0, destinations.length - 1),
+        selectedIndex: _tabIndex.clamp(0, destinations.length - 1).toInt(),
         onDestinationSelected: (index) => setState(() => _tabIndex = index),
         destinations: destinations,
       ),
