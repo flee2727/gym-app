@@ -540,8 +540,17 @@ begin
      or not has_table_privilege('service_role','public.meal_analyses','UPDATE') then
     raise exception 'Meal analysis service role upsert access is incomplete';
   end if;
+  if not (select relrowsecurity from pg_class where oid='public.qr_tokens'::regclass) then
+    raise exception 'QR token storage must have RLS enabled';
+  end if;
   if has_table_privilege('anon','public.qr_tokens','SELECT')
-     or has_table_privilege('authenticated','public.qr_tokens','SELECT') then
+     or has_table_privilege('anon','public.qr_tokens','INSERT')
+     or has_table_privilege('anon','public.qr_tokens','UPDATE')
+     or has_table_privilege('anon','public.qr_tokens','DELETE')
+     or has_table_privilege('authenticated','public.qr_tokens','SELECT')
+     or has_table_privilege('authenticated','public.qr_tokens','INSERT')
+     or has_table_privilege('authenticated','public.qr_tokens','UPDATE')
+     or has_table_privilege('authenticated','public.qr_tokens','DELETE') then
     raise exception 'QR tokens must remain unavailable to client roles';
   end if;
 end;
