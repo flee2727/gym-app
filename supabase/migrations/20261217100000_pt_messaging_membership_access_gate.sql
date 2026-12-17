@@ -57,8 +57,9 @@ create index if not exists pt_member_messages_thread_idx
   on public.pt_member_messages(pt_id, member_id, created_at desc);
 
 alter table public.pt_member_messages enable row level security;
-grant select on public.pt_member_messages to authenticated;
-revoke insert, update, delete on public.pt_member_messages from authenticated;
+-- Explicitly clear inherited/default grants before granting read access only.
+revoke all privileges on table public.pt_member_messages from public, anon, authenticated;
+grant select on table public.pt_member_messages to authenticated;
 
 create or replace function public.get_pt_message_contacts()
 returns table(peer_id uuid, peer_name text)
