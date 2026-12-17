@@ -266,12 +266,36 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
             final member = a['member'] as Map? ?? {};
             final role = a['staff_role'] == 'pt' ? 'PT' : 'Diyetisyen';
             final active = a['active'] == true;
-            return Card(child: ListTile(
-              leading: Icon(a['staff_role'] == 'pt' ? Icons.fitness_center : Icons.restaurant),
-              title: Text(member['full_name'] as String? ?? 'Üye'),
-              subtitle: Text('$role • ${staff['full_name'] ?? 'Personel'} • ${active ? 'Aktif' : 'Pasif'}\\n${a['starts_on'] ?? '—'} → ${a['ends_on'] ?? 'Süresiz'}'),
-              trailing: Switch(value: active, onChanged: _busy ? null : (v) => _setActive(a['id'] as String, v)),
-            ));
+            return Card(child: Column(children: [
+              ListTile(
+                leading: Icon(a['staff_role'] == 'pt' ? Icons.fitness_center : Icons.restaurant),
+                title: Text(member['full_name'] as String? ?? 'Üye'),
+                subtitle: Text('$role • ${staff['full_name'] ?? 'Personel'} • ${active ? 'Aktif' : 'Pasif'}\\n${a['starts_on'] ?? '—'} → ${a['ends_on'] ?? 'Süresiz'}'),
+                trailing: Switch(value: active, onChanged: _busy ? null : (v) => _setActive(a['id'] as String, v)),
+              ),
+              if (a['staff_role'] == 'pt') FutureBuilder<List<Map<String, dynamic>>>(
+                future: _client.from('workout_programs')
+                    .select('id,name,starts_on,active')
+                    .eq('pt_id', a['staff_id'])
+                    .eq('member_id', a['member_id'])
+                    .order('starts_on', ascending: false)
+                    .then((rows) => List<Map<String, dynamic>>.from(rows)),
+                builder: (context, programs) {
+                  if (programs.connectionState != ConnectionState.done) {
+                    return const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator());
+                  }
+                  if (programs.hasError) return const ListTile(dense: true, title: Text('Program bilgisi yüklenemedi.'));
+                  final items = programs.data ?? [];
+                  if (items.isEmpty) return const ListTile(dense: true, title: Text('Henüz PT programı oluşturulmamış.'));
+                  return Column(children: items.map((p) => ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.event_note),
+                    title: Text(p['name']?.toString() ?? 'Antrenman programı'),
+                    subtitle: Text('${p['starts_on'] ?? 'Başlangıç yok'} • ${p['active'] == true ? 'Aktif' : 'Pasif'}'),
+                  )).toList());
+                },
+              ),
+            ]));
           }).toList());
         },
       ),
