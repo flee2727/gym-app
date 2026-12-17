@@ -55,7 +55,11 @@ class _GroupClassesScreenState extends State<GroupClassesScreen> {
           final values = {'title': title.text.trim(), 'description': description.text.trim(), 'capacity': seats, 'starts_at': starts.toUtc().toIso8601String(), 'ends_at': ends.toUtc().toIso8601String()};
           if (item == null) { await _db.from('group_classes').insert({...values, 'active': true}); }
           else { await _db.from('group_classes').update(values).eq('id', item['id']); }
-          if (mounted) { setState(_load); _message(item == null ? 'Grup dersi eklendi.' : 'Grup dersi güncellendi.'); }
+          if (mounted) {
+            setState(_load);
+            _message(item == null ? 'Grup dersi eklendi.' : 'Grup dersi güncellendi.');
+            SuccessCelebration.show(context, title: item == null ? 'Ders eklendi!' : 'Ders güncellendi!', message: 'Program değişiklikleri kaydedildi.');
+          }
         } catch (_) { if (mounted) _message('Kayıt yapılamadı. Yetki ve veritabanı durumunu kontrol edin.'); }
         finally { if (mounted) setState(() => _saving = false); }
       }
