@@ -177,6 +177,40 @@ create policy community_event_attendees_leave_self
   on public.community_event_attendees for delete to authenticated
   using (user_id = (select auth.uid()) or public.is_owner());
 
+-- Lock the event row while checking capacity to prevent concurrent overbooking.
+create or replace function public.community_guard_event_capacity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_capacity integer;
+  v_starts_at timestamptz;
+  v_count integer;
+begin
+  select capacity, starts_at into v_capacity, v_starts_at
+  from public.community_events where id = new.event_id for update;
+  if not found or v_starts_at <= now() then
+    raise exception 'Event is not open for registration';
+  end if;
+  if v_capacity is not null then
+    select count(*) into v_count
+    from public.community_event_attendees where event_id = new.event_id;
+    if v_count >= v_capacity then
+      raise exception 'Event capacity is full';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.community_guard_event_capacity() from public, anon, authenticated;
+drop trigger if exists community_event_capacity_guard on public.community_event_attendees;
+create trigger community_event_capacity_guard
+  before insert on public.community_event_attendees
+  for each row execute function public.community_guard_event_capacity();
+
 -- Trigger-only helpers: derive the sender identity from the protected profile,
 -- and enqueue recipient-specific notifications without exposing write access.
 create or replace function public.community_prepare_message()
