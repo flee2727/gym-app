@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/access/role_access.dart';
 import 'auth_providers.dart';
 import '../member/member_sport_features_screen.dart';
+import '../demo/demo_mode_screen.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -262,6 +263,21 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             child: const Text('Giriş ekranına dön'),
                           )),
                       ]),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const DemoModeScreen()),
+                    ),
+                    icon: const Icon(Icons.play_circle_outline),
+                    label: const Text('DEMO MODUNU DENE'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.white,
+                      side: const BorderSide(color: AppTheme.surfaceBorder),
+                      minimumSize: const Size.fromHeight(52),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7),
                     ),
                   ),
                   const SizedBox(height: 18),
