@@ -45,7 +45,7 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
       Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF263B50), Color(0xFF142236)]),
+          gradient: const LinearGradient(colors: [AppTheme.panelRaised, AppTheme.navy]),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: AppTheme.lime.withValues(alpha: .35)),
         ),
@@ -497,7 +497,7 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('H2H AI ASİSTAN')),body:Column(children:[
   Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,14,18,18),children:[
-   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF29445A),Color(0xFF111D2C)]),borderRadius:BorderRadius.circular(22)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(22)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Icon(Icons.auto_awesome,color:AppTheme.lime,size:28),SizedBox(height:10),Text('Antrenman yolculuğunda akıllı yardımcın.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),SizedBox(height:6),
     Text('Programındaki hareketleri anlamana, ısınma ve dinlenme alışkanlıklarına, dengeli beslenme hakkında genel bilgi edinmene yardımcı olur.',style:TextStyle(color:Colors.white70,height:1.4,fontSize:12)),
    ])),
@@ -649,11 +649,11 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
    future: _exercises,
    builder: (context, snapshot) {
     if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-    if (snapshot.hasError) return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Hareket listesi yüklenemedi. Lütfen bağlantını kontrol edip yenile.')));
+    if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Hareket listesi yüklenemedi: ${snapshot.error}')));
     final all = snapshot.data ?? [];
     final rows = _filtered(all);
     return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
-     Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF29445A), Color(0xFF111D2C)]), borderRadius: BorderRadius.circular(20)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+     Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.panelRaised, AppTheme.navy]), borderRadius: BorderRadius.circular(20)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('BUGÜN NE ÇALIŞTIN?', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
       SizedBox(height: 7),
       Text('Hareketini seç, antrenmanına ekle.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
