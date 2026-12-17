@@ -34,6 +34,7 @@ create table if not exists public.community_event_attendees (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.community_events(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
+  display_name text not null default 'Kullanici',
   created_at timestamptz not null default now(),
   unique (event_id, user_id)
 );
@@ -176,6 +177,59 @@ drop policy if exists community_event_attendees_leave_self on public.community_e
 create policy community_event_attendees_leave_self
   on public.community_event_attendees for delete to authenticated
   using (user_id = (select auth.uid()) or public.is_owner());
+
+-- Validate event dates in the database, not only in the Flutter form.
+create or replace function public.community_guard_event_dates()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if new.starts_at <= now() or new.starts_at > now() + interval '365 days' then
+    raise exception 'Event start must be within the next 365 days';
+  end if;
+  if new.ends_at <= new.starts_at or new.ends_at > new.starts_at + interval '24 hours' then
+    raise exception 'Event duration must be between 0 and 24 hours';
+  end if;
+  if tg_op = 'UPDATE' then
+    new.updated_at := now();
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.community_guard_event_dates() from public, anon, authenticated;
+drop trigger if exists community_event_dates_guard on public.community_events;
+create trigger community_event_dates_guard
+  before insert or update on public.community_events
+  for each row execute function public.community_guard_event_dates();
+
+-- Store a server-derived attendee name so members can see the participant list
+-- without granting broad profile-directory access.
+create or replace function public.community_prepare_attendee()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+begin
+  if auth.uid() is null or new.user_id <> auth.uid() then
+    raise exception 'Not authorized';
+  end if;
+  select p.full_name into new.display_name
+  from public.profiles p where p.id = auth.uid();
+  if new.display_name is null then
+    raise exception 'Profile not found';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.community_prepare_attendee() from public, anon, authenticated;
+drop trigger if exists community_event_attendee_prepare on public.community_event_attendees;
+create trigger community_event_attendee_prepare
+  before insert on public.community_event_attendees
+  for each row execute function public.community_prepare_attendee();
 
 -- Lock the event row while checking capacity to prevent concurrent overbooking.
 create or replace function public.community_guard_event_capacity()
