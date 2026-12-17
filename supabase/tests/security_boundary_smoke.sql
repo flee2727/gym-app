@@ -460,7 +460,7 @@ begin
     raise exception 'Assignment authorization does not enforce validity dates';
   end if;
 end;
-$;
+$$;
 
 -- Member self check-in is an authenticated, member-only RPC; no direct check-in writes.
 do $$
@@ -484,7 +484,7 @@ begin
     raise exception 'Member self check-in must validate role and active membership';
   end if;
 end;
-$;
+$$;
 
 -- Exercise catalogue and PT/member messaging access boundaries.
 do $$
