@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/role_navigation_bar.dart';
 import '../staff/group_attendance_screen.dart';
 import '../owner/operations_reports_screen.dart';
-import '../member/member_notifications_screen.dart';
 
 class ReceptionDashboardScreen extends StatefulWidget {
   const ReceptionDashboardScreen({super.key});
@@ -171,9 +171,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
       appBar: AppBar(
         title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H RESEPSİYON', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]),
         actions: [
-          IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_outlined)),
-          IconButton(tooltip: 'Grup dersi katılımı', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen())), icon: const Icon(Icons.fact_check)),
-          IconButton(tooltip: 'Günlük raporlar', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen())), icon: const Icon(Icons.analytics)),
+          
           IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
           IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
         ],
@@ -224,6 +222,20 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               },
             )),
       ]),
+      bottomNavigationBar: RoleNavigationBar(
+        currentIndex: 0,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.people), selectedIcon: Icon(Icons.people), label: 'Üyeler'),
+          NavigationDestination(icon: Icon(Icons.fact_check), selectedIcon: Icon(Icons.fact_check), label: 'Dersler'),
+          NavigationDestination(icon: Icon(Icons.analytics), selectedIcon: Icon(Icons.analytics), label: 'Raporlar'),
+        ],
+        onSelected: (index) {
+          final page = index == 1 ? const GroupAttendanceScreen()
+            : index == 2 ? const OperationsReportsScreen()
+            : null;
+          if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+        },
+      ),
     );
   }
 }

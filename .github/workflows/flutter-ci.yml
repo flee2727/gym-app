@@ -4,8 +4,12 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, "feature/sporty-role-workspaces-20261216"]
   workflow_dispatch:
+
+concurrency:
+  group: h2h-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
 
       - name: Start local Supabase and apply all migrations
         run: |
-          supabase start
+          supabase start -x mailpit,studio
           supabase db reset
 
       - name: Install PostgreSQL client
@@ -111,6 +115,22 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+
+      - name: Install Android NDK with retry
+        run: |
+          for attempt in 1 2 3; do
+            set +o pipefail
+            if yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358"; then
+              status=${PIPESTATUS[1]}
+            else
+              status=${PIPESTATUS[1]}
+            fi
+            set -o pipefail
+            if [ "$status" -eq 0 ]; then exit 0; fi
+            echo "NDK download attempt $attempt failed (sdkmanager exit $status); retrying..."
+            sleep 8
+          done
+          exit 1
 
       - name: Build H2HFİTNESS debug APK
         working-directory: /tmp/h2hfitness

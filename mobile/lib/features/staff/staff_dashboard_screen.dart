@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/role_navigation_bar.dart';
 import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
@@ -159,9 +160,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     appBar: AppBar(
       title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5))]),
       actions: [
-        IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_outlined)),
-        IconButton(tooltip: 'Üyelere açık çalışma saatlerim', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())), icon: const Icon(Icons.schedule)),
-        if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available)),
+        
         IconButton(
         tooltip: 'Çıkış yap',
         onPressed: () => Supabase.instance.client.auth.signOut(),
@@ -361,6 +360,20 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ),
           )),
         ]);
+      },
+    ),
+    bottomNavigationBar: RoleNavigationBar(
+      currentIndex: 0,
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Panel'),
+        NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Takvim'),
+        NavigationDestination(icon: Icon(Icons.notifications_outlined), selectedIcon: Icon(Icons.notifications), label: 'Bildirimler'),
+      ],
+      onSelected: (index) {
+        final page = index == 1
+          ? (_isPt ? const PtAppointmentsScreen() : const StaffAvailabilityManageScreen())
+          : index == 2 ? const NotificationInboxScreen() : null;
+        if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },
     ),
   );

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/role_navigation_bar.dart';
+import 'owner_membership_screen.dart';
+import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 
@@ -58,7 +61,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H YÖNETİM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8))]),
       actions: [
         IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
-        IconButton(tooltip: 'Operasyonlar', icon: const Icon(Icons.admin_panel_settings), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerOperationsScreen()))),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
         IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
@@ -120,6 +122,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             }),
           ],
         );
+      },
+    ),
+    bottomNavigationBar: RoleNavigationBar(
+      currentIndex: 0,
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
+        NavigationDestination(icon: Icon(Icons.card_membership), selectedIcon: Icon(Icons.card_membership), label: 'Üyelikler'),
+        NavigationDestination(icon: Icon(Icons.tune), selectedIcon: Icon(Icons.tune), label: 'İşlemler'),
+        NavigationDestination(icon: Icon(Icons.groups), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+      ],
+      onSelected: (index) {
+        final page = index == 1 ? const OwnerMembershipScreen()
+          : index == 2 ? const OwnerOperationsScreen()
+          : index == 3 ? const OwnerStaffManagementScreen()
+          : null;
+        if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },
     ),
   );

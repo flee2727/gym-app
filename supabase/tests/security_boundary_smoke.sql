@@ -194,5 +194,28 @@ begin
     raise exception 'Client roles must not have maintenance or truncate privileges';
   end if;
 
-end;
-$$;
+
+  if not (select relrowsecurity from pg_class where oid='public.achievement_definitions'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.member_achievements'::regclass) then
+    raise exception 'Achievement tables must have RLS enabled';
+  end if;
+  if has_table_privilege('authenticated','public.member_achievements','INSERT')
+     or has_table_privilege('authenticated','public.member_achievements','UPDATE')
+     or has_table_privilege('authenticated','public.member_achievements','DELETE') then
+    raise exception 'Members must not directly award or modify achievements';
+  end if;
+  if has_table_privilege('anon','public.achievement_definitions','SELECT')
+     or has_table_privilege('anon','public.member_achievements','SELECT') then
+    raise exception 'Anonymous users must not read achievement records';
+  end if;
+  if has_function_privilege('anon','public.evaluate_member_achievements()','EXECUTE') then
+    raise exception 'Anonymous users must not evaluate member achievements';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='evaluate_member_achievements' and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%auth.uid()%'
+  ) then
+    raise exception 'Achievement awards must be server-calculated for the signed-in member';
+  end if;
+end;$$;
