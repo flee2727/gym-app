@@ -59,7 +59,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         });
       } else if (_register) {
         final confirmed = await auth.signUp(fullName: _name.text, email: _email.text, password: _password.text);
-        if (mounted && !confirmed) setState(() => _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
+        if (mounted && !confirmed) {
+          setState(() {
+            _register = false;
+            _password.clear();
+            _error = 'Hesabın oluşturuldu. E-postanı doğrula; ardından giriş yapabilirsin.';
+          });
+        }
       } else {
         await auth.signIn(email: _email.text, password: _password.text);
         try {
