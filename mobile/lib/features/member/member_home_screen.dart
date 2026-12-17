@@ -10,6 +10,7 @@ import 'member_notifications_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'member_workout_screen.dart';
 import 'member_nutrition_screen.dart';
+import 'pt_messaging_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
@@ -41,6 +42,7 @@ class MemberHomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar:AppBar(title:const Text('H2H FITNESS',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:1)),actions:[
         IconButton(tooltip:'Bildirimler',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const NotificationInboxScreen())),icon:const Icon(Icons.notifications_outlined)),
+        IconButton(tooltip:'PT ile mesajlaşma',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const PtMessagingScreen())),icon:const Icon(Icons.chat_bubble_outline)),
         IconButton(tooltip:'Yenile',onPressed:()=>ref.invalidate(memberDashboardProvider),icon:const Icon(Icons.refresh)),
         IconButton(tooltip:'Çıkış yap',onPressed:()=>ref.read(authRepositoryProvider).signOut(),icon:const Icon(Icons.logout)),
       ]),

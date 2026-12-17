@@ -550,7 +550,10 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
  }
 
  Future<List<Map<String, dynamic>>> _loadTodayLogs() async {
-  final uid = _client.auth.currentUser!.id;
+  // The exercise catalogue can be previewed before an auth session exists.
+  // In that state there are no personal workout logs to request.
+  final uid = _client.auth.currentUser?.id;
+  if (uid == null) return <Map<String, dynamic>>[];
   final now = DateTime.now();
   final start = DateTime(now.year, now.month, now.day).toUtc();
   final end = DateTime(now.year, now.month, now.day + 1).toUtc();
