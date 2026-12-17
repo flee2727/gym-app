@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/access/role_access.dart';
 import 'auth_providers.dart';
 import '../member/member_sport_features_screen.dart';
+import '../member/member_pricing_screen.dart';
 import '../demo/demo_mode_screen.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -333,6 +334,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     style: TextStyle(color: AppTheme.lime, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                   const SizedBox(height: 6),
                   Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemberPricingScreen())),
+                      icon: const Icon(Icons.sell_outlined),
+                      label: const Text('Salon fiyatları'),
+                    ),
                     TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovementLibraryScreen())),
                       icon: const Icon(Icons.accessibility_new),
