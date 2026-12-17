@@ -11,6 +11,7 @@ import 'member_workout_screen.dart';
 import 'member_exercise_log_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'pt_messaging_screen.dart';
+import '../community/community_hub_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
@@ -73,6 +74,8 @@ class MemberHomeScreen extends ConsumerWidget {
           Text('MERHABA',style:Theme.of(context).textTheme.labelLarge?.copyWith(color:AppTheme.lime,letterSpacing:2,fontWeight:FontWeight.w900)),
           const SizedBox(height:4),Text(data.name,style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w900)),
           const SizedBox(height:5),const Text('Bugün kendin için iyi hissettiren bir adım seç.',style:TextStyle(color:AppTheme.muted)),
+          const SizedBox(height:16),
+          _ExploreRow(icon:Icons.groups_2,title:'Salon topluluğu',subtitle:'Üyeler, PT ekibi ve yönetimle sohbet et; etkinliklere katıl.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const CommunityHubScreen()))),
           const SizedBox(height:22),
           Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(25),border:Border.all(color:AppTheme.lime.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[const Icon(Icons.workspace_premium_outlined,color:AppTheme.lime),const SizedBox(width:8),const Expanded(child:Text('ÜYELİK DURUMU',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,fontSize:11,letterSpacing:1.3))),Text(data.remainingDays==null?'Kayıt yok':'Aktif',style:const TextStyle(color:Colors.white70,fontSize:11))]),
