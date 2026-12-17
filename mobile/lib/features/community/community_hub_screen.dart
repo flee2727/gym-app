@@ -309,13 +309,10 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
         if (startsAt.isBefore(DateTime.now())) {
           _showMessage('Görüşme tarihi gelecekte olmalı.');
         } else {
-          await _client.from('pt_appointments').insert({
-            'member_id': uid,
-            'pt_id': ptId,
-            'starts_at': startsAt.toUtc().toIso8601String(),
-            'ends_at': startsAt.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
-            'status': 'pending',
-            'member_note': note.text.trim(),
+          await _client.rpc('member_request_pt_appointment', params: {
+            'target_pt': ptId,
+            'appointment_start': startsAt.toUtc().toIso8601String(),
+            'member_message': note.text.trim(),
           });
           if (mounted) _showMessage('PT görüşme talebin gönderildi. Yanıt geldiğinde bildirim alacaksın.');
         }
