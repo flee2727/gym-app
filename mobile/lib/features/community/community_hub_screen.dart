@@ -473,7 +473,7 @@ class _EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
     future: Supabase.instance.client.from('community_event_attendees')
-      .select('user_id').eq('event_id', event['id'] as String)
+      .select('user_id,display_name').eq('event_id', event['id'] as String)
       .then((rows) => List<Map<String, dynamic>>.from(rows)),
     builder: (context, snapshot) {
       final attendees = snapshot.data ?? [];
@@ -495,6 +495,14 @@ class _EventCard extends StatelessWidget {
             Text(dateLabel(event['starts_at'])),
             if ((event['location'] as String? ?? '').isNotEmpty) Text('Yer: ${event['location']}'),
             if ((event['description'] as String? ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(event['description'] as String)),
+            if (attendees.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(spacing: 6, runSpacing: 6, children: attendees.map((row) => Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.person_outline, size: 15),
+                label: Text(row['display_name']?.toString() ?? 'Üye'),
+              )).toList()),
+            ),
             const SizedBox(height: 10),
             Row(children: [
               Text(snapshot.connectionState == ConnectionState.waiting ? 'Katılımcılar yükleniyor…' : '${attendees.length} katılımcı'),
