@@ -84,6 +84,16 @@ jobs:
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
           manifest.write_text(content)
+          queries = '''
+          <queries>
+              <package android:name="com.google.android.apps.healthdata" />
+              <intent>
+                  <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+              </intent>
+          </queries>
+          '''
+          if '<queries>' not in content:
+              content = content.replace('<application', queries + '\\n    <application', 1)
           permissions = [
               '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
               '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
