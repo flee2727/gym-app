@@ -201,6 +201,44 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     return List<Map<String, dynamic>>.from(profiles);
   }
 
+  Widget _dashboardMetric(String label, String value, IconData icon) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .06),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.white12),
+    ),
+    child: Row(children: [
+      Icon(icon, color: AppTheme.lime, size: 19),
+      const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+      ])),
+    ]),
+  );
+
+  Widget _shortcut(String title, String detail, IconData icon, VoidCallback onTap) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(17),
+    child: Container(
+      width: 158,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.panel,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: AppTheme.surfaceBorder),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: AppTheme.lime, size: 23),
+        const SizedBox(height: 12),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text(detail, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+      ]),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -224,12 +262,60 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (snapshot.hasError) return const Center(child: Text('Öğrenci listesi yüklenemedi. Atamaları kontrol et.'));
         final students = snapshot.data ?? [];
         return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
-          const Text('PROFESYONEL PANEL', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
-          const SizedBox(height: 6),
-          Text(_isPt ? 'Salon Üyeleri' : 'Salon Üyeleri', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 5),
-          Text('${students.length} kayıtlı üye', style: const TextStyle(color: AppTheme.muted)),
-          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(19),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF292929), AppTheme.navy],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.lime.withValues(alpha: .22)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_isPt ? 'PT • ANTRENÖR PANELİ' : 'DİYETİSYEN • UZMAN PANELİ',
+                style: const TextStyle(color: AppTheme.lime, fontSize: 10,
+                  fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+              const SizedBox(height: 9),
+              Text(_isPt ? 'Danışanlarını ve programlarını yönet.' : 'Danışanlarının beslenme sürecini yönet.',
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 7),
+              const Text('Günlük çalışmalarına buradan hızlıca ulaşabilirsin.',
+                style: TextStyle(color: AppTheme.muted, height: 1.4)),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: _dashboardMetric('Aktif danışan', '${students.length}', Icons.people_alt_outlined)),
+                const SizedBox(width: 10),
+                Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _programs,
+                  builder: (context, state) => _dashboardMetric(
+                    _isPt ? 'Aktif program' : 'Danışan',
+                    _isPt ? '${state.data?.length ?? 0}' : '${students.length}',
+                    Icons.event_note_outlined,
+                  ),
+                )),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          const Text('HIZLI ERİŞİM', style: TextStyle(
+            color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900,
+            letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            if (_isPt) _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen()))),
+            if (_isPt) _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen()))),
+            if (!_isPt) _shortcut('Müsaitlik', 'Çalışma saatlerini düzenle', Icons.schedule_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen()))),
+            _shortcut('Topluluk', 'Salon grubu ve etkinlikler', Icons.forum_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen()))),
+            _shortcut('Bildirimler', 'Yeni duyuruları görüntüle', Icons.notifications_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
+          ]),
+          const SizedBox(height: 18),
           SizedBox(width: double.infinity, child: OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen())),
             icon: const Icon(Icons.forum_outlined),
@@ -270,10 +356,28 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               label: const Text('Kendime danışan ata'),
             )),
           ],
-          if (students.isEmpty) const Card(
+          if (students.isEmpty) Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Henüz aktif danışan ataması yok. Yeni atama yapıldığında üyelerin burada görünecek.'),
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [
+                  Icon(Icons.person_add_alt_1, color: AppTheme.lime, size: 24),
+                  SizedBox(width: 9),
+                  Expanded(child: Text('Danışan listen henüz boş',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
+                ]),
+                const SizedBox(height: 8),
+                const Text('Aktif üyeler arasından danışan atadığında kişisel programları, gelişim kayıtları ve antrenman geçmişleri bu panelde görünecek.',
+                  style: TextStyle(color: AppTheme.muted, height: 1.45)),
+                if (_isPt) ...[
+                  const SizedBox(height: 13),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
+                    onPressed: _assignOwnMember,
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('İlk danışanını ata'),
+                  )),
+                ],
+              ]),
             ),
           ),
           const SizedBox(height: 18),
