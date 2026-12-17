@@ -44,8 +44,19 @@ begin
   returning id into new_id;
 
   return new_id;
+exception
+  when unique_violation then
+    select c.id into open_id
+    from public.checkins c
+    where c.member_id = actor and c.checked_out_at is null
+    order by c.checked_in_at desc
+    limit 1;
+    if open_id is not null then
+      return open_id;
+    end if;
+    raise;
 end;
-$$;
+$;
 
 revoke all on function public.member_checkin() from public, anon;
 grant execute on function public.member_checkin() to authenticated;
