@@ -239,6 +239,87 @@ create policy appointments_member_request
     )
   );
 
+-- Keep the existing server-side booking workflow, adding date-valid assignment and note bounds.
+create or replace function public.member_request_pt_appointment(
+  target_pt uuid,
+  appointment_start timestamptz,
+  member_message text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  new_id uuid;
+  appointment_end timestamptz;
+  local_start timestamp;
+  local_end timestamp;
+  day_number integer;
+begin
+  if (select auth.uid()) is null
+     or public.current_app_role() is distinct from 'member'::public.app_role then
+    raise exception 'Member role required' using errcode = '42501';
+  end if;
+  if appointment_start is null
+     or appointment_start <= now()
+     or appointment_start > now() + interval '90 days' then
+    raise exception 'Appointment date is outside the allowed range';
+  end if;
+  if char_length(coalesce(member_message, '')) > 500 then
+    raise exception 'Appointment note is too long';
+  end if;
+  if not exists (
+    select 1 from public.pt_assignments a
+    where a.staff_id = target_pt
+      and a.member_id = (select auth.uid())
+      and a.staff_role = 'pt'::public.app_role
+      and a.active
+      and a.starts_on <= appointment_start::date
+      and (a.ends_on is null or a.ends_on >= appointment_start::date)
+  ) then
+    raise exception 'This PT is not assigned to the member' using errcode = '42501';
+  end if;
+  appointment_end := appointment_start + interval '60 minutes';
+  perform pg_advisory_xact_lock(hashtextextended('pt:' || target_pt::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('member:' || (select auth.uid())::text, 0));
+  if not exists (
+    select 1 from public.memberships m
+    where m.member_id = (select auth.uid())
+      and m.status = 'active'::public.membership_status
+      and m.starts_at <= appointment_start
+      and m.ends_at >= appointment_end
+  ) then
+    raise exception 'An active membership covering the appointment is required';
+  end if;
+  local_start := appointment_start at time zone 'Europe/Istanbul';
+  local_end := appointment_end at time zone 'Europe/Istanbul';
+  if local_end::date <> local_start::date then
+    raise exception 'Appointment cannot cross midnight';
+  end if;
+  day_number := extract(isodow from local_start)::integer;
+  if not exists (
+    select 1 from public.staff_availability a
+    where a.staff_id = target_pt and a.active and a.weekday = day_number
+      and local_start::time >= a.starts_at and local_end::time <= a.ends_at
+  ) then
+    raise exception 'Selected time is outside published PT availability';
+  end if;
+  if exists (
+    select 1 from public.pt_appointments p
+    where (p.pt_id = target_pt or p.member_id = (select auth.uid()))
+      and p.status in ('pending', 'confirmed')
+      and p.starts_at < appointment_end and p.ends_at > appointment_start
+  ) then
+    raise exception 'PT already has an appointment at this time';
+  end if;
+  insert into public.pt_appointments(member_id, pt_id, starts_at, ends_at, status, member_note)
+  values ((select auth.uid()), target_pt, appointment_start, appointment_end, 'pending', nullif(trim(member_message), ''))
+  returning id into new_id;
+  return new_id;
+end;
+$function$;
+
 -- Trigger-only helpers: derive the sender identity from the protected profile,
 -- and enqueue recipient-specific notifications without exposing write access.
 create or replace function public.community_prepare_message()
@@ -363,41 +444,6 @@ drop trigger if exists community_event_rsvp_notify on public.community_event_att
 create trigger community_event_rsvp_notify
   after insert on public.community_event_attendees
   for each row execute function public.community_notify_rsvp();
-
-create or replace function public.community_notify_pt_appointment()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  v_recipient uuid;
-  v_title text;
-  v_body text;
-begin
-  if tg_op = 'INSERT' then
-    v_recipient := new.pt_id;
-    v_title := 'Yeni PT gorusme talebi';
-    v_body := 'Bir danisan PT gorusmesi talep etti.';
-  elsif new.status is distinct from old.status then
-    v_recipient := new.member_id;
-    v_title := 'PT gorusme talebin guncellendi';
-    v_body := 'Gorusme durumun: ' || new.status;
-  else
-    return new;
-  end if;
-  insert into public.notification_outbox (recipient_id, event_type, title, body, dedupe_key)
-  values (v_recipient, 'pt_appointment', v_title, v_body,
-    'pt-appointment:' || new.id::text || ':' || new.status || ':' || tg_op);
-  return new;
-end;
-$$;
-
-revoke all on function public.community_notify_pt_appointment() from public, anon, authenticated;
-drop trigger if exists pt_appointments_notify on public.pt_appointments;
-create trigger pt_appointments_notify
-  after insert or update of status on public.pt_appointments
-  for each row execute function public.community_notify_pt_appointment();
 
 -- Enable database change streams for the community screens where the publication exists.
 do $$
