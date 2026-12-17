@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -15,24 +14,23 @@ import 'pt_messaging_screen.dart';
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
 
-  Future<void> _showQr(BuildContext context) async {
+  Future<void> _markAttendance(BuildContext context) async {
     try {
-      final response = await Supabase.instance.client.functions.invoke('qr-gateway', body: {'action': 'create'});
-      if (response.status != 200 || response.data is! Map || response.data['token'] == null) throw StateError('QR oluşturulamadı.');
-      final token = response.data['token'] as String;
+      final client = Supabase.instance.client;
+      final result = await client.rpc('member_checkin');
       if (!context.mounted) return;
-      await showDialog<void>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Giriş QR kodun'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          QrImageView(data: token, size: 220, backgroundColor: Colors.white),
-          const SizedBox(height: 12),
-          const Text('Bu kod 30 saniye geçerlidir ve yalnızca bir kez kullanılabilir.'),
-        ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat'))],
+      final alreadyCheckedIn = result == null;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(alreadyCheckedIn
+            ? 'Giriş durumun kontrol edildi.'
+            : 'Salona girişin kaydedildi. İyi antrenmanlar!'),
       ));
-    } catch (_) {
+    } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('QR oluşturulamadı. Aktif üyeliğini ve QR servisini kontrol et.')));
+      final message = error.toString().contains('No valid active membership')
+          ? 'Geçerli aktif üyeliğin bulunamadı. Resepsiyonla görüş.'
+          : 'Giriş kaydedilemedi. İnternet bağlantını ve üyelik durumunu kontrol et.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -82,7 +80,7 @@ class MemberHomeScreen extends ConsumerWidget {
             Text(data.remainingDays==null?'Üyelik kaydı eklendiğinde otomatik görünür.':'üyeliğinin bitmesine kalan süre',style:const TextStyle(color:Colors.white70,fontSize:12)),
             const SizedBox(height:14),Row(children:[
               Expanded(child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DigitalMembershipCardScreen())),icon:const Icon(Icons.badge_outlined),label:const Text('Üyelik kartım'))),
-              const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()=>_showQr(context),icon:const Icon(Icons.qr_code_2),label:const Text('Giriş QR'))),
+              const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()=>_markAttendance(context),icon:const Icon(Icons.how_to_reg_rounded),label:const Text('Salona Geldim'))),
             ]),
           ])),
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
