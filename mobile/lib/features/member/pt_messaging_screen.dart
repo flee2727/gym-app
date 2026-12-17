@@ -242,7 +242,21 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Mesaj gönderilemedi: $error')),
+          SnackBar(
+            backgroundColor: const Color(0xFF3B2925),
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Color(0xFFE0B39D)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Mesaj gönderilemedi: $error',
+                    style: const TextStyle(color: Color(0xFFF0D8CF)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       }
     } finally {
