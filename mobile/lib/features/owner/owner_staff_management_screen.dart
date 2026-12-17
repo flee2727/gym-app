@@ -96,7 +96,11 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
         'staff_role': role,
         'active': true,
       }, onConflict: 'staff_id,member_id,staff_role');
-      if (mounted) { _message('Danışan ataması kaydedildi.'); setState(_refresh); }
+      if (mounted) {
+        _message('Danışan ataması kaydedildi.');
+        setState(_refresh);
+        SuccessCelebration.show(context, title: 'Atama tamamlandı', message: 'Personel ve üye eşleştirmesi kaydedildi.');
+      }
     } catch (_) {
       if (mounted) _message('Atama kaydedilemedi. Rol ve veritabanı izinlerini kontrol edin.');
     } finally { if (mounted) setState(() => _busy = false); }
@@ -156,6 +160,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
       if (mounted) {
         _message('Personel yetkisi verildi. Kişi Personel Girişi ekranını kullanabilir.');
         setState(_refresh);
+        SuccessCelebration.show(context, title: 'Personel eklendi!', message: 'Personel yetkisi başarıyla tanımlandı.');
       }
     } catch (_) {
       if (mounted) _message('Yetki verilemedi. Salon sahibi hesabını ve migration durumunu kontrol edin.');
