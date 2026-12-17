@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/motion_feedback.dart';
 
 class OwnerMembersScreen extends StatefulWidget {
   const OwnerMembersScreen({super.key});
@@ -163,10 +164,15 @@ class _OwnerMembersScreenState extends State<OwnerMembersScreen> {
           ]),
           const SizedBox(height: 8),
           if (rows.isEmpty) const Card(child: ListTile(title: Text('Bu filtrede üye bulunamadı.'))),
-          ...rows.map((m) {
+          ...rows.asMap().entries.map((entry) {
+            final index = entry.key;
+            final m = entry.value;
             final status = _status(m);
             final pack = (m['membership'] as Map<String, dynamic>?)?['membership_packages'] as Map?;
-            return Card(
+            return AnimatedEntrance(
+              delay: Duration(milliseconds: (index % 10) * 42),
+              duration: const Duration(milliseconds: 430),
+              child: Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 onTap: () => _showMember(m),
@@ -175,7 +181,7 @@ class _OwnerMembersScreenState extends State<OwnerMembersScreen> {
                 subtitle: Text('${m['phone'] ?? 'Telefon yok'} • ${pack?['name'] ?? status}'),
                 trailing: const Icon(Icons.chevron_right),
               ),
-            );
+            ));
           }),
         ]);
       },
