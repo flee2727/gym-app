@@ -63,10 +63,10 @@ grant execute on function public.owner_set_staff_role(uuid, public.app_role) to 
 -- Owners can create a pending freeze request on behalf of a member.
 -- The existing owner_review_freeze_request RPC remains the only approval path.
 create or replace function public.owner_create_freeze_request(
-  p_p_target_member uuid,
-  p_p_starts_on date,
-  p_p_ends_on date,
-  p_p_request_reason text default null
+  p_target_member uuid,
+  p_starts_on date,
+  p_ends_on date,
+  p_request_reason text default null
 ) returns uuid
 language plpgsql
 security definer
