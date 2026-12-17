@@ -8,6 +8,7 @@ import 'member_dashboard_provider.dart';
 import 'member_notifications_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'member_workout_screen.dart';
+import 'member_exercise_log_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'pt_messaging_screen.dart';
 
@@ -40,6 +41,8 @@ class MemberHomeScreen extends ConsumerWidget {
         .eq('member_id', uid)
         .eq('staff_role', 'pt')
         .eq('active', true)
+        .lte('starts_on', DateTime.now().toIso8601String().substring(0, 10))
+        .or('ends_on.is.null,ends_on.gte.${DateTime.now().toIso8601String().substring(0, 10)}')
         .limit(1);
     if (assignment.isEmpty) return false;
     final now = DateTime.now().toUtc().toIso8601String();
@@ -94,6 +97,7 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height:22),const Text('ÜYE ALANIN',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:[
             ActionChip(avatar:const Icon(Icons.fitness_center,size:17),label:const Text('Antrenmanım'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberWorkoutScreen()))),
+            ActionChip(avatar:const Icon(Icons.playlist_add,size:17),label:const Text('Hareket kaydet'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberExerciseLogScreen()))),
             ActionChip(avatar:const Icon(Icons.insights_outlined,size:17),label:const Text('Aktivite'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyActivityScreen()))),
             ActionChip(avatar:const Icon(Icons.flag_outlined,size:17),label:const Text('Hedefler'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberGrowthHubScreen()))),
             ActionChip(avatar:const Icon(Icons.restaurant_outlined,size:17),label:const Text('Beslenme'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberNutritionScreen()))),
@@ -155,7 +159,7 @@ class _HomeUpdatesState extends State<HomeUpdates>{
  void _load(){
   final client=Supabase.instance.client;final uid=client.auth.currentUser!.id;
   final today=DateTime.now().toIso8601String().substring(0,10);
-  _programs=client.from('workout_programs').select('id,name,starts_on').eq('member_id',uid).eq('active',true).gte('starts_on',today).order('starts_on').limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
+  _programs=client.from('workout_programs').select('id,name,starts_on').eq('member_id',uid).eq('active',true).lte('starts_on',today).order('starts_on').limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
   _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
  }
  String _date(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');return d==null?'Tarih bekleniyor':'${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year}';}
