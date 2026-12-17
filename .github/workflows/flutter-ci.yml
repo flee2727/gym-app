@@ -165,7 +165,7 @@ jobs:
       - name: Validate Supabase build configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_GLe_KF1yLFyK5iEt1vmpg_QMYPOIYm
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
             echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY. Configure both in repository Settings > Secrets and variables > Actions."
@@ -175,6 +175,13 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+
+      - name: Reject privileged Supabase keys in mobile source
+        run: |
+          if grep -R -n -E 'sb_secret_|service_role' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
+            echo "Privileged Supabase credential detected in mobile client source/config. Use only SUPABASE_PUBLISHABLE_KEY."
+            exit 1
+          fi
 
       - name: Install Android NDK with retry
         run: |
