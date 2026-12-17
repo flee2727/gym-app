@@ -37,7 +37,11 @@ class _MembershipAccessGateState extends State<MembershipAccessGate> {
     return row != null;
   }
 
-  void _retry() => setState(() => _access = _hasActiveMembership());
+  void _retry() {
+    setState(() {
+      _access = _hasActiveMembership();
+    });
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
