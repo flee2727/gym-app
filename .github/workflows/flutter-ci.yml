@@ -165,10 +165,10 @@ jobs:
       - name: Validate Supabase build configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_GLe_KF1yLFyK5iEt1vmpg_QMYPOIYm
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_ANON_KEY. Configure both in repository Settings > Secrets and variables > Actions."
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY. Configure both in repository Settings > Secrets and variables > Actions."
             exit 1
           fi
           case "$SUPABASE_URL" in
@@ -196,11 +196,11 @@ jobs:
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug --no-pub \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Upload H2HFİTNESS debug APK
         uses: actions/upload-artifact@v4
