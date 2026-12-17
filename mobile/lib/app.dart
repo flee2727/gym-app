@@ -6,7 +6,7 @@ import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/update_password_screen.dart';
-import 'features/member/member_tabs_screen.dart';
+import 'features/member/membership_access_gate.dart';
 import 'features/owner/owner_dashboard_screen.dart';
 import 'features/staff/staff_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
@@ -83,7 +83,7 @@ class _AppGate extends StatelessWidget {
                 if (onboarding.hasError) {
                   return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
                 }
-                return onboarding.data == true ? const MemberTabsScreen() : const OnboardingScreen();
+                return onboarding.data == true ? const MembershipAccessGate() : const OnboardingScreen();
               },
             );
           },
