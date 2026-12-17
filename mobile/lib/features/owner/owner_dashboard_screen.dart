@@ -225,6 +225,28 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     reason.dispose();
   }
 
+  Widget _overviewStat(String label, String value, IconData icon) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: AppTheme.lime, size: 19),
+        const SizedBox(height: 8),
+        Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+        Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+      ]),
+    ),
+  );
+
+  Widget _quickAction(BuildContext context, IconData icon, String title, String subtitle, Widget page) => Card(
+    child: ListTile(
+      leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .12), child: Icon(icon, color: AppTheme.lime)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -280,32 +302,55 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            Row(children: [
-              Expanded(child: Text('Üye yönetimi', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: AppTheme.lime.withValues(alpha: .13), borderRadius: BorderRadius.circular(20)), child: Text('${members.length} ÜYE', style: const TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, fontSize: 11))),
-            ]),
+            const Text('HIZLI ERİŞİM', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
             const SizedBox(height: 10),
-            const SizedBox(height: 12),
-            if (members.isEmpty) const Card(child: ListTile(title: Text('Henüz üye bulunmuyor.'))),
-            ...members.map((member) {
-              final membership = member['membership'] as Map<String, dynamic>?;
-              final start = membership == null ? null : DateTime.tryParse(membership['starts_at'] as String);
-              final end = membership == null ? null : DateTime.tryParse(membership['ends_at'] as String);
-              final now = DateTime.now();
-              final remaining = end?.difference(now).inDays;
-              final status = membership == null ? 'Üyelik yok' :
-                (membership['status'] != 'active' ? 'Pasif' :
-                  (start != null && start.isAfter(now) ? 'Başlangıç bekliyor' :
-                    (end == null || end.isBefore(now) ? 'Süresi dolmuş' : '$remaining gün kaldı')));
-              return Card(child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .14), child: const Icon(Icons.person, color: AppTheme.lime)),
-                title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
-                subtitle: Text('${member['phone'] ?? 'Telefon yok'} • $status'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showMemberActions(member),
-              ));
-            }),
+            Row(children: [
+              Expanded(child: _overviewStat('Toplam üye', '${members.length}', Icons.groups_outlined)),
+              const SizedBox(width: 8),
+              Expanded(child: _overviewStat('Aktif üyelik', '${members.where((m) {
+                final membership = m['membership'] as Map<String, dynamic>?;
+                if (membership == null || membership['status'] != 'active') return false;
+                final start = DateTime.tryParse(membership['starts_at']?.toString() ?? '');
+                final end = DateTime.tryParse(membership['ends_at']?.toString() ?? '');
+                final now = DateTime.now();
+                return (start == null || !start.isAfter(now)) && (end == null || end.isAfter(now));
+              }).length}', Icons.verified_outlined)),
+              const SizedBox(width: 8),
+              Expanded(child: _overviewStat('İşlem bekleyen', '${members.where((m) => m['membership'] == null || (m['membership'] as Map<String, dynamic>)['status'] != 'active').length}', Icons.pending_actions_outlined)),
+            ]),
+            const SizedBox(height: 20),
+            Text('Yönetim kısayolları', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            _quickAction(context, Icons.people_alt_outlined, 'Üyelik ve paketler', 'Üye listesi, paket ve üyelik işlemleri', const OwnerMembershipScreen()),
+            _quickAction(context, Icons.badge_outlined, 'Personel ve PT takibi', 'Salon durumu, danışan atamaları ve personel', const OwnerStaffManagementScreen()),
+            _quickAction(context, Icons.tune, 'Salon işlemleri', 'Yoklama, talepler ve operasyon raporları', const OwnerOperationsScreen()),
+            _quickAction(context, Icons.auto_awesome, 'Yönetim AI asistanı', 'Salon verileri hakkında destek al', const OwnerAiAssistantScreen()),
+            const SizedBox(height: 10),
+            Card(
+              child: ExpansionTile(
+                leading: const Icon(Icons.groups_outlined),
+                title: const Text('Üye listesini görüntüle'),
+                subtitle: Text('${members.length} kayıtlı üye • Ana ekranı sade tutmak için kapalı'),
+                children: members.map((member) {
+                  final membership = member['membership'] as Map<String, dynamic>?;
+                  final start = membership == null ? null : DateTime.tryParse(membership['starts_at'] as String);
+                  final end = membership == null ? null : DateTime.tryParse(membership['ends_at'] as String);
+                  final now = DateTime.now();
+                  final remaining = end?.difference(now).inDays;
+                  final status = membership == null ? 'Üyelik yok' :
+                    (membership['status'] != 'active' ? 'Pasif' :
+                      (start != null && start.isAfter(now) ? 'Başlangıç bekliyor' :
+                        (end == null || end.isBefore(now) ? 'Süresi dolmuş' : '$remaining gün kaldı')));
+                  return ListTile(
+                    leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .14), child: const Icon(Icons.person, color: AppTheme.lime)),
+                    title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
+                    subtitle: Text('${member['phone'] ?? 'Telefon yok'} • $status'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _showMemberActions(member),
+                  );
+                }).toList(),
+              ),
+            ),
           ],
         );
       },
