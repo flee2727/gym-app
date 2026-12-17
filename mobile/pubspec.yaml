@@ -31,6 +31,6 @@ flutter:
 flutter_launcher_icons:
   android: true
   image_path: "assets/branding/gym_logo.png"
-  adaptive_icon_background: "#F2EBDD"
+  adaptive_icon_background: "#080808"
   adaptive_icon_foreground: "assets/branding/gym_logo.png"
   min_sdk_android: 23
