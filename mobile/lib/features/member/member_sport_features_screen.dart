@@ -229,8 +229,8 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
       }
       final summary = await HealthActivityService.instance.readToday();
       if (mounted) setState(() { _healthConnected = true; _healthSummary = summary; });
-    } catch (_) {
-      if (mounted) setState(() => _healthError = 'Sağlık verileri okunamadı. Health Connect / Apple Sağlık erişimini ve cihaz desteğini kontrol et.');
+    } catch (error) {
+      if (mounted) setState(() => _healthError = 'Sağlık bağlantısı kurulamadı: $error');
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
@@ -241,8 +241,8 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
     try {
       final summary = await HealthActivityService.instance.readToday();
       if (mounted) setState(() => _healthSummary = summary);
-    } catch (_) {
-      if (mounted) setState(() => _healthError = 'Veriler yenilenemedi. İzinleri kontrol edip tekrar deneyebilirsin.');
+    } catch (error) {
+      if (mounted) setState(() => _healthError = 'Sağlık verileri yenilenemedi: $error');
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
