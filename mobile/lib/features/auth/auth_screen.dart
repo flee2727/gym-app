@@ -26,6 +26,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _register = false, _busy = false, _ownerApply = false;
   bool _staffLogin = false;
   String? _error;
+  bool _noticeIsSuccess = false;
 
   @override
   void dispose() {
@@ -41,7 +42,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() { _busy = true; _error = null; _noticeIsSuccess = false; });
     try {
       final auth = ref.read(authRepositoryProvider);
       if (_ownerApply) {
@@ -55,6 +56,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         });
         if (mounted) setState(() {
           _error = 'Başvurun alındı. İnceleme sürecinde aynı e-posta ile normal hesap oluşturup e-postanı doğrula. Onaydan sonra salon sahibi yetkin açılacak.';
+          _noticeIsSuccess = true;
           _ownerApply = false;
         });
       } else if (_register) {
@@ -64,6 +66,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             _register = false;
             _password.clear();
             _error = 'Hesabın oluşturuldu. E-postanı doğrula; ardından giriş yapabilirsin.';
+            _noticeIsSuccess = true;
           });
         }
       } else {
@@ -85,7 +88,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _error = _friendlyError(e));
+      if (mounted) setState(() { _error = _friendlyError(e); _noticeIsSuccess = false; });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -227,8 +230,39 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           const SizedBox(height: 14),
                           Container(
                             padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
-                            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+                            decoration: BoxDecoration(
+                              color: _noticeIsSuccess
+                                  ? const Color(0xFF173B2C)
+                                  : const Color(0xFF3B2925),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _noticeIsSuccess
+                                    ? const Color(0xFF397A59)
+                                    : const Color(0xFF795044),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  _noticeIsSuccess ? Icons.check_circle : Icons.info_outline,
+                                  color: _noticeIsSuccess
+                                      ? const Color(0xFF8BD5A8)
+                                      : const Color(0xFFE0B39D),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(child: Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    color: _noticeIsSuccess
+                                        ? const Color(0xFFD4F0DF)
+                                        : const Color(0xFFF0D8CF),
+                                    height: 1.35,
+                                  ),
+                                )),
+                              ],
+                            ),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -249,9 +283,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               setState(() { _busy = true; _error = null; });
                               try {
                                 await ref.read(authRepositoryProvider).resetPassword(_email.text);
-                                if (mounted) setState(() => _error = 'Şifre sıfırlama isteği alındı. E-posta kutunu kontrol et.');
+                                if (mounted) setState(() { _error = 'Şifre sıfırlama isteği alındı. E-posta kutunu kontrol et.'; _noticeIsSuccess = true; });
                               } catch (e) {
-                                if (mounted) setState(() => _error = _friendlyError(e));
+                                if (mounted) setState(() { _error = _friendlyError(e); _noticeIsSuccess = false; });
                               } finally {
                                 if (mounted) setState(() => _busy = false);
                               }
