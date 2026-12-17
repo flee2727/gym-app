@@ -518,3 +518,31 @@ begin
   end if;
 end;
 $$;
+
+
+-- Edge Functions use the server-only service_role key for these exact operations.
+do $$
+begin
+  if not has_table_privilege('service_role','public.memberships','SELECT') then
+    raise exception 'QR gateway service role must read membership status';
+  end if;
+  if not has_table_privilege('service_role','public.qr_tokens','SELECT')
+     or not has_table_privilege('service_role','public.qr_tokens','INSERT')
+     or not has_table_privilege('service_role','public.qr_tokens','UPDATE') then
+    raise exception 'QR gateway service role token operations are incomplete';
+  end if;
+  if not has_table_privilege('service_role','public.checkins','SELECT')
+     or not has_table_privilege('service_role','public.checkins','INSERT') then
+    raise exception 'QR gateway service role check-in access is incomplete';
+  end if;
+  if not has_table_privilege('service_role','public.meal_analyses','SELECT')
+     or not has_table_privilege('service_role','public.meal_analyses','INSERT')
+     or not has_table_privilege('service_role','public.meal_analyses','UPDATE') then
+    raise exception 'Meal analysis service role upsert access is incomplete';
+  end if;
+  if has_table_privilege('anon','public.qr_tokens','SELECT')
+     or has_table_privilege('authenticated','public.qr_tokens','SELECT') then
+    raise exception 'QR tokens must remain unavailable to client roles';
+  end if;
+end;
+$$;
