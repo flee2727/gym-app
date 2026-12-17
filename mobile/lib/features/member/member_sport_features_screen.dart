@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -83,7 +80,7 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
           : const SizedBox.shrink(),
       ),
       _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma', subtitle: 'Yalnızca sana atanmış PT ile güvenli sohbet', onTap: () => _open(context, const PtMessagingScreen())),
-      _FeatureTile(icon: Icons.card_membership, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
+      _FeatureTile(icon: Icons.card_membership, title: 'Üyelik kartım', subtitle: 'Paketin ve üyelik geçerlilik tarihin', onTap: () => _open(context, const DigitalMembershipCardScreen())),
       _FeatureTile(icon: Icons.event_available_outlined, title: 'Ders ve randevu', subtitle: 'Grup dersleri ve PT randevuları', onTap: () => _open(context, const MemberCalendarScreen())),
       _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim', subtitle: 'Öğün ve su kayıtları', onTap: () => _open(context, const MemberNutritionScreen())),
     ]),
@@ -390,10 +387,6 @@ class DigitalMembershipCardScreen extends StatefulWidget {
 }
 
 class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScreen> {
-  String? _token;
-  bool _busy = false;
-  String? _error;
-  Timer? _qrExpiryTimer;
   late Future<Map<String, dynamic>?> _membership;
 
   @override
@@ -402,37 +395,11 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
     _membership = _loadMembership();
   }
 
-  @override
-  void dispose() {
-    _qrExpiryTimer?.cancel();
-    super.dispose();
-  }
-
   Future<Map<String, dynamic>?> _loadMembership() async {
     final now = DateTime.now().toUtc().toIso8601String();
     return _client.from('memberships').select('starts_at,ends_at,status,membership_packages(name)')
       .eq('member_id', _memberId).eq('status', 'active').lte('starts_at', now)
       .gt('ends_at', now).order('ends_at', ascending: false).limit(1).maybeSingle();
-  }
-
-  Future<void> _createQr() async {
-    setState(() { _busy = true; _error = null; _token = null; });
-    try {
-      final response = await _client.functions.invoke('qr-gateway', body: {'action': 'create'});
-      final data = response.data;
-      if (response.status != 200 || data is! Map || data['token'] is! String) throw StateError('QR oluşturulamadı.');
-      if (mounted) {
-        _qrExpiryTimer?.cancel();
-        setState(() => _token = data['token'] as String);
-        _qrExpiryTimer = Timer(const Duration(seconds: 30), () {
-          if (mounted) setState(() => _token = null);
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'QR oluşturulamadı. Aktif üyeliğini ve bağlantını kontrol et.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   @override
@@ -461,24 +428,11 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
               const SizedBox(height: 6),
               Text(membership == null ? 'Aktif üyelik bulunamadı' : 'Aktif üyelik • Son gün: $date', style: const TextStyle(color: Colors.white70)),
               const SizedBox(height: 20),
-              const Text('QR KODUN', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-              const SizedBox(height: 10),
-              if (_token != null) Center(child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                child: QrImageView(data: _token!, size: 190, backgroundColor: Colors.white),
-              )) else const Text('Giriş kodunu yalnızca salona giriş yaparken oluştur.', style: TextStyle(color: Colors.white70)),
-              const SizedBox(height: 16),
-              SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: _busy || membership == null ? null : _createQr,
-                icon: const Icon(Icons.qr_code_2),
-                label: Text(_busy ? 'Oluşturuluyor…' : '30 SANİYELİK GİRİŞ QR KODU OLUŞTUR'),
-              )),
-              if (_token != null) const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('Güvenlik için bu kod 30 saniye geçerlidir ve tek kullanımlıktır.', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              ),
-              if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: AppTheme.danger))),
+              Row(children: [
+                const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
+                const SizedBox(width: 8),
+                Expanded(child: Text(membership == null ? 'Üyelik kaydı bulunamadı.' : 'Bu kart üyelik bilgilerini görüntüler. Salona giriş için ana sayfadaki “Salona Geldim” düğmesini kullan.', style: const TextStyle(color: Colors.white70, height: 1.4))),
+              ]),
             ]),
           ),
         ]);
