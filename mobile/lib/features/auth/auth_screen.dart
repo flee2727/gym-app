@@ -123,9 +123,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       width: 124, height: 124,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.lime,
-                        borderRadius: BorderRadius.circular(34),
-                        boxShadow: [BoxShadow(color: AppTheme.lime.withValues(alpha: .18), blurRadius: 38, spreadRadius: 2)],
+                        color: const Color(0xFFF2EBDD),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFF171715), width: 4),
+                        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, spreadRadius: 1, offset: Offset(0, 10))],
                       ),
                       child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
                     ),
