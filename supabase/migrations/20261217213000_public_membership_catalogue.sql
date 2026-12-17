@@ -39,6 +39,7 @@ as $$
 $$;
 
 revoke all on function public.get_public_membership_catalogue() from public;
+revoke all on table public.membership_packages, public.gym_settings from anon;
 grant execute on function public.get_public_membership_catalogue() to anon, authenticated;
 
 commit;
