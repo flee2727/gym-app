@@ -35,7 +35,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (profileRows.isEmpty) return [];
     final ids = profileRows.map((row) => row['id'] as String).toList();
     final membershipRows = await client.from('memberships')
-      .select('member_id,starts_at,ends_at,status')
+      .select('id,member_id,starts_at,ends_at,status')
       .inFilter('member_id', ids)
       .order('starts_at', ascending: false);
     final latestByMember = <String, Map<String, dynamic>>{};
@@ -55,6 +55,175 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   }
 
   void _refresh() => setState(() { _members = _loadMembers(); _occupancy = _loadOccupancy(); });
+
+
+  Future<void> _showMemberActions(Map<String, dynamic> member) async {
+    final membership = member['membership'] as Map<String, dynamic>?;
+    final name = member['full_name'] as String? ?? 'Üye';
+    final status = membership == null
+        ? 'Üyelik kaydı yok'
+        : (membership['status'] == 'active' ? 'Aktif üyelik' : 'Aktif olmayan üyelik');
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text('${member['phone'] ?? 'Telefon bilgisi yok'} • $status',
+                  style: Theme.of(sheetContext).textTheme.bodySmall),
+              if (membership != null) ...[
+                const SizedBox(height: 8),
+                Text('Başlangıç: ${_dateLabel(membership['starts_at'])}'),
+                Text('Bitiş: ${_dateLabel(membership['ends_at'])}'),
+              ],
+              const Divider(height: 24),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.card_membership),
+                title: const Text('Üyelik işlemlerini aç'),
+                subtitle: const Text('Paket tanımla ve üyelik geçmişini yönet'),
+                onTap: () => Navigator.pop(sheetContext, 'membership'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.pause_circle_outline),
+                title: const Text('Dondurma talebi oluştur'),
+                subtitle: const Text('Bu üye adına incelemeye gönder'),
+                onTap: () => Navigator.pop(sheetContext, 'freeze'),
+              ),
+              if (membership != null && membership['status'] == 'active')
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.block, color: AppTheme.danger),
+                  title: const Text('Üyeliği sonlandır', style: TextStyle(color: AppTheme.danger)),
+                  subtitle: const Text('İşlem onayından sonra üyelik kapatılır'),
+                  onTap: () => Navigator.pop(sheetContext, 'end'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    if (action == 'membership') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen()));
+      if (mounted) _refresh();
+    } else if (action == 'freeze') {
+      await _createFreezeRequest(member);
+    } else if (action == 'end' && membership != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Üyeliği sonlandır?'),
+          content: Text('$name adlı üyenin aktif üyeliği sonlandırılacak. Bu işlem geri alınamaz.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Vazgeç')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Sonlandır'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true) await _endMembership(membership['id'] as String);
+    }
+  }
+
+  String _dateLabel(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '—';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Future<void> _endMembership(String id) async {
+    try {
+      await Supabase.instance.client.rpc('owner_end_membership', params: {'target_membership': id});
+      if (mounted) {
+        _refresh();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Üyelik sonlandırıldı.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Üyelik sonlandırılamadı: $error')),
+      );
+    }
+  }
+
+  Future<void> _createFreezeRequest(Map<String, dynamic> member) async {
+    DateTime start = DateTime.now().add(const Duration(days: 1));
+    DateTime end = start.add(const Duration(days: 6));
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: Text('${member['full_name'] ?? 'Üye'} için dondurma talebi'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Başlangıç tarihi'),
+              subtitle: Text(_dateLabel(start)),
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: dialogContext,
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  initialDate: start,
+                );
+                if (date != null) setDialog(() { start = date; if (end.isBefore(start)) end = start; });
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Bitiş tarihi'),
+              subtitle: Text(_dateLabel(end)),
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: dialogContext,
+                  firstDate: start,
+                  lastDate: DateTime.now().add(const Duration(days: 730)),
+                  initialDate: end.isBefore(start) ? start : end,
+                );
+                if (date != null) setDialog(() => end = date);
+              },
+            ),
+            TextField(controller: reason, maxLines: 2, decoration: const InputDecoration(labelText: 'Açıklama (isteğe bağlı)')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Vazgeç')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Talep oluştur')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('owner_create_freeze_request', params: {
+          'p_target_member': member['id'],
+          'p_starts_on': start.toIso8601String().substring(0, 10),
+          'p_ends_on': end.toIso8601String().substring(0, 10),
+          'p_request_reason': reason.text.trim(),
+        });
+        if (mounted) {
+          _refresh();
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dondurma talebi oluşturuldu. İşlemler bölümünden onaylayabilirsin.')));
+        }
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Dondurma talebi oluşturulamadı: $error')),
+        );
+      }
+    }
+    reason.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -133,6 +302,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .14), child: const Icon(Icons.person, color: AppTheme.lime)),
                 title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                 subtitle: Text('${member['phone'] ?? 'Telefon yok'} • $status'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showMemberActions(member),
               ));
             }),
           ],
