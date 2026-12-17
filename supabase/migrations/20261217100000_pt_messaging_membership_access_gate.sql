@@ -3,12 +3,34 @@ begin;
 
 create or replace function public.has_current_membership(target_member uuid)
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select exists (
+declare
+  actor uuid := (select auth.uid());
+  actor_role public.app_role;
+begin
+  if actor is null or target_member is null then
+    return false;
+  end if;
+  actor_role := public.current_app_role();
+
+  -- A member can check only their own subscription. A PT can check only
+  -- members currently assigned to them. This prevents membership-status
+  -- probing for unrelated accounts through this helper.
+  if target_member is distinct from actor
+    and not (
+      actor_role = 'pt'::public.app_role
+      and public.has_active_assignment(
+        target_member, array['pt']::public.app_role[]
+      )
+    ) then
+    return false;
+  end if;
+
+  return exists (
     select 1
     from public.memberships m
     where m.member_id = target_member
@@ -16,6 +38,7 @@ as $$
       and m.starts_at <= now()
       and m.ends_at > now()
   );
+end;
 $$;
 revoke all on function public.has_current_membership(uuid) from public;
 grant execute on function public.has_current_membership(uuid) to authenticated;
