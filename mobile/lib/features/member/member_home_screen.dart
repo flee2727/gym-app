@@ -60,7 +60,7 @@ class MemberHomeScreen extends ConsumerWidget {
               Expanded(child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DigitalMembershipCardScreen())),icon:const Icon(Icons.badge_outlined),label:const Text('Üyelik kartım'))),
               const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()=>_showQr(context),icon:const Icon(Icons.qr_code_2),label:const Text('Giriş QR'))),
             ]),
-          ]),
+          ])),
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           _ExploreRow(icon:Icons.accessibility_new_rounded,title:'Hareket kütüphanesi',subtitle:'Hangi hareket hangi kas grubunu çalıştırır?',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
           _ExploreRow(icon:Icons.lightbulb_outline_rounded,title:'Günün önerisi',subtitle:'Kısa, uygulanabilir egzersiz ve dinlenme ipuçları.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyTipsScreen()))),
