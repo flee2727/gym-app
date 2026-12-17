@@ -59,6 +59,16 @@ jobs:
       - name: Prepare Android runner project
         run: |
           flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          # Health Connect 1.2.x requires Android API 37 at compile time.
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path('/tmp/h2hfitness/android/app/build.gradle.kts')
+          source = gradle.read_text()
+          expected = 'compileSdk = flutter.compileSdkVersion'
+          if expected not in source:
+              raise SystemExit('Could not locate Flutter-generated compileSdk setting')
+          gradle.write_text(source.replace(expected, 'compileSdk = 37', 1))
+          PY
           cp -R mobile/lib /tmp/h2hfitness/
           cp -R mobile/assets /tmp/h2hfitness/
           cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
@@ -148,6 +158,12 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+
+      - name: Install Android SDK platform 37
+        run: |
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
+          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install "platforms;android-37"
+          test -d /usr/local/lib/android/sdk/platforms/android-37
 
       - name: Install Android NDK with retry
         run: |
