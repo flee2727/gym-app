@@ -14,7 +14,6 @@ import 'features/onboarding/onboarding_screen.dart';
 import 'features/reception/reception_dashboard_screen.dart';
 import 'features/platform_admin/platform_admin_screen.dart';
 import 'core/access/role_access.dart';
-import 'core/widgets/motion_feedback.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({super.key});
@@ -52,10 +51,10 @@ class _AppGate extends StatelessWidget {
           return const UpdatePasswordScreen();
         }
         final session = snapshot.data?.session ?? client.auth.currentSession;
-        if (session == null) return const AnimatedEntrance(child: AuthScreen());
+        if (session == null) return const AuthScreen();
         final isPlatformAdmin = session.user.appMetadata['platform_admin'] == true ||
             session.user.appMetadata['platform_admin'] == 'true';
-        if (isPlatformAdmin) return const AnimatedEntrance(child: PlatformAdminScreen());
+        if (isPlatformAdmin) return const PlatformAdminScreen();
         return FutureBuilder<Map<String, dynamic>?>(
           future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
           builder: (context, profile) {
@@ -70,11 +69,11 @@ class _AppGate extends StatelessWidget {
             if (destination == null) {
               return const Scaffold(body: Center(child: Text('Hesap rolü tanınmıyor. Erişim güvenlik nedeniyle durduruldu.')));
             }
-            if (destination == AppDestination.owner) return const AnimatedEntrance(child: OwnerDashboardScreen());
+            if (destination == AppDestination.owner) return const OwnerDashboardScreen();
             if (destination == AppDestination.personalTrainer || destination == AppDestination.dietitian) {
-              return AnimatedEntrance(child: StaffDashboardScreen(role: role!));
+              return StaffDashboardScreen(role: role!);
             }
-            if (destination == AppDestination.reception) return const AnimatedEntrance(child: ReceptionDashboardScreen());
+            if (destination == AppDestination.reception) return const ReceptionDashboardScreen();
             return FutureBuilder<bool>(
               future: OnboardingRepository(client).isComplete(),
               builder: (context, onboarding) {
@@ -84,7 +83,7 @@ class _AppGate extends StatelessWidget {
                 if (onboarding.hasError) {
                   return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
                 }
-                return AnimatedEntrance(child: onboarding.data == true ? const MembershipAccessGate() : const OnboardingScreen());
+                return onboarding.data == true ? const MembershipAccessGate() : const OnboardingScreen();
               },
             );
           },
