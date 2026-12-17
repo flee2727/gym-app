@@ -21,20 +21,36 @@ class _OwnerMembersScreenState extends State<OwnerMembersScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final rows = await _client.from('profiles')
-      .select('id,full_name,phone,role,created_at')
-      .eq('role', 'member')
-      .order('full_name');
-    final members = List<Map<String, dynamic>>.from(rows);
+    // Supabase REST returns a bounded page by default. Fetch every page so the
+    // owner directory does not silently stop at the API row limit.
+    const pageSize = 500;
+    final members = <Map<String, dynamic>>[];
+    var offset = 0;
+    while (true) {
+      final page = await _client.from('profiles')
+        .select('id,full_name,phone,role,created_at')
+        .eq('role', 'member')
+        .order('full_name')
+        .range(offset, offset + pageSize - 1);
+      final batch = List<Map<String, dynamic>>.from(page);
+      members.addAll(batch);
+      if (batch.length < pageSize) break;
+      offset += pageSize;
+    }
     if (members.isEmpty) return members;
-    final ids = members.map((m) => m['id'] as String).toList();
-    final memberships = await _client.from('memberships')
-      .select('member_id,starts_at,ends_at,status,membership_packages(name)')
-      .inFilter('member_id', ids)
-      .order('starts_at', ascending: false);
+
+    // Keep each IN query reasonably small and preserve newest-membership-first
+    // ordering when selecting the current membership for each member.
     final latest = <String, Map<String, dynamic>>{};
-    for (final row in memberships) {
-      latest.putIfAbsent(row['member_id'] as String, () => Map<String, dynamic>.from(row));
+    for (var start = 0; start < members.length; start += 100) {
+      final ids = members.skip(start).take(100).map((m) => m['id'] as String).toList();
+      final rows = await _client.from('memberships')
+        .select('member_id,starts_at,ends_at,status,membership_packages(name)')
+        .inFilter('member_id', ids)
+        .order('starts_at', ascending: false);
+      for (final row in rows) {
+        latest.putIfAbsent(row['member_id'] as String, () => Map<String, dynamic>.from(row));
+      }
     }
     return members.map((m) => {...m, 'membership': latest[m['id']]}).toList();
   }
@@ -63,6 +79,12 @@ class _OwnerMembersScreenState extends State<OwnerMembersScreen> {
     }).toList();
   }
 
+  String _createdDate(dynamic value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '—';
+    return '${parsed.day.toString().padLeft(2, '0')}.${parsed.month.toString().padLeft(2, '0')}.${parsed.year}';
+  }
+
   void _showMember(Map<String, dynamic> member) {
     final membership = member['membership'] as Map<String, dynamic>?;
     final pack = membership?['membership_packages'] as Map?;
@@ -79,7 +101,7 @@ class _OwnerMembersScreenState extends State<OwnerMembersScreen> {
             _info(Icons.phone_outlined, member['phone']?.toString() ?? 'Telefon bilgisi yok'),
             _info(Icons.card_membership_outlined, pack?['name']?.toString() ?? 'Üyelik paketi yok'),
             _info(Icons.verified_outlined, _status(member)),
-            _info(Icons.calendar_today_outlined, 'Kayıt: ${member['created_at']?.toString().substring(0, 10) ?? '—'}'),
+            _info(Icons.calendar_today_outlined, 'Kayıt: ${_createdDate(member['created_at'])}'),
             const SizedBox(height: 10),
             const Text('Bu ekranda yalnızca üyelik ve iletişim özeti gösterilir. Sağlık ve özel danışmanlık kayıtları kendi yetki sınırlarında kalır.',
               style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4)),
