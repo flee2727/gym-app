@@ -33,6 +33,19 @@ Deno.serve(async (request) => {
     .select("role").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
 
+  const membershipNow = new Date().toISOString();
+  const { data: activeMembership, error: membershipError } = await userClient.from("memberships")
+    .select("id")
+    .eq("member_id", authData.user.id)
+    .eq("status", "active")
+    .lte("starts_at", membershipNow)
+    .gt("ends_at", membershipNow)
+    .limit(1)
+    .maybeSingle();
+  if (membershipError || !activeMembership) {
+    return reply({ error: "An active membership is required to use the assistant." }, 403);
+  }
+
   const now = Date.now();
   const bucket = requests.get(authData.user.id);
   if (bucket && now - bucket.startedAt < 60_000 && bucket.count >= 10) {
