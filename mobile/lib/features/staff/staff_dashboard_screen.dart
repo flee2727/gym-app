@@ -9,6 +9,7 @@ import 'dietitian_plan_history_screen.dart';
 import 'pt_member_progress_screen.dart';
 import 'staff_availability_manage_screen.dart';
 import '../member/member_notifications_screen.dart';
+import '../member/pt_messaging_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -44,7 +45,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     appBar: AppBar(
       title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5))]),
       actions: [
-        
+        if (_isPt) IconButton(
+          tooltip: 'Üye mesajları',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen())),
+          icon: const Icon(Icons.chat_bubble_outline),
+        ),
         IconButton(
         tooltip: 'Çıkış yap',
         onPressed: () => Supabase.instance.client.auth.signOut(),
