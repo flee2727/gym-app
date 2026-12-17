@@ -20,6 +20,7 @@ class StaffDashboardScreen extends StatefulWidget {
 
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _students;
+  late Future<List<Map<String, dynamic>>> _programs;
 
   bool get _isPt => widget.role == 'pt';
 
@@ -27,6 +28,27 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   void initState() {
     super.initState();
     _students = _loadStudents();
+    _programs = _loadPrograms();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPrograms() async {
+    if (!_isPt) return [];
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    final rows = await client.from('workout_programs')
+        .select('id,name,member_id,starts_on,created_at')
+        .eq('pt_id', userId)
+        .eq('active', true)
+        .order('starts_on', ascending: true);
+    final programs = List<Map<String, dynamic>>.from(rows);
+    if (programs.isEmpty) return [];
+    final ids = programs.map((p) => p['member_id'] as String).toSet().toList();
+    final profiles = await client.from('profiles')
+        .select('id,full_name')
+        .inFilter('id', ids);
+    final names = {for (final p in profiles) p['id'] as String: p['full_name']};
+    return programs.map((p) => {...p, 'member_name': names[p['member_id']] ?? 'Danışan'}).toList();
   }
 
   Future<List<Map<String, dynamic>>> _loadStudents() async {
@@ -86,6 +108,30 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           Text('${students.length} kayıtlı üye', style: const TextStyle(color: AppTheme.muted)),
           const SizedBox(height: 18),
           if (_isPt) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Aktif antrenman programların', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _programs,
+                    builder: (context, programs) {
+                      if (programs.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+                      if (programs.hasError) return const Text('Program özeti yüklenemedi.');
+                      final rows = programs.data ?? [];
+                      if (rows.isEmpty) return const Text('Henüz aktif program yok. Danışan listesinden yeni program oluşturabilirsin.');
+                      return Column(children: rows.map((p) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.event_note, color: AppTheme.lime),
+                        title: Text(p['name']?.toString() ?? 'Antrenman programı'),
+                        subtitle: Text('${p['member_name']} • Başlangıç: ${p['starts_on'] ?? '—'}'),
+                      )).toList());
+                    },
+                  ),
+                ]),
+              ),
+            ),
             Card(child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -106,7 +152,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         memberName: student['full_name'] as String? ?? 'Danışan',
                       ),
                     ));
-                    if (changed == true && mounted) setState(() {});
+                    if (changed == true && mounted) setState(() { _students = _loadStudents(); _programs = _loadPrograms(); });
                   },
                 )),
               ]),
