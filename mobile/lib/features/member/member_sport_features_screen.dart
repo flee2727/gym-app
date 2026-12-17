@@ -655,7 +655,7 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
       SizedBox(height: 7),
       Text('Hareketini seç, antrenmanına ekle.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
       SizedBox(height: 5),
-      Text('Kütüphane tüm üyelere açıktır. Kişisel antrenman kayıtlarını yalnızca sen ve yetkili antrenörün görebilir.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+      Text('Kütüphane tüm üyelere açıktır. Kişisel antrenman kayıtlarını sen, yetkili antrenörün ve işletme yöneticisi görebilir.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
      ])),
      const SizedBox(height: 16),
      TextField(controller: _search, decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Hareket ara…', suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: _search.clear, icon: const Icon(Icons.close)))),
