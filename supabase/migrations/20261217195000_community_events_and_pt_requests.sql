@@ -183,7 +183,7 @@ create or replace function public.community_guard_event_dates()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if new.starts_at <= now() or new.starts_at > now() + interval '365 days' then
     raise exception 'Event start must be within the next 365 days';
@@ -196,7 +196,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.community_guard_event_dates() from public, anon, authenticated;
 drop trigger if exists community_event_dates_guard on public.community_events;
@@ -211,7 +211,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if auth.uid() is null or new.user_id <> auth.uid() then
     raise exception 'Not authorized';
@@ -223,7 +223,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.community_prepare_attendee() from public, anon, authenticated;
 drop trigger if exists community_event_attendee_prepare on public.community_event_attendees;
@@ -237,7 +237,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_capacity integer;
   v_starts_at timestamptz;
@@ -257,7 +257,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.community_guard_event_capacity() from public, anon, authenticated;
 drop trigger if exists community_event_capacity_guard on public.community_event_attendees;
