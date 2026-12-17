@@ -46,6 +46,9 @@ alter table public.community_messages enable row level security;
 alter table public.community_events enable row level security;
 alter table public.community_event_attendees enable row level security;
 
+-- Supabase may grant new public-schema tables to anon by default; explicitly deny it.
+revoke all on table public.community_messages, public.community_events, public.community_event_attendees from public, anon;
+
 -- Tek salon: aktif uyeler ve salon personeli topluluk alanina erisebilir.
 drop policy if exists community_messages_read_authorized on public.community_messages;
 create policy community_messages_read_authorized
