@@ -37,7 +37,7 @@ class HealthActivityService {
     final start = DateTime(now.year, now.month, now.day);
     final end = start.add(const Duration(days: 1));
 
-    final steps = await _health.getTotalStepsInInterval(start, end);
+    final steps = (await _health.getTotalStepsInInterval(start, end)) ?? 0;
 
     final points = await _health.getHealthDataFromTypes(
       types: _types.where((type) => type != HealthDataType.STEPS).toList(),
