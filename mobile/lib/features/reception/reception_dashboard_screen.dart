@@ -99,9 +99,9 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([_membership(id), _openCheckin(id), _activeFreeze(id)]);
-      final membership = results[0] as Map<String, dynamic>;
-      final checkin = results[1] as Map<String, dynamic>?;
-      final freeze = results[2] as Map<String, dynamic>?;
+      final membership = results[0];
+      final checkin = results[1];
+      final freeze = results[2];
       if (!mounted) return;
       final valid = _hasValidMembership(membership);
       final frozen = freeze != null;
