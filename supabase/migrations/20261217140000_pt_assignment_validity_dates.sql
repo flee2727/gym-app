@@ -36,6 +36,10 @@ as $$
       and a.starts_on <= current_date
       and (a.ends_on is null or a.ends_on >= current_date)
   )
-$$;
+$;
+
+-- Assignment authorization is only needed by authenticated staff and RLS policies.
+revoke all on function public.has_active_assignment(uuid, public.app_role[]) from public, anon;
+grant execute on function public.has_active_assignment(uuid, public.app_role[]) to authenticated;
 
 commit;
