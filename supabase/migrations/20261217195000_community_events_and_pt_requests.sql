@@ -211,6 +211,34 @@ create trigger community_event_capacity_guard
   before insert on public.community_event_attendees
   for each row execute function public.community_guard_event_capacity();
 
+-- PT meeting requests are limited to an active membership and the member's active PT.
+drop policy if exists appointments_member_request on public.pt_appointments;
+create policy appointments_member_request
+  on public.pt_appointments for insert to authenticated
+  with check (
+    member_id = (select auth.uid())
+    and status = 'pending'
+    and starts_at > now()
+    and ends_at > starts_at
+    and ends_at <= starts_at + interval '2 hours'
+    and char_length(coalesce(member_note, '')) <= 500
+    and exists (
+      select 1 from public.pt_assignments a
+      where a.staff_id = pt_appointments.pt_id
+        and a.member_id = (select auth.uid())
+        and a.staff_role = 'pt'::public.app_role
+        and a.active
+        and a.starts_on <= current_date
+        and (a.ends_on is null or a.ends_on >= current_date)
+    )
+    and exists (
+      select 1 from public.memberships m
+      where m.member_id = (select auth.uid())
+        and m.status = 'active'::public.membership_status
+        and m.starts_at <= now() and m.ends_at > now()
+    )
+  );
+
 -- Trigger-only helpers: derive the sender identity from the protected profile,
 -- and enqueue recipient-specific notifications without exposing write access.
 create or replace function public.community_prepare_message()
