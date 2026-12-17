@@ -39,7 +39,7 @@ begin
   );
 end;
 $$;
-revoke all on function public.pt_message_has_active_membership(uuid) from public;
+revoke all on function public.pt_message_has_active_membership(uuid) from public, anon;
 grant execute on function public.pt_message_has_active_membership(uuid) to authenticated;
 
 create table if not exists public.pt_member_messages (
@@ -95,7 +95,7 @@ begin
   end if;
 end;
 $$;
-revoke all on function public.get_pt_message_contacts() from public;
+revoke all on function public.get_pt_message_contacts() from public, anon;
 grant execute on function public.get_pt_message_contacts() to authenticated;
 
 create policy pt_member_messages_participant_read
@@ -184,7 +184,7 @@ begin
   return new_message_id;
 end;
 $$;
-revoke all on function public.send_pt_member_message(uuid, uuid, text) from public;
+revoke all on function public.send_pt_member_message(uuid, uuid, text) from public, anon;
 grant execute on function public.send_pt_member_message(uuid, uuid, text) to authenticated;
 
 
@@ -244,7 +244,7 @@ begin
   return affected;
 end;
 $$;
-revoke all on function public.mark_pt_member_messages_read(uuid, uuid) from public;
+revoke all on function public.mark_pt_member_messages_read(uuid, uuid) from public, anon;
 grant execute on function public.mark_pt_member_messages_read(uuid, uuid) to authenticated;
 
 -- Enable live chat updates without creating or modifying objects in the
