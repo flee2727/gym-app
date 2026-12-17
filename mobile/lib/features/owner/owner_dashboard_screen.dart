@@ -19,6 +19,7 @@ class OwnerDashboardScreen extends StatefulWidget {
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<int> _memberCount;
   late Future<int?> _occupancy;
+  int _currentIndex = 0;
 
   @override
   void initState() {
@@ -29,88 +30,90 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   void _refresh() {
     final client = Supabase.instance.client;
     _memberCount = client.from('profiles').select('id').eq('role', 'member').count().then((r) => r.count);
-    _occupancy = client.rpc('get_gym_occupancy').then((v) => v as int?);
+    _occupancy = client.rpc('get_gym_occupancy').then((v) => v as int?).catchError((_) => null);
   }
 
-  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  void _openNotifications() => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => const NotificationInboxScreen()),
+  );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Row(children: [
-        Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8),
-        Text('H2H YÖNETİM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-      ]),
-      actions: [
-        IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined),
-          onPressed: () => _open(const NotificationInboxScreen())),
-        IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-        IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
-          icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
-      ],
-    ),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-      children: [
-        const Text('KONTROL MERKEZİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1.7, fontSize: 11)),
-        const SizedBox(height: 6),
-        Text('Salonun genel durumu', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: _metric('Toplam üye', _memberCount, Icons.groups_2)),
-          const SizedBox(width: 10),
-          Expanded(child: _metric('Anlık doluluk', _occupancy, Icons.directions_walk, suffix: '%')),
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _homeContent(),
+      const OwnerMembersScreen(),
+      const GroupClassesScreen(),
+      const OwnerStaffManagementScreen(),
+      const OwnerOperationsScreen(),
+    ];
+    return Scaffold(
+      appBar: _currentIndex == 0 ? AppBar(
+        title: const Row(children: [
+          Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8),
+          Text('H2H YÖNETİM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
         ]),
-        const SizedBox(height: 18),
-        _sectionTitle('HIZLI ERİŞİM'),
-        const SizedBox(height: 9),
-        _action(Icons.people_alt_outlined, 'Tüm üyeler', 'Üye ara, üyelik durumlarını görüntüle', () => _open(const OwnerMembersScreen())),
-        _action(Icons.calendar_month_outlined, 'Ders ve programlar', 'Grup dersleri, saatler ve kontenjanlar', () => _open(const GroupClassesScreen())),
-        _action(Icons.badge_outlined, 'Personel yönetimi', 'Personel hesapları, görevler ve danışan atamaları', () => _open(const OwnerStaffManagementScreen())),
-        _action(Icons.tune, 'Salon işlemleri', 'Duyurular, talepler, vardiyalar ve salon ayarları', () => _open(const OwnerOperationsScreen())),
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(14),
-            leading: const CircleAvatar(backgroundColor: AppTheme.accentSoft, child: Icon(Icons.auto_awesome, color: AppTheme.lime)),
-            title: const Text('Yönetim AI asistanı', style: TextStyle(fontWeight: FontWeight.w900)),
-            subtitle: const Text('Ders, katılım, vardiya ve salon doluluğu hakkında sorular sor.'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(const OwnerAiAssistantScreen()),
-          ),
+        actions: [
+          IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: _openNotifications),
+          IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
+          IconButton(onPressed: () => Supabase.instance.client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
+        ],
+      ) : null,
+      body: IndexedStack(index: _currentIndex, children: pages),
+      bottomNavigationBar: RoleNavigationBar(
+        currentIndex: _currentIndex,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
+          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Üyeler'),
+          NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: 'Program'),
+          NavigationDestination(icon: Icon(Icons.badge_outlined), selectedIcon: Icon(Icons.badge), label: 'Personel'),
+          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'İşlemler'),
+        ],
+        onSelected: (index) => setState(() => _currentIndex = index),
+      ),
+    );
+  }
+
+  Widget _homeContent() => ListView(
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+    children: [
+      const Text('KONTROL MERKEZİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1.7, fontSize: 11)),
+      const SizedBox(height: 6),
+      Text('Salonun genel durumu', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: _metric('Toplam üye', _memberCount, Icons.groups_2)),
+        const SizedBox(width: 10),
+        Expanded(child: _metric('Anlık doluluk', _occupancy, Icons.directions_walk, suffix: '%')),
+      ]),
+      const SizedBox(height: 18),
+      _sectionTitle('YÖNETİM ALANLARI'),
+      const SizedBox(height: 9),
+      _action(Icons.people_alt_outlined, 'Üye yönetimi', 'Tüm üyeleri ara, filtrele ve üyelik durumlarını incele', () => setState(() => _currentIndex = 1)),
+      _action(Icons.calendar_month_outlined, 'Ders ve programlar', 'Grup dersleri, saatler ve kontenjanlar', () => setState(() => _currentIndex = 2)),
+      _action(Icons.badge_outlined, 'Personel yönetimi', 'Personel hesapları, görevler ve danışan atamaları', () => setState(() => _currentIndex = 3)),
+      _action(Icons.tune, 'Salon işlemleri', 'Duyurular, talepler, vardiyalar ve salon ayarları', () => setState(() => _currentIndex = 4)),
+      const SizedBox(height: 16),
+      Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(14),
+          leading: const CircleAvatar(backgroundColor: AppTheme.accentSoft, child: Icon(Icons.auto_awesome, color: AppTheme.lime)),
+          title: const Text('Yönetim AI asistanı', style: TextStyle(fontWeight: FontWeight.w900)),
+          subtitle: const Text('Ders, katılım, vardiya ve salon doluluğu hakkında sorular sor.'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerAiAssistantScreen())),
         ),
-        const SizedBox(height: 10),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.card_membership, color: AppTheme.lime),
-            title: const Text('Üyelik ve paketler', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: const Text('Paketleri ve üyelik sürelerini yönet.'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(const OwnerMembershipScreen()),
-          ),
+      ),
+      const SizedBox(height: 10),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.card_membership, color: AppTheme.lime),
+          title: const Text('Üyelik ve paketler', style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: const Text('Paketleri ve üyelik sürelerini yönet.'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen())),
         ),
-      ],
-    ),
-    bottomNavigationBar: RoleNavigationBar(
-      currentIndex: 0,
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
-        NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Üyeler'),
-        NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: 'Program'),
-        NavigationDestination(icon: Icon(Icons.badge_outlined), selectedIcon: Icon(Icons.badge), label: 'Personel'),
-        NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'İşlemler'),
-      ],
-      onSelected: (index) {
-        final page = switch (index) {
-          1 => const OwnerMembersScreen(),
-          2 => const GroupClassesScreen(),
-          3 => const OwnerStaffManagementScreen(),
-          4 => const OwnerOperationsScreen(),
-          _ => null,
-        };
-        if (page != null) _open(page);
-      },
-    ),
+      ),
+    ],
   );
 
   Widget _metric(String title, Future<int?> future, IconData icon, {String suffix = ''}) => Card(
