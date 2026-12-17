@@ -88,6 +88,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   String _friendlyError(Object e) {
     final s = e.toString().toLowerCase();
     if (s.contains('giriş türü hesap yetkinle eşleşmiyor')) return 'Bu hesap bu giriş türüne yetkili değil. Üye veya Personel Girişi ekranını doğru seç.';
+    if (s.contains('pgrst202') || s.contains('could not find the function') || s.contains('submit_owner_application')) {
+      return 'Salon başvuru servisi henüz etkin değil. Uygulamayı güncelle ve tekrar dene.';
+    }
+    if (s.contains('bu salon için zaten onaylanmış bir yönetici') ||
+        s.contains('a salon owner is already configured')) {
+      return 'H2HFITNESS tek salon üzerinden çalışır ve yönetici hesabı zaten kayıtlı. İkinci salon başvurusu kabul edilmiyor; mevcut yönetici hesabıyla giriş yap.';
+    }
     if (s.contains('invalid login credentials')) return 'E-posta veya şifre hatalı.';
     if (s.contains('user already registered')) return 'Bu e-posta zaten kayıtlı.';
     if (s.contains('password should be')) return 'Şifre en az 8 karakter olmalı.';
