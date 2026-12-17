@@ -12,6 +12,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
   late Future<List<Map<String, dynamic>>> _staff;
   late Future<List<Map<String, dynamic>>> _members;
   late Future<List<Map<String, dynamic>>> _assignments;
+  late Future<List<Map<String, dynamic>>> _presence;
   bool _busy = false;
 
   @override
@@ -23,6 +24,11 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
       .then((r) => List<Map<String, dynamic>>.from(r));
     _members = _client.from('profiles').select('id,full_name,phone')
       .eq('role', 'member').order('full_name')
+      .then((r) => List<Map<String, dynamic>>.from(r));
+    _presence = _client.from('staff_presence')
+      .select('id,staff_id,checked_in_at,staff:profiles!staff_presence_staff_id_fkey(full_name)')
+      .isFilter('checked_out_at', null)
+      .order('checked_in_at', ascending: false)
       .then((r) => List<Map<String, dynamic>>.from(r));
     _assignments = _client.from('pt_assignments')
       .select('id,staff_id,member_id,staff_role,active,starts_on,ends_on,staff:profiles!pt_assignments_staff_id_fkey(full_name),member:profiles!pt_assignments_member_id_fkey(full_name)')
@@ -253,6 +259,29 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
         label: const Text('PT / diyetisyen danışanı ata'),
       ),
       const SizedBox(height: 16),
+      Text('Şu an salonda olan PT’ler', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: _presence,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+          if (snapshot.hasError) return const ListTile(title: Text('PT salon durumları yüklenemedi.'));
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) return const Card(child: ListTile(leading: Icon(Icons.meeting_room_outlined), title: Text('Şu anda salonda olduğunu bildiren PT yok.')));
+          return Column(children: rows.map((row) {
+            final staff = row['staff'] as Map? ?? {};
+            final entered = DateTime.tryParse(row['checked_in_at']?.toString() ?? '')?.toLocal();
+            final time = entered == null ? 'Saat bilgisi yok' : '${entered.day}.${entered.month} • ${entered.hour.toString().padLeft(2, '0')}:${entered.minute.toString().padLeft(2, '0')}';
+            return Card(child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.fitness_center)),
+              title: Text(staff['full_name']?.toString() ?? 'PT'),
+              subtitle: Text('Salonda • Giriş $time'),
+              trailing: const Icon(Icons.circle, color: Color(0xFF8BD5A8), size: 12),
+            ));
+          }).toList());
+        },
+      ),
+      const SizedBox(height: 18),
       Text('Mevcut atamalar', style: Theme.of(context).textTheme.titleLarge),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _assignments,
