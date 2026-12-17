@@ -36,6 +36,28 @@ class MemberHomeScreen extends ConsumerWidget {
     }
   }
 
+  Future<bool> _canUseSportsAi() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return false;
+    final assignment = await client.from('pt_assignments')
+        .select('id')
+        .eq('member_id', uid)
+        .eq('staff_role', 'pt')
+        .eq('active', true)
+        .limit(1);
+    if (assignment.isEmpty) return false;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final memberships = await client.from('memberships')
+        .select('id')
+        .eq('member_id', uid)
+        .eq('status', 'active')
+        .lte('starts_at', now)
+        .gt('ends_at', now)
+        .limit(1);
+    return memberships.isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context,WidgetRef ref){
     final dashboard=ref.watch(memberDashboardProvider);
@@ -66,7 +88,12 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           _ExploreRow(icon:Icons.accessibility_new_rounded,title:'Hareket kütüphanesi',subtitle:'Hangi hareket hangi kas grubunu çalıştırır?',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
           _ExploreRow(icon:Icons.lightbulb_outline_rounded,title:'Günün önerisi',subtitle:'Kısa, uygulanabilir egzersiz ve dinlenme ipuçları.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyTipsScreen()))),
-          _ExploreRow(icon:Icons.auto_awesome,title:'AI spor asistanı',subtitle:'Programını anlamana ve iyi alışkanlıklar kurmana yardım eder.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const SportsAssistantScreen()))),
+          FutureBuilder<bool>(
+            future: _canUseSportsAi(),
+            builder: (context, snapshot) => snapshot.data == true
+                ? _ExploreRow(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'PT programına göre genel antrenman desteği.', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SportsAssistantScreen())))
+                : const SizedBox.shrink(),
+          ),
           const SizedBox(height:20),const Text('BUGÜNÜN AKIŞI',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           const SizedBox(height:10),const _DailyInsight(),
           const SizedBox(height:22),const Text('ÜYE ALANIN',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
