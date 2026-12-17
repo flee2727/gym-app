@@ -25,7 +25,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
       .eq('role', 'member').order('full_name')
       .then((r) => List<Map<String, dynamic>>.from(r));
     _assignments = _client.from('pt_assignments')
-      .select('id,staff_id,member_id,staff_role,active,staff:profiles!pt_assignments_staff_id_fkey(full_name),member:profiles!pt_assignments_member_id_fkey(full_name)')
+      .select('id,staff_id,member_id,staff_role,active,starts_on,ends_on,staff:profiles!pt_assignments_staff_id_fkey(full_name),member:profiles!pt_assignments_member_id_fkey(full_name)')
       .order('created_at', ascending: false)
       .then((r) => List<Map<String, dynamic>>.from(r));
   }
@@ -46,6 +46,9 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
     String? staffId = assignableStaff.first['id'] as String;
     String? memberId = members.first['id'] as String;
     String role = assignableStaff.first['role'] as String;
+    DateTime startsOn = DateTime.now();
+    DateTime endsOn = DateTime.now().add(const Duration(days: 30));
+    String dateLabel(DateTime value) => '${value.day.toString().padLeft(2, '0')}.${value.month.toString().padLeft(2, '0')}.${value.year}';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
@@ -84,6 +87,36 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
             )).toList(),
             onChanged: (v) => refresh(() => memberId = v),
           ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Başlangıç tarihi'),
+            subtitle: Text(dateLabel(startsOn)),
+            trailing: const Icon(Icons.calendar_today),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: ctx, initialDate: startsOn,
+                firstDate: DateTime(2020), lastDate: DateTime(2100),
+              );
+              if (picked != null) refresh(() {
+                startsOn = DateTime(picked.year, picked.month, picked.day);
+                if (endsOn.isBefore(startsOn)) endsOn = startsOn;
+              });
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Bitiş tarihi'),
+            subtitle: Text(dateLabel(endsOn)),
+            trailing: const Icon(Icons.event_available),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: ctx, initialDate: endsOn,
+                firstDate: startsOn, lastDate: DateTime(2100),
+              );
+              if (picked != null) refresh(() => endsOn = DateTime(picked.year, picked.month, picked.day));
+            },
+          ),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
@@ -99,6 +132,8 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
         'member_id': memberId,
         'staff_role': role,
         'active': true,
+        'starts_on': startsOn.toIso8601String().substring(0, 10),
+        'ends_on': endsOn.toIso8601String().substring(0, 10),
       }, onConflict: 'staff_id,member_id,staff_role');
       if (mounted) { _message('Danışan ataması kaydedildi.'); setState(_refresh); }
     } catch (error) {
@@ -234,7 +269,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
             return Card(child: ListTile(
               leading: Icon(a['staff_role'] == 'pt' ? Icons.fitness_center : Icons.restaurant),
               title: Text(member['full_name'] as String? ?? 'Üye'),
-              subtitle: Text('$role • ${staff['full_name'] ?? 'Personel'} • ${active ? 'Aktif' : 'Pasif'}'),
+              subtitle: Text('$role • ${staff['full_name'] ?? 'Personel'} • ${active ? 'Aktif' : 'Pasif'}\\n${a['starts_on'] ?? '—'} → ${a['ends_on'] ?? 'Süresiz'}'),
               trailing: Switch(value: active, onChanged: _busy ? null : (v) => _setActive(a['id'] as String, v)),
             ));
           }).toList());
