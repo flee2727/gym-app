@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/motion_feedback.dart';
 
 class OwnerStaffManagementScreen extends StatefulWidget {
   const OwnerStaffManagementScreen({super.key});
