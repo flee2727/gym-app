@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import 'member_calendar_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
+import 'pt_messaging_screen.dart';
 
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
@@ -44,6 +45,7 @@ class MemberGrowthHubScreen extends StatelessWidget {
       _FeatureTile(icon: Icons.leaderboard_outlined, title: 'H2H Güç Ligi', subtitle: 'İsteğe bağlı, takma adla güç sıralaması', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
       _FeatureTile(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'Genel antrenman ve alışkanlık desteği', onTap: () => _open(context, const SportsAssistantScreen())),
+      _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma', subtitle: 'Yalnızca sana atanmış PT ile güvenli sohbet', onTap: () => _open(context, const PtMessagingScreen())),
       _FeatureTile(icon: Icons.card_membership, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
       _FeatureTile(icon: Icons.event_available_outlined, title: 'Ders ve randevu', subtitle: 'Grup dersleri ve PT randevuları', onTap: () => _open(context, const MemberCalendarScreen())),
       _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim', subtitle: 'Öğün ve su kayıtları', onTap: () => _open(context, const MemberNutritionScreen())),
