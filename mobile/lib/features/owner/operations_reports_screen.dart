@@ -70,7 +70,7 @@ class _OperationsReportsScreenState extends State<OperationsReportsScreen> {
 
   Future<void> _refresh() async {
     setState(_load);
-    await Future.wait([_daily, _classes, _weekly]);
+    await Future.wait<Object?>([_daily, _classes, _weekly]);
   }
 
   Future<void> _pickDay() async {
