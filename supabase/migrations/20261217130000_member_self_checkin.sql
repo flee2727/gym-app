@@ -5,7 +5,7 @@ create or replace function public.member_checkin()
 returns uuid
 language plpgsql
 security definer
-set search_path = ''
+$member_checkin$
 as $$
 declare
   actor uuid := (select auth.uid());
@@ -56,7 +56,7 @@ exception
     end if;
     raise;
 end;
-$;
+$member_checkin$;
 
 revoke all on function public.member_checkin() from public, anon;
 grant execute on function public.member_checkin() to authenticated;
