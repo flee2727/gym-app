@@ -144,10 +144,17 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         const SizedBox(height: 12),
         FutureBuilder<int?>(
           future: future,
-          builder: (context, s) => Text(
-            s.hasError ? '—' : s.connectionState != ConnectionState.done ? '…' : '${s.data ?? 0}$suffix',
-            style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
-          ),
+          builder: (context, s) {
+            if (s.hasError) return const Text('—', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900));
+            if (s.connectionState != ConnectionState.done) return const Text('…', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900));
+            return TweenAnimationBuilder<int>(
+              tween: IntTween(begin: 0, end: s.data ?? 0),
+              duration: const Duration(milliseconds: 1050),
+              curve: Curves.easeOutCubic,
+              builder: (_, value, __) => Text('$value$suffix',
+                style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+            );
+          },
         ),
         const SizedBox(height: 3),
         Text(title, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
