@@ -15,9 +15,9 @@ Deno.serve(async (request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const aiKey = Deno.env.get("AI_API_KEY");
+  const aiKey = Deno.env.get("GROQ_API_KEY");
   if (!url || !anon || !service) return reply({ error: "Server configuration missing" }, 500);
-  if (!aiKey) return reply({ error: "AI analysis is not configured" }, 503);
+  if (!aiKey) return reply({ error: "Free AI provider is not configured" }, 503);
   const authorization = request.headers.get("Authorization");
   if (!authorization) return reply({ error: "Authentication required" }, 401);
   const userClient = createClient(url, anon, {
@@ -26,6 +26,16 @@ Deno.serve(async (request) => {
   });
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
+  const { data: profile, error: profileError } = await userClient.from("profiles")
+    .select("role").eq("id", authData.user.id).single();
+  if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
+  const { data: ptAssignment, error: ptAssignmentError } = await userClient.from("pt_assignments")
+    .select("id").eq("member_id", authData.user.id).eq("staff_role", "pt")
+    .eq("active", true).limit(1).maybeSingle();
+  if (ptAssignmentError || !ptAssignment) {
+    return reply({ error: "AI nutrition estimates are available only to members with an active PT assignment." }, 403);
+  }
+
   let body: { meal_id?: string } = {};
   try { body = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
   if (!body.meal_id || !/^[0-9a-f-]{36}$/i.test(body.meal_id)) return reply({ error: "Valid meal_id required" }, 400);
@@ -41,11 +51,11 @@ Deno.serve(async (request) => {
   ].join("\n");
   let analysis: { calories: number; protein_g: number; carbs_g: number; fat_g: number; ai_comment: string };
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + aiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: Deno.env.get("AI_MODEL") ?? "gpt-4o-mini",
+        model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-20b",
         temperature: 0.2,
         response_format: { type: "json_object" },
         messages: [
