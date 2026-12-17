@@ -60,7 +60,7 @@ class _PtMessagingScreenState extends State<PtMessagingScreen> {
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Mesajlaşma erişimi yüklenemedi. Aktif üyelik ve PT atamasını kontrol et.',
+                    'Mesajlaşma yüklenemedi: ${snapshot.error}',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -237,14 +237,10 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
       });
       _input.clear();
       _reloadMessages();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Mesaj gönderilemedi. Aktif üyelik ve PT atamasını kontrol et.',
-            ),
-          ),
+          SnackBar(content: Text('Mesaj gönderilemedi: $error')),
         );
       }
     } finally {
