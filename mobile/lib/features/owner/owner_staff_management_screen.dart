@@ -34,13 +34,18 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
     final staff = await _staff;
     final members = await _members;
     if (!mounted) return;
-    if (staff.isEmpty || members.isEmpty) {
-      _message('Atama için en az bir PT/diyetisyen ve bir üye hesabı gerekli.');
+    final assignableStaff = staff
+        .where((s) => s['role'] == 'pt' || s['role'] == 'dietitian')
+        .toList();
+    if (assignableStaff.isEmpty || members.isEmpty) {
+      _message(assignableStaff.isEmpty
+          ? 'Önce bir üye hesabını PT veya diyetisyen olarak yetkilendir.'
+          : 'Atama için en az bir üye hesabı gerekli.');
       return;
     }
-    String? staffId = staff.first['id'] as String;
+    String? staffId = assignableStaff.first['id'] as String;
     String? memberId = members.first['id'] as String;
-    String role = staff.first['role'] as String;
+    String role = assignableStaff.first['role'] as String;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
@@ -55,7 +60,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
             ],
             onChanged: (v) => refresh(() {
               role = v ?? 'pt';
-              final matching = staff.where((s) => s['role'] == role).toList();
+              final matching = assignableStaff.where((s) => s['role'] == role).toList();
               staffId = matching.isEmpty ? null : matching.first['id'] as String;
             }),
           ),
@@ -63,7 +68,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
             value: staffId,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Personel'),
-            items: staff.where((s) => s['role'] == role).map((s) => DropdownMenuItem(
+            items: assignableStaff.where((s) => s['role'] == role).map((s) => DropdownMenuItem(
               value: s['id'] as String,
               child: Text(s['full_name'] as String? ?? 'Personel', overflow: TextOverflow.ellipsis),
             )).toList(),
@@ -96,8 +101,8 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
         'active': true,
       }, onConflict: 'staff_id,member_id,staff_role');
       if (mounted) { _message('Danışan ataması kaydedildi.'); setState(_refresh); }
-    } catch (_) {
-      if (mounted) _message('Atama kaydedilemedi. Rol ve veritabanı izinlerini kontrol edin.');
+    } catch (error) {
+      if (mounted) _message('Atama kaydedilemedi: $error');
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
@@ -156,8 +161,8 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
         _message('Personel yetkisi verildi. Kişi Personel Girişi ekranını kullanabilir.');
         setState(_refresh);
       }
-    } catch (_) {
-      if (mounted) _message('Yetki verilemedi. Salon sahibi hesabını ve migration durumunu kontrol edin.');
+    } catch (error) {
+      if (mounted) _message('Yetki verilemedi: $error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -186,8 +191,8 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
     try {
       await _client.from('pt_assignments').update({'active': active}).eq('id', id);
       if (mounted) setState(_refresh);
-    } catch (_) {
-      if (mounted) _message('Atama durumu değiştirilemedi.');
+    } catch (error) {
+      if (mounted) _message('Atama durumu değiştirilemedi: $error');
     } finally { if (mounted) setState(() => _busy = false); }
   }
 

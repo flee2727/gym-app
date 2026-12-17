@@ -165,16 +165,27 @@ jobs:
       - name: Validate Supabase build configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_ANON_KEY. Configure both in repository Settings > Secrets and variables > Actions."
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_PUBLISHABLE_KEY. Configure both in repository Settings > Secrets and variables > Actions."
             exit 1
           fi
+          case "$SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) ;;
+            *) echo "SUPABASE_PUBLISHABLE_KEY must be an sb_publishable_ key. Never use sb_secret_ or service_role keys in the mobile app."; exit 1 ;;
+          esac
           case "$SUPABASE_URL" in
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+
+      - name: Reject privileged Supabase keys in mobile source
+        run: |
+          if grep -R -n -E 'sb_secret_[A-Za-z0-9_-]{20,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
+            echo "Privileged Supabase credential detected in mobile client source/config. Use only SUPABASE_PUBLISHABLE_KEY."
+            exit 1
+          fi
 
       - name: Install Android NDK with retry
         run: |
@@ -196,11 +207,11 @@ jobs:
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug --no-pub \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Upload H2HFİTNESS debug APK
         uses: actions/upload-artifact@v4

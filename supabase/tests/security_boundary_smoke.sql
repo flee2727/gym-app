@@ -431,3 +431,127 @@ begin
   perform set_config('request.jwt.claims', '{}', true);
 end;
 $$;
+
+
+-- Exercise catalogue and PT/member messaging access boundaries.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.exercises'::regclass) then
+    raise exception 'Exercise catalogue must have RLS enabled';
+  end if;
+  if not has_table_privilege('authenticated','public.exercises','SELECT') then
+    raise exception 'Authenticated members must be able to read the exercise catalogue';
+  end if;
+  if (select count(*) from public.exercises) < 60 then
+    raise exception 'The shared exercise catalogue seed is incomplete';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.workout_logs'::regclass) then
+    raise exception 'Workout logs must keep RLS enabled';
+  end if;
+
+  if not (select relrowsecurity from pg_class where oid='public.pt_member_messages'::regclass) then
+    raise exception 'PT/member messages must have RLS enabled';
+  end if;
+  if not has_table_privilege('authenticated','public.pt_member_messages','SELECT')
+     or has_table_privilege('authenticated','public.pt_member_messages','INSERT')
+     or has_table_privilege('authenticated','public.pt_member_messages','UPDATE')
+     or has_table_privilege('authenticated','public.pt_member_messages','DELETE')
+     or has_table_privilege('anon','public.pt_member_messages','SELECT')
+     or has_table_privilege('anon','public.pt_member_messages','INSERT')
+     or has_table_privilege('anon','public.pt_member_messages','UPDATE')
+     or has_table_privilege('anon','public.pt_member_messages','DELETE') then
+    raise exception 'Chat rows must be read-only to authenticated clients and unavailable to anon';
+  end if;
+
+  if has_function_privilege('anon','public.get_pt_message_contacts()','EXECUTE')
+     or has_function_privilege('anon','public.send_pt_member_message(uuid,uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.mark_pt_member_messages_read(uuid,uuid)','EXECUTE')
+     or has_function_privilege('anon','public.pt_message_has_active_membership(uuid)','EXECUTE') then
+    raise exception 'Anonymous callers must not execute PT/member messaging RPCs';
+  end if;
+  if not has_function_privilege('authenticated','public.get_pt_message_contacts()','EXECUTE')
+     or not has_function_privilege('authenticated','public.send_pt_member_message(uuid,uuid,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.mark_pt_member_messages_read(uuid,uuid)','EXECUTE') then
+    raise exception 'Authenticated participants must be able to call the scoped messaging RPCs';
+  end if;
+
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='send_pt_member_message'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%pt_message_has_active_membership%'
+      and pg_get_functiondef(p.oid) like '%pt_assignments%'
+      and pg_get_functiondef(p.oid) like '%auth.uid%'
+  ) then
+    raise exception 'Sending messages must enforce authenticated identity, membership and PT assignment';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='mark_pt_member_messages_read'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%pt_message_has_active_membership%'
+      and pg_get_functiondef(p.oid) like '%pt_assignments%'
+      and pg_get_functiondef(p.oid) like '%auth.uid%'
+  ) then
+    raise exception 'Read receipts must enforce authenticated identity, membership and PT assignment';
+  end if;
+  if has_function_privilege('anon','public.owner_create_freeze_request(uuid,date,date,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.owner_create_freeze_request(uuid,date,date,text)','EXECUTE') then
+    raise exception 'Owner freeze request creation RPC must be authenticated-only';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_create_freeze_request'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+      and pg_get_functiondef(p.oid) like '%freeze_limit_days%'
+      and pg_get_functiondef(p.oid) like '%audit_log%'
+  ) then
+    raise exception 'Owner freeze request creation must enforce owner role, freeze limits and audit changes';
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime'
+      and schemaname='public'
+      and tablename='pt_member_messages'
+  ) then
+    raise exception 'PT/member messages must be included in Supabase Realtime publication';
+  end if;
+end;
+$$;
+
+
+-- Edge Functions use the server-only service_role key for these exact operations.
+do $$
+begin
+  if not has_table_privilege('service_role','public.memberships','SELECT') then
+    raise exception 'QR gateway service role must read membership status';
+  end if;
+  if not has_table_privilege('service_role','public.qr_tokens','SELECT')
+     or not has_table_privilege('service_role','public.qr_tokens','INSERT')
+     or not has_table_privilege('service_role','public.qr_tokens','UPDATE') then
+    raise exception 'QR gateway service role token operations are incomplete';
+  end if;
+  if not has_table_privilege('service_role','public.checkins','SELECT')
+     or not has_table_privilege('service_role','public.checkins','INSERT') then
+    raise exception 'QR gateway service role check-in access is incomplete';
+  end if;
+  if not has_table_privilege('service_role','public.meal_analyses','SELECT')
+     or not has_table_privilege('service_role','public.meal_analyses','INSERT')
+     or not has_table_privilege('service_role','public.meal_analyses','UPDATE') then
+    raise exception 'Meal analysis service role upsert access is incomplete';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.qr_tokens'::regclass) then
+    raise exception 'QR token storage must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.qr_tokens','SELECT')
+     or has_table_privilege('anon','public.qr_tokens','INSERT')
+     or has_table_privilege('anon','public.qr_tokens','UPDATE')
+     or has_table_privilege('anon','public.qr_tokens','DELETE')
+     or has_table_privilege('authenticated','public.qr_tokens','SELECT')
+     or has_table_privilege('authenticated','public.qr_tokens','INSERT')
+     or has_table_privilege('authenticated','public.qr_tokens','UPDATE')
+     or has_table_privilege('authenticated','public.qr_tokens','DELETE') then
+    raise exception 'QR tokens must remain unavailable to client roles';
+  end if;
+end;
+$$;

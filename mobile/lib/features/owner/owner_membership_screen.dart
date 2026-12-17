@@ -73,6 +73,56 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     name.dispose(); days.dispose(); price.dispose();
   }
 
+
+  Future<void> _editPackage(Map<String, dynamic> package) async {
+    final name = TextEditingController(text: package['name']?.toString() ?? '');
+    final days = TextEditingController(text: package['duration_days']?.toString() ?? '30');
+    final price = TextEditingController(text: package['price']?.toString() ?? '0');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Üyelik paketini düzenle'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'Paket adı')),
+          TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Süre (gün)')),
+          TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Fiyat (₺)')),
+          const SizedBox(height: 8),
+          const Text('Kaydedildiğinde yeni fiyat Paketler ekranında üyelere gösterilir.',
+            style: TextStyle(color: Colors.grey, fontSize: 12)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Değişiklikleri kaydet')),
+        ],
+      ),
+    );
+    final parsedDays = int.tryParse(days.text);
+    final parsedPrice = double.tryParse(price.text.replaceAll(',', '.'));
+    if (ok == true && name.text.trim().isNotEmpty &&
+        parsedDays != null && parsedDays > 0 &&
+        parsedPrice != null && parsedPrice >= 0) {
+      setState(() => _busy = true);
+      try {
+        await _client.from('membership_packages').update({
+          'name': name.text.trim(),
+          'duration_days': parsedDays,
+          'price': parsedPrice,
+        }).eq('id', package['id']);
+        if (mounted) {
+          _message('Paket ve fiyat güncellendi. Üyeler yeni fiyatı görebilir.');
+          setState(_refresh);
+        }
+      } catch (_) {
+        if (mounted) _message('Paket güncellenemedi. Salon sahibi yetkisini kontrol edin.');
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    } else if (ok == true && mounted) {
+      _message('Paket adı, gün ve fiyat bilgilerini kontrol edin.');
+    }
+    name.dispose(); days.dispose(); price.dispose();
+  }
+
   Future<void> _togglePackage(String id, bool active) async {
     try {
       await _client.from('membership_packages').update({'active': !active}).eq('id', id);
@@ -201,9 +251,10 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
           final rows = snapshot.data ?? [];
           if (rows.isEmpty) return const ListTile(title: Text('Henüz paket oluşturulmadı.'));
           return Column(children: rows.map((p) => Card(child: ListTile(
+            onTap: _busy ? null : () => _editPackage(p),
             leading: const Icon(Icons.loyalty),
             title: Text(p['name'] as String),
-            subtitle: Text('${p['duration_days']} gün • ${p['price']} ₺'),
+            subtitle: Text('${p['duration_days']} gün • ${p['price']} ₺  • Düzenlemek için dokun'),
             trailing: Switch(
               value: p['active'] == true,
               onChanged: _busy ? null : (_) => _togglePackage(p['id'] as String, p['active'] == true),

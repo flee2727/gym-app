@@ -10,6 +10,7 @@ import 'member_notifications_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'member_workout_screen.dart';
 import 'member_nutrition_screen.dart';
+import 'pt_messaging_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
@@ -35,12 +36,35 @@ class MemberHomeScreen extends ConsumerWidget {
     }
   }
 
+  Future<bool> _canUseSportsAi() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return false;
+    final assignment = await client.from('pt_assignments')
+        .select('id')
+        .eq('member_id', uid)
+        .eq('staff_role', 'pt')
+        .eq('active', true)
+        .limit(1);
+    if (assignment.isEmpty) return false;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final memberships = await client.from('memberships')
+        .select('id')
+        .eq('member_id', uid)
+        .eq('status', 'active')
+        .lte('starts_at', now)
+        .gt('ends_at', now)
+        .limit(1);
+    return memberships.isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context,WidgetRef ref){
     final dashboard=ref.watch(memberDashboardProvider);
     return Scaffold(
       appBar:AppBar(title:const Text('H2H FITNESS',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:1)),actions:[
         IconButton(tooltip:'Bildirimler',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const NotificationInboxScreen())),icon:const Icon(Icons.notifications_outlined)),
+        IconButton(tooltip:'PT ile mesajlaşma',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const PtMessagingScreen())),icon:const Icon(Icons.chat_bubble_outline)),
         IconButton(tooltip:'Yenile',onPressed:()=>ref.invalidate(memberDashboardProvider),icon:const Icon(Icons.refresh)),
         IconButton(tooltip:'Çıkış yap',onPressed:()=>ref.read(authRepositoryProvider).signOut(),icon:const Icon(Icons.logout)),
       ]),
@@ -52,7 +76,7 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height:4),Text(data.name,style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w900)),
           const SizedBox(height:5),const Text('Bugün kendin için iyi hissettiren bir adım seç.',style:TextStyle(color:AppTheme.muted)),
           const SizedBox(height:22),
-          Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF29445A),Color(0xFF111D2C)]),borderRadius:BorderRadius.circular(25),border:Border.all(color:AppTheme.lime.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(25),border:Border.all(color:AppTheme.lime.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[const Icon(Icons.workspace_premium_outlined,color:AppTheme.lime),const SizedBox(width:8),const Expanded(child:Text('ÜYELİK DURUMU',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,fontSize:11,letterSpacing:1.3))),Text(data.remainingDays==null?'Kayıt yok':'Aktif',style:const TextStyle(color:Colors.white70,fontSize:11))]),
             const SizedBox(height:12),Text(data.remainingDays==null?'Üyelik bilgini burada takip et':'${data.remainingDays} gün',style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),
             Text(data.remainingDays==null?'Üyelik kaydı eklendiğinde otomatik görünür.':'üyeliğinin bitmesine kalan süre',style:const TextStyle(color:Colors.white70,fontSize:12)),
@@ -64,7 +88,12 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           _ExploreRow(icon:Icons.accessibility_new_rounded,title:'Hareket kütüphanesi',subtitle:'Hangi hareket hangi kas grubunu çalıştırır?',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
           _ExploreRow(icon:Icons.lightbulb_outline_rounded,title:'Günün önerisi',subtitle:'Kısa, uygulanabilir egzersiz ve dinlenme ipuçları.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyTipsScreen()))),
-          _ExploreRow(icon:Icons.auto_awesome,title:'AI spor asistanı',subtitle:'Programını anlamana ve iyi alışkanlıklar kurmana yardım eder.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const SportsAssistantScreen()))),
+          FutureBuilder<bool>(
+            future: _canUseSportsAi(),
+            builder: (context, snapshot) => snapshot.data == true
+                ? _ExploreRow(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'PT programına göre genel antrenman desteği.', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SportsAssistantScreen())))
+                : const SizedBox.shrink(),
+          ),
           const SizedBox(height:20),const Text('BUGÜNÜN AKIŞI',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           const SizedBox(height:10),const _DailyInsight(),
           const SizedBox(height:22),const Text('ÜYE ALANIN',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),

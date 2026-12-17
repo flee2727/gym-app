@@ -21,7 +21,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
   @override void initState(){super.initState();_refresh();}
   void _refresh(){
     final c=Supabase.instance.client;
-    _freezes=c.from('freeze_requests').select('id,member_id,starts_on,ends_on,reason,status,profiles(full_name)').eq('status','pending').order('created_at').then((r)=>List<Map<String,dynamic>>.from(r));
+    _freezes=c.from('freeze_requests').select('id,member_id,starts_on,ends_on,reason,status,member:profiles!freeze_requests_member_id_fkey(full_name)').eq('status','pending').order('created_at').then((r)=>List<Map<String,dynamic>>.from(r));
     _complaints=c.from('complaints').select('id,member_id,subject,message,status,profiles(full_name)').neq('status','resolved').order('created_at',ascending:false).then((r)=>List<Map<String,dynamic>>.from(r));
     _classes=c.from('group_classes').select('id,title,starts_at,capacity,active').order('starts_at',ascending:false).limit(30).then((r)=>List<Map<String,dynamic>>.from(r));
   }
@@ -46,12 +46,58 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
     }
     title.dispose();body.dispose();
   }
+
+  Widget _toolSection(String title, String subtitle, List<Widget> tiles) => Card(
+    margin: const EdgeInsets.only(bottom: 14),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.white60)),
+        const SizedBox(height: 8),
+        ...tiles,
+      ]),
+    ),
+  );
+
+  Widget _toolTile(IconData icon, String title, String subtitle, VoidCallback onTap) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Container(
+      width: 42, height: 42,
+      decoration: BoxDecoration(color: const Color(0xFF252525), borderRadius: BorderRadius.circular(13)),
+      child: Icon(icon, color: Colors.white),
+    ),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: onTap,
+  );
+
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:Color(0xFFA6FF00)),SizedBox(width:8),Text('OPERASYON MERKEZİ',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.5))]),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
     Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFA6FF00).withValues(alpha:.25))),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('YÖNETİM PANELİ',style:TextStyle(color:Color(0xFFA6FF00),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.5)),SizedBox(height:7),Text('Salon operasyonlarını tek yerden yönet.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800))]),),
     const SizedBox(height:14),
-    Wrap(spacing:8,runSpacing:8,children:[FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const GroupClassesScreen())),icon:const Icon(Icons.event),label:const Text('Grup dersleri')),OutlinedButton.icon(onPressed:_createAnnouncement,icon:const Icon(Icons.campaign),label:const Text('Duyuru yayınla')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OwnerMembershipScreen())),icon:const Icon(Icons.card_membership),label:const Text('Üyelik ve paketler')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OwnerInsightsScreen())),icon:const Icon(Icons.insights),label:const Text('Üye takibi')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OwnerStaffManagementScreen())),icon:const Icon(Icons.badge),label:const Text('Personel / danışan atamaları')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OwnerStaffShiftsScreen())),icon:const Icon(Icons.event_available),label:const Text('Vardiya ve izin yönetimi')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OwnerGymSettingsScreen())),icon:const Icon(Icons.tune),label:const Text('Salon ayarları')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const GroupAttendanceScreen())),icon:const Icon(Icons.fact_check),label:const Text('Grup dersi katılım takibi')),OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OperationsReportsScreen())),icon:const Icon(Icons.analytics),label:const Text('Günlük operasyon raporları'))]),
+    Column(children: [
+      _toolSection('Üye ve üyelik', 'Üyelik paketlerini ve üye gelişimini yönet.', [
+        _toolTile(Icons.card_membership, 'Üyelik ve paketler', 'Paket oluştur, üyelik tanımla veya sonlandır.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen()))),
+        _toolTile(Icons.insights, 'Üye takibi', 'Üyelerin ilerleme ve katılım bilgileri.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerInsightsScreen()))),
+      ]),
+      _toolSection('Ders ve katılım', 'Grup dersleri ve günlük katılım işlemleri.', [
+        _toolTile(Icons.event, 'Grup dersleri', 'Ders planla ve kontenjanları düzenle.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupClassesScreen()))),
+        _toolTile(Icons.fact_check, 'Katılım takibi', 'Ders katılımlarını görüntüle.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen()))),
+      ]),
+      _toolSection('Personel yönetimi', 'Ekip, danışan atamaları ve vardiyalar.', [
+        _toolTile(Icons.badge, 'Personel ve danışan atamaları', 'PT ve diyetisyen sorumluluklarını yönet.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffManagementScreen()))),
+        _toolTile(Icons.event_available, 'Vardiya ve izin yönetimi', 'Çalışma saatlerini ve izinleri düzenle.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffShiftsScreen()))),
+      ]),
+      _toolSection('Salon ve raporlama', 'Salon bilgileri, duyurular ve operasyon özeti.', [
+        _toolTile(Icons.tune, 'Salon ayarları', 'Salon iletişim ve kapasite ayarları.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerGymSettingsScreen()))),
+        _toolTile(Icons.analytics, 'Günlük operasyon raporları', 'Günlük faaliyetleri incele.', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen()))),
+        _toolTile(Icons.campaign, 'Duyuru yayınla', 'Üyelere salon duyurusu gönder.', _createAnnouncement),
+      ]),
+    ]),
     const Divider(height:32),Text('Dondurma talepleri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
-    FutureBuilder<List<Map<String,dynamic>>>(future:_freezes,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Bekleyen talep yok.'));return Column(children:rows.map((r){final p=r['profiles'] as Map? ?? {};return Card(child:ListTile(title:Text(p['full_name'] as String? ?? 'Üye'),subtitle:Text('${r['starts_on']} – ${r['ends_on']}\n${r['reason']??''}'),isThreeLine:true,trailing:PopupMenuButton<String>(enabled:!_busy,onSelected:(v)=>_freeze(r['id'] as String,v),itemBuilder:(_)=>const [PopupMenuItem(value:'approved',child:Text('Onayla')),PopupMenuItem(value:'rejected',child:Text('Reddet'))])));}).toList());}),
+    FutureBuilder<List<Map<String,dynamic>>>(future:_freezes,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();if(s.hasError)return ListTile(title:const Text('Dondurma talepleri yüklenemedi.'),subtitle:Text('${s.error}'));final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Bekleyen talep yok.'));return Column(children:rows.map((r){final p=r['member'] as Map? ?? {};return Card(child:ListTile(title:Text(p['full_name'] as String? ?? 'Üye'),subtitle:Text('${r['starts_on']} – ${r['ends_on']}\n${r['reason']??''}'),isThreeLine:true,trailing:PopupMenuButton<String>(enabled:!_busy,onSelected:(v)=>_freeze(r['id'] as String,v),itemBuilder:(_)=>const [PopupMenuItem(value:'approved',child:Text('Onayla')),PopupMenuItem(value:'rejected',child:Text('Reddet'))])));}).toList());}),
     const Divider(height:32),Text('Öneri ve şikâyetler',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_complaints,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Açık kayıt yok.'));return Column(children:rows.map((r){final p=r['profiles'] as Map? ?? {};return Card(child:ListTile(title:Text(r['subject'] as String),subtitle:Text('${p['full_name']??'Üye'} • ${r['message']}'),isThreeLine:true,trailing:PopupMenuButton<String>(enabled:!_busy,onSelected:(v)=>_complaint(r['id'] as String,v),itemBuilder:(_)=>const [PopupMenuItem(value:'in_progress',child:Text('İşleme al')),PopupMenuItem(value:'resolved',child:Text('Çözüldü')),PopupMenuItem(value:'closed',child:Text('Kapat'))])));}).toList());}),
     const Divider(height:32),Text('Grup dersleri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),

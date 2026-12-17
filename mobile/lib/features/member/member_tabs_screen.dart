@@ -4,6 +4,7 @@ import 'member_workout_screen.dart';
 import 'member_sport_features_screen.dart';
 import '../../core/widgets/role_navigation_bar.dart';
 import 'member_profile_screen.dart';
+import 'member_pricing_screen.dart';
 
 class MemberTabsScreen extends StatefulWidget {
   const MemberTabsScreen({super.key});
@@ -17,6 +18,7 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
     MemberWorkoutScreen(),
     MemberGrowthHubScreen(),
     MemberProfileScreen(),
+    MemberPricingScreen(),
   ];
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -29,6 +31,7 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
         NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: 'Antrenman'),
         NavigationDestination(icon: Icon(Icons.insights), selectedIcon: Icon(Icons.insights), label: 'Gelişim'),
         NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
+        NavigationDestination(icon: Icon(Icons.sell_outlined), selectedIcon: Icon(Icons.sell), label: 'Paketler'),
       ],
     ),
   );
