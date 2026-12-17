@@ -76,8 +76,20 @@ class MemberHomeScreen extends ConsumerWidget {
           ]),
           const SizedBox(height:20),
           const HomeUpdates(),
-          if(data.occupancyPercent!=null)Padding(padding:const EdgeInsets.only(top:16),child:Text('Salon doluluğu %${data.occupancyPercent}',style:const TextStyle(color:AppTheme.muted,fontSize:12))),
-          if(data.error!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(data.error!,style:TextStyle(color:Theme.of(context).colorScheme.error,fontSize:12))),
+          Visibility(
+            visible: data.occupancyPercent != null,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text('Salon doluluğu %${data.occupancyPercent}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+            ),
+          ),
+          Visibility(
+            visible: data.error != null,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(data.error ?? '', style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+            ),
+          ),
         ])),
       ),
     );
