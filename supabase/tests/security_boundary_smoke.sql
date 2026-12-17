@@ -433,6 +433,35 @@ end;
 $$;
 
 
+-- Assignment date windows and helper execution are restricted to signed-in users.
+do $
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='pt_assignments' and column_name='starts_on'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='pt_assignments' and column_name='ends_on'
+  ) then
+    raise exception 'PT/dietitian assignment validity dates are missing';
+  end if;
+  if has_function_privilege('anon','public.has_active_assignment(uuid,public.app_role[])','EXECUTE') then
+    raise exception 'Anonymous users must not execute the assignment authorization helper';
+  end if;
+  if not has_function_privilege('authenticated','public.has_active_assignment(uuid,public.app_role[])','EXECUTE') then
+    raise exception 'Authenticated RLS policies and staff must be able to use the assignment helper';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='has_active_assignment'
+      and pg_get_functiondef(p.oid) like '%starts_on%'
+      and pg_get_functiondef(p.oid) like '%ends_on%'
+  ) then
+    raise exception 'Assignment authorization does not enforce validity dates';
+  end if;
+end;
+$;
+
 -- Exercise catalogue and PT/member messaging access boundaries.
 do $$
 begin
