@@ -142,8 +142,6 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     if (ok == true && memberId != null && packageId != null) {
       setState(() => _busy = true);
       try {
-        final selected = packages.firstWhere((p) => p['id'] == packageId);
-        final end = starts.add(Duration(days: selected['duration_days'] as int));
         await _client.rpc('owner_assign_membership', params: {
           'target_member': memberId,
           'target_package': packageId,
