@@ -56,9 +56,9 @@ class _PtMessagingScreenState extends State<PtMessagingScreen> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
                     'Mesajlaşma yüklenemedi: ${snapshot.error}',
                     textAlign: TextAlign.center,
