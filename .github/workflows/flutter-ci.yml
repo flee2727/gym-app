@@ -67,7 +67,14 @@ jobs:
           expected = 'compileSdk = flutter.compileSdkVersion'
           if expected not in source:
               raise SystemExit('Could not locate Flutter-generated compileSdk setting')
-          gradle.write_text(source.replace(expected, 'compileSdk = 36', 1))
+          source = source.replace(expected, 'compileSdk = 36', 1)
+          min_sdk = 'minSdk = flutter.minSdkVersion'
+          if min_sdk not in source:
+              raise SystemExit('Could not locate Flutter-generated minSdk setting')
+          # The health 13.3.2 Android library declares minSdk 26.
+          # Keep the app manifest aligned with the plugin's actual minimum.
+          source = source.replace(min_sdk, 'minSdk = 26', 1)
+          gradle.write_text(source)
           PY
           cp -R mobile/lib /tmp/h2hfitness/
           cp -R mobile/assets /tmp/h2hfitness/
