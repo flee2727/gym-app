@@ -456,7 +456,10 @@ begin
      or has_table_privilege('authenticated','public.pt_member_messages','INSERT')
      or has_table_privilege('authenticated','public.pt_member_messages','UPDATE')
      or has_table_privilege('authenticated','public.pt_member_messages','DELETE')
-     or has_table_privilege('anon','public.pt_member_messages','SELECT') then
+     or has_table_privilege('anon','public.pt_member_messages','SELECT')
+     or has_table_privilege('anon','public.pt_member_messages','INSERT')
+     or has_table_privilege('anon','public.pt_member_messages','UPDATE')
+     or has_table_privilege('anon','public.pt_member_messages','DELETE') then
     raise exception 'Chat rows must be read-only to authenticated clients and unavailable to anon';
   end if;
 
@@ -490,6 +493,21 @@ begin
   ) then
     raise exception 'Read receipts must enforce authenticated identity, membership and PT assignment';
   end if;
+  if has_function_privilege('anon','public.owner_create_freeze_request(uuid,date,date,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.owner_create_freeze_request(uuid,date,date,text)','EXECUTE') then
+    raise exception 'Owner freeze request creation RPC must be authenticated-only';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_create_freeze_request'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+      and pg_get_functiondef(p.oid) like '%freeze_limit_days%'
+      and pg_get_functiondef(p.oid) like '%audit_log%'
+  ) then
+    raise exception 'Owner freeze request creation must enforce owner role, freeze limits and audit changes';
+  end if;
+
   if not exists (
     select 1 from pg_publication_tables
     where pubname='supabase_realtime'
