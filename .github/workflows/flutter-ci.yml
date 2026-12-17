@@ -84,6 +84,29 @@ jobs:
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
           manifest.write_text(content)
+          permissions = [
+              '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
+              '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
+              '    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />',
+              '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
+          ]
+          for permission in permissions:
+              name = permission.split('name="')[1].split('"')[0]
+              if name not in content:
+                  content = content.replace('<application', permission + '\n    <application', 1)
+          rationale_filter = '''
+                  <intent-filter>
+                      <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                  </intent-filter>
+          '''
+          if 'androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE' not in content:
+              content = content.replace('</activity>', rationale_filter + '\n        </activity>', 1)
+          manifest.write_text(content)
+          main_activity = next(Path('/tmp/h2hfitness/android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          kotlin = main_activity.read_text()
+          kotlin = kotlin.replace('import io.flutter.embedding.android.FlutterActivity', 'import io.flutter.embedding.android.FlutterFragmentActivity')
+          kotlin = kotlin.replace('FlutterActivity()', 'FlutterFragmentActivity()')
+          main_activity.write_text(kotlin)
           PY
 
       - name: Install dependencies
