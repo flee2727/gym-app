@@ -14,8 +14,25 @@ import 'health_activity_service.dart';
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
 
-class MemberGrowthHubScreen extends StatelessWidget {
+class MemberGrowthHubScreen extends StatefulWidget {
   const MemberGrowthHubScreen({super.key});
+
+  @override
+  State<MemberGrowthHubScreen> createState() => _MemberGrowthHubScreenState();
+}
+
+class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
+  late final Future<bool> _hasPtAssignment = _loadPtAssignment();
+
+  Future<bool> _loadPtAssignment() async {
+    final rows = await _client.from('pt_assignments')
+      .select('id')
+      .eq('member_id', _memberId)
+      .eq('staff_role', 'pt')
+      .eq('active', true)
+      .limit(1);
+    return rows.isNotEmpty;
+  }
 
   void _open(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -45,7 +62,17 @@ class MemberGrowthHubScreen extends StatelessWidget {
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
       _FeatureTile(icon: Icons.leaderboard_outlined, title: 'H2H Güç Ligi', subtitle: 'İsteğe bağlı, takma adla güç sıralaması', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
-      _FeatureTile(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'Genel antrenman ve alışkanlık desteği', onTap: () => _open(context, const SportsAssistantScreen())),
+      FutureBuilder<bool>(
+        future: _hasPtAssignment,
+        builder: (context, snapshot) => snapshot.data == true
+          ? _FeatureTile(
+              icon: Icons.auto_awesome,
+              title: 'PT AI spor asistanı',
+              subtitle: 'Sana atanmış PT programına göre antrenman desteği',
+              onTap: () => _open(context, const SportsAssistantScreen()),
+            )
+          : const SizedBox.shrink(),
+      ),
       _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma', subtitle: 'Yalnızca sana atanmış PT ile güvenli sohbet', onTap: () => _open(context, const PtMessagingScreen())),
       _FeatureTile(icon: Icons.card_membership, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
       _FeatureTile(icon: Icons.event_available_outlined, title: 'Ders ve randevu', subtitle: 'Grup dersleri ve PT randevuları', onTap: () => _open(context, const MemberCalendarScreen())),
