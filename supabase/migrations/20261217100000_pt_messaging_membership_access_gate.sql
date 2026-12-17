@@ -206,4 +206,80 @@ $$;
 revoke all on function public.send_pt_member_message(uuid, uuid, text) from public;
 grant execute on function public.send_pt_member_message(uuid, uuid, text) to authenticated;
 
+
+-- Read receipts are written only by a conversation participant. The function
+-- repeats the same active assignment and membership checks used for sending.
+create or replace function public.mark_pt_member_messages_read(
+  target_pt uuid,
+  target_member uuid
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  actor uuid := (select auth.uid());
+  actor_role public.app_role;
+  affected integer;
+begin
+  if actor is null then
+    raise exception 'Authentication required' using errcode='28000';
+  end if;
+  actor_role := public.current_app_role();
+
+  if actor_role = 'member'::public.app_role then
+    if target_member is distinct from actor
+      or not public.has_current_membership(actor)
+      or not exists (
+        select 1 from public.pt_assignments a
+        where a.member_id = actor
+          and a.staff_id = target_pt
+          and a.staff_role = 'pt'::public.app_role
+          and a.active
+      ) then
+      raise exception 'Conversation access denied' using errcode='42501';
+    end if;
+  elsif actor_role = 'pt'::public.app_role then
+    if target_pt is distinct from actor
+      or not public.has_active_assignment(
+        target_member, array['pt']::public.app_role[]
+      )
+      or not public.has_current_membership(target_member) then
+      raise exception 'Conversation access denied' using errcode='42501';
+    end if;
+  else
+    raise exception 'PT and member messaging only' using errcode='42501';
+  end if;
+
+  update public.pt_member_messages
+  set read_at = now()
+  where pt_id = target_pt
+    and member_id = target_member
+    and sender_id <> actor
+    and read_at is null;
+
+  get diagnostics affected = row_count;
+  return affected;
+end;
+$;
+revoke all on function public.mark_pt_member_messages_read(uuid, uuid) from public;
+grant execute on function public.mark_pt_member_messages_read(uuid, uuid) to authenticated;
+
+-- Enable live chat updates without creating or modifying objects in the
+-- protected realtime schema.
+do $
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'pt_member_messages'
+  ) then
+    alter publication supabase_realtime add table public.pt_member_messages;
+  end if;
+end;
+$;
+
 commit;
