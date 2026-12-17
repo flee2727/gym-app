@@ -550,7 +550,11 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
  }
 
  Future<List<Map<String, dynamic>>> _loadTodayLogs() async {
-  final uid = _client.auth.currentUser!.id;
+  // The screen can be mounted before authentication is available (for example,
+  // during app startup or in widget tests). In that state there are no
+  // member-specific logs to request.
+  final uid = _client.auth.currentUser?.id;
+  if (uid == null) return [];
   final now = DateTime.now();
   final start = DateTime(now.year, now.month, now.day).toUtc();
   final end = DateTime(now.year, now.month, now.day + 1).toUtc();
