@@ -158,10 +158,17 @@ class DailyActivityScreen extends StatefulWidget {
 }
 
 class _DailyActivityScreenState extends State<DailyActivityScreen> {
+  late Future<Map<String, int>> _activity;
   bool _healthConnected = false;
   bool _connecting = false;
   HealthActivitySummary? _healthSummary;
   String? _healthError;
+
+  @override
+  void initState() {
+    super.initState();
+    _activity = _load();
+  }
 
   Future<Map<String, int>> _load() async {
     final now = DateTime.now();
@@ -209,7 +216,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('GÜNLÜK AKTİVİTE')),
     body: FutureBuilder<Map<String, int>>(
-      future: _load(),
+      future: _activity,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const Center(child: Text('Günlük kayıtlar yüklenemedi.'));
