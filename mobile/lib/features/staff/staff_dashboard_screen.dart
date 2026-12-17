@@ -316,11 +316,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
           ]),
           const SizedBox(height: 18),
-          SizedBox(width: double.infinity, child: OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen())),
-            icon: const Icon(Icons.forum_outlined),
-            label: const Text('Salon topluluğu ve etkinlikler'),
-          )),
           if (_isPt) ...[
             const SizedBox(height: 14),
             FutureBuilder<Map<String, dynamic>?>(
