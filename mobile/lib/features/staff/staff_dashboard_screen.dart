@@ -99,13 +99,18 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const Center(child: Text('Öğrenci listesi yüklenemedi. Atamaları kontrol et.'));
         final students = snapshot.data ?? [];
-        if (students.isEmpty) return const Center(child: Text('Henüz kayıtlı üye bulunmuyor.'));
         return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
           const Text('PROFESYONEL PANEL', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
           const SizedBox(height: 6),
           Text(_isPt ? 'Salon Üyeleri' : 'Salon Üyeleri', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Text('${students.length} kayıtlı üye', style: const TextStyle(color: AppTheme.muted)),
+          if (students.isEmpty) const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Henüz aktif danışan ataması yok. Yeni atama yapıldığında üyelerin burada görünecek.'),
+            ),
+          ),
           const SizedBox(height: 18),
           if (_isPt) ...[
             Card(
