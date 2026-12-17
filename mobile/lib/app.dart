@@ -38,7 +38,7 @@ class _AppGate extends StatelessWidget {
       return const Scaffold(
         body: Center(child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text('Supabase bağlantısı ayarlanmamış. Uygulamayı SUPABASE_URL ve SUPABASE_ANON_KEY ile başlat.'),
+          child: Text('Supabase bağlantısı ayarlanmamış. Uygulamayı SUPABASE_URL ve SUPABASE_PUBLISHABLE_KEY ile başlat.'),
         )),
       );
     }
