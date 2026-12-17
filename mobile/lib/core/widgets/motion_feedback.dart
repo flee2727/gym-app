@@ -117,7 +117,7 @@ class _CelebrationLayerState extends State<_CelebrationLayer>
   Widget build(BuildContext context) => Positioned.fill(
     child: IgnorePointer(
       child: Material(
-        color: Colors.black.withValues(alpha: .24),
+        color: Colors.black.withOpacity(.24),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -142,7 +142,7 @@ class _CelebrationLayerState extends State<_CelebrationLayer>
                   decoration: BoxDecoration(
                     color: const Color(0xFF171A1C),
                     borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0xFFA6FF00).withValues(alpha: .55)),
+                    border: Border.all(color: const Color(0xFFA6FF00).withOpacity(.55)),
                     boxShadow: const [
                       BoxShadow(color: Color(0x55000000), blurRadius: 32, spreadRadius: 3),
                     ],
@@ -192,7 +192,7 @@ class _ConfettiPainter extends CustomPainter {
       final x = startX + drift;
       final y = -24 + fall + (i % 7) * 13;
       final opacity = (1 - progress * .8).clamp(0.0, 1.0);
-      paint.color = _colors[i % _colors.length].withValues(alpha: opacity);
+      paint.color = _colors[i % _colors.length].withOpacity(opacity);
       canvas.save();
       canvas.translate(x, y);
       canvas.rotate(seed + progress * 7);
