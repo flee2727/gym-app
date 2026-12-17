@@ -9,6 +9,7 @@ import 'member_calendar_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
 import 'pt_messaging_screen.dart';
+import 'health_activity_service.dart';
 
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
@@ -149,8 +150,18 @@ class DevelopmentCenterScreen extends StatelessWidget {
   );
 }
 
-class DailyActivityScreen extends StatelessWidget {
+class DailyActivityScreen extends StatefulWidget {
   const DailyActivityScreen({super.key});
+
+  @override
+  State<DailyActivityScreen> createState() => _DailyActivityScreenState();
+}
+
+class _DailyActivityScreenState extends State<DailyActivityScreen> {
+  bool _healthConnected = false;
+  bool _connecting = false;
+  HealthActivitySummary? _healthSummary;
+  String? _healthError;
 
   Future<Map<String, int>> _load() async {
     final now = DateTime.now();
@@ -165,6 +176,35 @@ class DailyActivityScreen extends StatelessWidget {
     return {'workouts': (results[0] as List).length, 'water': water, 'meals': (results[2] as List).length};
   }
 
+  Future<void> _connectHealth() async {
+    setState(() { _connecting = true; _healthError = null; });
+    try {
+      final granted = await HealthActivityService.instance.requestReadAccess();
+      if (!granted) {
+        setState(() => _healthError = 'Sağlık verisi izni verilmedi. İstersen daha sonra cihaz ayarlarından izin verebilirsin.');
+        return;
+      }
+      final summary = await HealthActivityService.instance.readToday();
+      if (mounted) setState(() { _healthConnected = true; _healthSummary = summary; });
+    } catch (_) {
+      if (mounted) setState(() => _healthError = 'Sağlık verileri okunamadı. Health Connect / Apple Sağlık erişimini ve cihaz desteğini kontrol et.');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
+  Future<void> _refreshHealth() async {
+    setState(() { _connecting = true; _healthError = null; });
+    try {
+      final summary = await HealthActivityService.instance.readToday();
+      if (mounted) setState(() => _healthSummary = summary);
+    } catch (_) {
+      if (mounted) setState(() => _healthError = 'Veriler yenilenemedi. İzinleri kontrol edip tekrar deneyebilirsin.');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('GÜNLÜK AKTİVİTE')),
@@ -175,14 +215,49 @@ class DailyActivityScreen extends StatelessWidget {
         if (snapshot.hasError) return const Center(child: Text('Günlük kayıtlar yüklenemedi.'));
         final data = snapshot.data ?? {};
         final water = data['water'] ?? 0;
+        final health = _healthSummary;
         return ListView(padding: const EdgeInsets.all(18), children: [
-          const Text('BUGÜN NELER YAPTIN?', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
-          const SizedBox(height: 12),
-          _ActivityMetric(icon: Icons.fitness_center, title: 'Antrenman seti', value: '${data['workouts'] ?? 0}', unit: 'kayıt'),
+          const Text('CİHAZ AKTİVİTESİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 10),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.health_and_safety_outlined, color: AppTheme.lime),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('Health Connect / Apple Sağlık', style: TextStyle(fontWeight: FontWeight.w900))),
+                if (_healthConnected) IconButton(onPressed: _connecting ? null : _refreshHealth, icon: const Icon(Icons.refresh)),
+              ]),
+              const SizedBox(height: 6),
+              if (health == null) ...[
+                const Text('Günlük adım, aktif kalori ve yürüme mesafeni cihazındaki sağlık uygulamasından görüntüle.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _connecting ? null : _connectHealth,
+                  icon: _connecting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.link),
+                  label: Text(_connecting ? 'Bağlanıyor…' : 'Sağlık uygulamasını bağla'),
+                ),
+              ] else ...[
+                _ActivityMetric(icon: Icons.directions_walk, title: 'Bugünkü adımlar', value: health.steps.toString(), unit: 'adım'),
+                _ActivityMetric(icon: Icons.local_fire_department_outlined, title: 'Aktif enerji', value: health.activeCalories.toStringAsFixed(0), unit: 'kcal'),
+                _ActivityMetric(icon: Icons.route_outlined, title: 'Yürüme mesafesi', value: (health.walkingDistanceMeters / 1000).toStringAsFixed(2), unit: 'km'),
+              ],
+              if (_healthError != null) Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_healthError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+              ),
+              const SizedBox(height: 6),
+              const Text('Veriler yalnızca izin verdiğinde cihazından okunur; H2HFITNESS sunucusuna aktarılmaz.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+            ]),
+          )),
+          const SizedBox(height: 18),
+          const Text('UYGULAMA KAYITLARIN', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 10),
+          _ActivityMetric(icon: Icons.fitness_center, title: 'Antrenman kaydı', value: '${data['workouts'] ?? 0}', unit: 'kayıt'),
           _ActivityMetric(icon: Icons.restaurant, title: 'Öğün kaydı', value: '${data['meals'] ?? 0}', unit: 'öğün'),
           _ActivityMetric(icon: Icons.water_drop, title: 'Su takibi', value: water >= 1000 ? (water / 1000).toStringAsFixed(1) : '$water', unit: water >= 1000 ? 'litre' : 'ml'),
           const SizedBox(height: 12),
-          const Text('Bu özet yalnızca uygulamaya kaydettiğin aktiviteleri gösterir.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+          const Text('Cihaz verileri yaklaşık değerler olabilir; cihaz ve kaynak uygulamaya göre değişebilir.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
         ]);
       },
     ),
