@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/role_navigation_bar.dart';
+import '../../core/widgets/motion_feedback.dart';
 import '../member/member_notifications_screen.dart';
 import 'owner_ai_assistant_screen.dart';
 import 'owner_members_screen.dart';
@@ -20,6 +21,15 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<int> _memberCount;
   late Future<int?> _occupancy;
   int _currentIndex = 0;
+  bool _pageVisible = true;
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    setState(() { _pageVisible = false; _currentIndex = index; });
+    Future<void>.delayed(const Duration(milliseconds: 55), () {
+      if (mounted) setState(() => _pageVisible = true);
+    });
+  }
 
   @override
   void initState() {
@@ -58,7 +68,17 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           IconButton(onPressed: () => Supabase.instance.client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
         ],
       ) : null,
-      body: IndexedStack(index: _currentIndex, children: pages),
+      body: AnimatedOpacity(
+        opacity: _pageVisible ? 1 : 0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: AnimatedSlide(
+          offset: _pageVisible ? Offset.zero : const Offset(0, .018),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          child: IndexedStack(index: _currentIndex, children: pages),
+        ),
+      ),
       bottomNavigationBar: RoleNavigationBar(
         currentIndex: _currentIndex,
         destinations: const [
@@ -68,7 +88,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           NavigationDestination(icon: Icon(Icons.badge_outlined), selectedIcon: Icon(Icons.badge), label: 'Personel'),
           NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'İşlemler'),
         ],
-        onSelected: (index) => setState(() => _currentIndex = index),
+        onSelected: _selectTab,
       ),
     );
   }
@@ -81,19 +101,19 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       Text('Salonun genel durumu', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
       const SizedBox(height: 16),
       Row(children: [
-        Expanded(child: _metric('Toplam üye', _memberCount, Icons.groups_2)),
+        Expanded(child: AnimatedEntrance(delay: const Duration(milliseconds: 80), child: _metric('Toplam üye', _memberCount, Icons.groups_2))),
         const SizedBox(width: 10),
-        Expanded(child: _metric('Anlık doluluk', _occupancy, Icons.directions_walk, suffix: '%')),
+        Expanded(child: AnimatedEntrance(delay: const Duration(milliseconds: 150), child: _metric('Anlık doluluk', _occupancy, Icons.directions_walk, suffix: '%'))),
       ]),
       const SizedBox(height: 18),
       _sectionTitle('YÖNETİM ALANLARI'),
       const SizedBox(height: 9),
-      _action(Icons.people_alt_outlined, 'Üye yönetimi', 'Tüm üyeleri ara, filtrele ve üyelik durumlarını incele', () => setState(() => _currentIndex = 1)),
-      _action(Icons.calendar_month_outlined, 'Ders ve programlar', 'Grup dersleri, saatler ve kontenjanlar', () => setState(() => _currentIndex = 2)),
-      _action(Icons.badge_outlined, 'Personel yönetimi', 'Personel hesapları, görevler ve danışan atamaları', () => setState(() => _currentIndex = 3)),
-      _action(Icons.tune, 'Salon işlemleri', 'Duyurular, talepler, vardiyalar ve salon ayarları', () => setState(() => _currentIndex = 4)),
+      AnimatedEntrance(delay: const Duration(milliseconds: 190), child: _action(Icons.people_alt_outlined, 'Üye yönetimi', 'Tüm üyeleri ara, filtrele ve üyelik durumlarını incele', () => _selectTab(1))),
+      AnimatedEntrance(delay: const Duration(milliseconds: 250), child: _action(Icons.calendar_month_outlined, 'Ders ve programlar', 'Grup dersleri, saatler ve kontenjanlar', () => _selectTab(2))),
+      AnimatedEntrance(delay: const Duration(milliseconds: 310), child: _action(Icons.badge_outlined, 'Personel yönetimi', 'Personel hesapları, görevler ve danışan atamaları', () => _selectTab(3))),
+      AnimatedEntrance(delay: const Duration(milliseconds: 370), child: _action(Icons.tune, 'Salon işlemleri', 'Duyurular, talepler, vardiyalar ve salon ayarları', () => _selectTab(4))),
       const SizedBox(height: 16),
-      Card(
+      AnimatedEntrance(delay: const Duration(milliseconds: 430), child: Card(
         child: ListTile(
           contentPadding: const EdgeInsets.all(14),
           leading: const CircleAvatar(backgroundColor: AppTheme.accentSoft, child: Icon(Icons.auto_awesome, color: AppTheme.lime)),
@@ -102,9 +122,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerAiAssistantScreen())),
         ),
-      ),
+      )),
       const SizedBox(height: 10),
-      Card(
+      AnimatedEntrance(delay: const Duration(milliseconds: 490), child: Card(
         child: ListTile(
           leading: const Icon(Icons.card_membership, color: AppTheme.lime),
           title: const Text('Üyelik ve paketler', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -112,7 +132,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen())),
         ),
-      ),
+      )),
     ],
   );
 
