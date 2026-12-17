@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/access/role_access.dart';
 import 'auth_providers.dart';
+import '../member/member_sport_features_screen.dart';
+import '../demo/demo_mode_screen.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -16,8 +19,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false, _busy = false;
-  String _selectedWorkspace = 'member';
+  final _gymName = TextEditingController();
+  final _gymAddress = TextEditingController();
+  final _gymPhone = TextEditingController();
+  final _registrationNumber = TextEditingController();
+  bool _register = false, _busy = false, _ownerApply = false;
+  bool _staffLogin = false;
   String? _error;
 
   @override
@@ -25,6 +32,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _gymName.dispose();
+    _gymAddress.dispose();
+    _gymPhone.dispose();
+    _registrationNumber.dispose();
     super.dispose();
   }
 
@@ -33,7 +44,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() { _busy = true; _error = null; });
     try {
       final auth = ref.read(authRepositoryProvider);
-      if (_register) {
+      if (_ownerApply) {
+        await Supabase.instance.client.rpc('submit_owner_application', params: {
+          'applicant_name': _name.text.trim(),
+          'applicant_email': _email.text.trim().toLowerCase(),
+          'requested_gym_name': _gymName.text.trim(),
+          'requested_gym_address': _gymAddress.text.trim(),
+          'requested_gym_phone': _gymPhone.text.trim(),
+          'registration_number': _registrationNumber.text.trim(),
+        });
+        if (mounted) setState(() {
+          _error = 'Başvurun alındı. İnceleme sürecinde aynı e-posta ile normal hesap oluşturup e-postanı doğrula. Onaydan sonra salon sahibi yetkin açılacak.';
+          _ownerApply = false;
+        });
+      } else if (_register) {
         final confirmed = await auth.signUp(fullName: _name.text, email: _email.text, password: _password.text);
         if (mounted && !confirmed) setState(() => _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
       } else {
@@ -42,8 +66,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           final profile = await Supabase.instance.client.from('profiles')
               .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
           final actualRole = profile?['role'] as String?;
-          if (actualRole != _selectedWorkspace) {
-            throw StateError('Bu hesap seçilen çalışma alanına ait değil. Hesabının doğru alanını seç.');
+          if (!isSupportedAppRole(actualRole)) {
+            throw StateError('Hesap yetkisi doğrulanamadı. Salon yöneticisiyle iletişime geç.');
+          }
+          final isStaffRole = isStaffAppRole(actualRole);
+          if (_staffLogin != isStaffRole) {
+            throw StateError('Giriş türü hesap yetkinle eşleşmiyor. Doğru giriş ekranını kullan.');
           }
         } catch (_) {
           await auth.signOut();
@@ -59,7 +87,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   String _friendlyError(Object e) {
     final s = e.toString().toLowerCase();
-    if (s.contains('bu hesap seçilen çalışma alanına ait değil')) return 'Bu hesap seçilen çalışma alanına ait değil. Doğru rolü seçerek tekrar giriş yap.';
+    if (s.contains('giriş türü hesap yetkinle eşleşmiyor')) return 'Bu hesap bu giriş türüne yetkili değil. Üye veya Personel Girişi ekranını doğru seç.';
     if (s.contains('invalid login credentials')) return 'E-posta veya şifre hatalı.';
     if (s.contains('user already registered')) return 'Bu e-posta zaten kayıtlı.';
     if (s.contains('password should be')) return 'Şifre en az 8 karakter olmalı.';
@@ -79,7 +107,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF142139), AppTheme.navy, Color(0xFF080D17)],
+          colors: [Color(0xFF292929), AppTheme.navy, Color(0xFF000000)],
         ),
       ),
       child: SafeArea(
@@ -96,9 +124,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       width: 124, height: 124,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.lime,
-                        borderRadius: BorderRadius.circular(34),
-                        boxShadow: [BoxShadow(color: AppTheme.lime.withValues(alpha: .18), blurRadius: 38, spreadRadius: 2)],
+                        color: const Color(0xFFF7F7F7),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFFFFFFF), width: 3),
+                        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, spreadRadius: 1, offset: Offset(0, 10))],
                       ),
                       child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
                     ),
@@ -115,42 +144,40 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.panel.withValues(alpha: .96),
                       borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: const Color(0xFF2B3B55)),
+                      border: Border.all(color: AppTheme.surfaceBorder),
                       boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 28, offset: Offset(0, 12))],
                     ),
                     child: Form(
                       key: _formKey,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text(_register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
+                        Text(_ownerApply ? 'Salon sahibi başvurusu' : _register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
                           style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
-                        Text(_register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
+                        Text(_ownerApply ? 'H2H FITNESS salonunun yönetimini üstlenmek için başvurunu gönder.' : _register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
                           style: const TextStyle(color: AppTheme.muted, height: 1.4)),
                         const SizedBox(height: 18),
-                        if (!_register) ...[
-                          const Text('ÇALIŞMA ALANINI SEÇ', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: const [
-                              _WorkspaceOption(value: 'member', label: 'Üye', icon: Icons.person_outline),
-                              _WorkspaceOption(value: 'pt', label: 'PT', icon: Icons.fitness_center),
-                              _WorkspaceOption(value: 'dietitian', label: 'Diyetisyen', icon: Icons.restaurant_menu),
-                              _WorkspaceOption(value: 'owner', label: 'Yönetici', icon: Icons.dashboard_outlined),
-                              _WorkspaceOption(value: 'reception', label: 'Resepsiyon', icon: Icons.qr_code_scanner),
-                            ].map((option) => ChoiceChip(
-                              avatar: Icon(option.icon, size: 16),
-                              label: Text(option.label),
-                              selected: _selectedWorkspace == option.value,
-                              onSelected: _busy ? null : (_) => setState(() => _selectedWorkspace = option.value),
-                            )).toList(),
+                        if (!_register && !_ownerApply) ...[
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Üye Girişi')),
+                              ButtonSegment(value: true, icon: Icon(Icons.badge_outlined), label: Text('Personel Girişi')),
+                            ],
+                            selected: {_staffLogin},
+                            onSelectionChanged: _busy ? null : (values) => setState(() {
+                              _staffLogin = values.first;
+                              _error = null;
+                            }),
                           ),
-                          const SizedBox(height: 6),
-                          const Text('Yetkiler hesabındaki rol ile doğrulanır.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+                          const SizedBox(height: 8),
+                          Text(
+                            _staffLogin
+                              ? 'Personel hesabı salon sahibi tarafından yetkilendirilmiş olmalıdır.'
+                              : 'Üye hesabınla giriş yap veya yeni üyelik oluştur.',
+                            style: const TextStyle(color: AppTheme.muted, fontSize: 11),
+                          ),
                           const SizedBox(height: 12),
                         ],
-                        if (_register) ...[
+                        if (_register || _ownerApply) ...[
                           TextFormField(controller: _name, textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(labelText: 'Ad soyad', prefixIcon: Icon(Icons.person_outline)),
                             validator: (v) => (v == null || v.trim().length < 2) ? 'Ad soyad gir.' : null),
@@ -159,10 +186,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
                           decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.mail_outline)),
                           validator: (v) => (v == null || !v.contains('@')) ? 'Geçerli e-posta gir.' : null),
-                        const SizedBox(height: 13),
-                        TextFormField(controller: _password, obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
-                          validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
+                        if (_ownerApply) ...[
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _gymName,
+                            decoration: const InputDecoration(labelText: 'Salonun adı', prefixIcon: Icon(Icons.fitness_center)),
+                            validator: (v) => (v == null || v.trim().length < 2) ? 'Salon adını gir.' : null),
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _gymAddress, maxLines: 2,
+                            decoration: const InputDecoration(labelText: 'Salonun açık adresi', prefixIcon: Icon(Icons.location_on_outlined)),
+                            validator: (v) => (v == null || v.trim().length < 8) ? 'Açık adresi gir.' : null),
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _gymPhone, keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(labelText: 'Salon telefonu', prefixIcon: Icon(Icons.phone_outlined)),
+                            validator: (v) => (v == null || v.trim().length < 7) ? 'Salon telefonunu gir.' : null),
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _registrationNumber,
+                            decoration: const InputDecoration(labelText: 'Vergi / işletme kayıt numarası (isteğe bağlı)', prefixIcon: Icon(Icons.assignment_outlined))),
+                          const SizedBox(height: 8),
+                          const Text('Başvuru onaylanmadan hiçbir hesaba salon sahibi yetkisi verilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
+                        ] else ...[
+                          const SizedBox(height: 13),
+                          TextFormField(controller: _password, obscureText: true,
+                            decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
+                            validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 14),
                           Container(
@@ -175,14 +222,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         FilledButton(
                           onPressed: _busy ? null : _submit,
                           child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.navy))
-                            : Text(_register ? 'HESAP OLUŞTUR' : 'GİRİŞ YAP'),
+                            : Text(_ownerApply ? 'BAŞVURU GÖNDER' : _register ? 'HESAP OLUŞTUR' : 'GİRİŞ YAP'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
-                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),
+                          onPressed: _busy || _staffLogin || _ownerApply ? null : () => setState(() { _register = !_register; _error = null; }),
+                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : (_staffLogin ? 'Personel hesapları salon sahibi tarafından açılır' : 'Hesabın yok mu? Kayıt ol')),
                         ),
-                        if (!_register)
+                        if (!_register && !_ownerApply)
                           Center(child: TextButton(
                             onPressed: _busy ? null : () async {
                               if (_email.text.trim().isEmpty) { setState(() => _error = 'Önce e-posta adresini yaz.'); return; }
@@ -198,10 +245,59 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             },
                             child: const Text('Şifremi unuttum'),
                           )),
+                        if (!_register && !_ownerApply && !_staffLogin)
+                          Center(child: TextButton.icon(
+                            onPressed: _busy ? null : () => setState(() {
+                              _ownerApply = true;
+                              _error = null;
+                            }),
+                            icon: const Icon(Icons.storefront_outlined),
+                            label: const Text('Salon sahibi başvurusu yap'),
+                          )),
+                        if (_ownerApply)
+                          Center(child: TextButton(
+                            onPressed: _busy ? null : () => setState(() {
+                              _ownerApply = false;
+                              _error = null;
+                            }),
+                            child: const Text('Giriş ekranına dön'),
+                          )),
                       ]),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const DemoModeScreen()),
+                    ),
+                    icon: const Icon(Icons.play_circle_outline),
+                    label: const Text('DEMO MODUNU DENE'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.white,
+                      side: const BorderSide(color: AppTheme.surfaceBorder),
+                      minimumSize: const Size.fromHeight(52),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text('HESAP AÇMADAN KEŞFET',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.lime, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                  const SizedBox(height: 6),
+                  Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovementLibraryScreen())),
+                      icon: const Icon(Icons.accessibility_new),
+                      label: const Text('Hareket kütüphanesi'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyTipsScreen())),
+                      icon: const Icon(Icons.lightbulb_outline),
+                      label: const Text('Günlük öneriler'),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
                   const Text('H2HFİTNESS  •  ANTRENMANIN YENİ MERKEZİ',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppTheme.muted, fontSize: 10, letterSpacing: 1.1)),
@@ -216,9 +312,3 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 }
 
 
-class _WorkspaceOption {
-  const _WorkspaceOption({required this.value, required this.label, required this.icon});
-  final String value;
-  final String label;
-  final IconData icon;
-}

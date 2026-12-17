@@ -9,6 +9,8 @@ import 'app.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 
+// Kept for the app lifetime so the auth deep-link listener stays subscribed.
+// ignore: unused_element
 StreamSubscription<Uri>? _deepLinkSubscription;
 
 bool _isPasswordRecoveryLink(Uri uri) {

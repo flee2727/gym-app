@@ -7,12 +7,32 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'member_calendar_screen.dart';
 import 'member_nutrition_screen.dart';
+import 'member_strength_league_screen.dart';
+import 'pt_messaging_screen.dart';
+import 'health_activity_service.dart';
 
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
 
-class MemberGrowthHubScreen extends StatelessWidget {
+class MemberGrowthHubScreen extends StatefulWidget {
   const MemberGrowthHubScreen({super.key});
+
+  @override
+  State<MemberGrowthHubScreen> createState() => _MemberGrowthHubScreenState();
+}
+
+class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
+  late final Future<bool> _hasPtAssignment = _loadPtAssignment();
+
+  Future<bool> _loadPtAssignment() async {
+    final rows = await _client.from('pt_assignments')
+      .select('id')
+      .eq('member_id', _memberId)
+      .eq('staff_role', 'pt')
+      .eq('active', true)
+      .limit(1);
+    return rows.isNotEmpty;
+  }
 
   void _open(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -40,8 +60,20 @@ class MemberGrowthHubScreen extends StatelessWidget {
       const SizedBox(height: 18),
       _FeatureTile(icon: Icons.insights, title: 'Gelişim raporlarım', subtitle: 'Ölçümler ve antrenman geçmişi', onTap: () => _open(context, const DevelopmentCenterScreen())),
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
+      _FeatureTile(icon: Icons.leaderboard_outlined, title: 'H2H Güç Ligi', subtitle: 'İsteğe bağlı, takma adla güç sıralaması', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
-      _FeatureTile(icon: Icons.auto_awesome, title: 'AI spor asistanı', subtitle: 'Genel antrenman ve alışkanlık desteği', onTap: () => _open(context, const SportsAssistantScreen())),
+      FutureBuilder<bool>(
+        future: _hasPtAssignment,
+        builder: (context, snapshot) => snapshot.data == true
+          ? _FeatureTile(
+              icon: Icons.auto_awesome,
+              title: 'PT AI spor asistanı',
+              subtitle: 'Sana atanmış PT programına göre antrenman desteği',
+              onTap: () => _open(context, const SportsAssistantScreen()),
+            )
+          : const SizedBox.shrink(),
+      ),
+      _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma', subtitle: 'Yalnızca sana atanmış PT ile güvenli sohbet', onTap: () => _open(context, const PtMessagingScreen())),
       _FeatureTile(icon: Icons.card_membership, title: 'Dijital üyelik kartım', subtitle: 'Üyelik durumu ve geçici QR kod', onTap: () => _open(context, const DigitalMembershipCardScreen())),
       _FeatureTile(icon: Icons.event_available_outlined, title: 'Ders ve randevu', subtitle: 'Grup dersleri ve PT randevuları', onTap: () => _open(context, const MemberCalendarScreen())),
       _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim', subtitle: 'Öğün ve su kayıtları', onTap: () => _open(context, const MemberNutritionScreen())),
@@ -145,8 +177,25 @@ class DevelopmentCenterScreen extends StatelessWidget {
   );
 }
 
-class DailyActivityScreen extends StatelessWidget {
+class DailyActivityScreen extends StatefulWidget {
   const DailyActivityScreen({super.key});
+
+  @override
+  State<DailyActivityScreen> createState() => _DailyActivityScreenState();
+}
+
+class _DailyActivityScreenState extends State<DailyActivityScreen> {
+  late Future<Map<String, int>> _activity;
+  bool _healthConnected = false;
+  bool _connecting = false;
+  HealthActivitySummary? _healthSummary;
+  String? _healthError;
+
+  @override
+  void initState() {
+    super.initState();
+    _activity = _load();
+  }
 
   Future<Map<String, int>> _load() async {
     final now = DateTime.now();
@@ -161,24 +210,88 @@ class DailyActivityScreen extends StatelessWidget {
     return {'workouts': (results[0] as List).length, 'water': water, 'meals': (results[2] as List).length};
   }
 
+  Future<void> _connectHealth() async {
+    setState(() { _connecting = true; _healthError = null; });
+    try {
+      final granted = await HealthActivityService.instance.requestReadAccess();
+      if (!granted) {
+        setState(() => _healthError = 'Sağlık verisi izni verilmedi. İstersen daha sonra cihaz ayarlarından izin verebilirsin.');
+        return;
+      }
+      final summary = await HealthActivityService.instance.readToday();
+      if (mounted) setState(() { _healthConnected = true; _healthSummary = summary; });
+    } catch (_) {
+      if (mounted) setState(() => _healthError = 'Sağlık verileri okunamadı. Health Connect / Apple Sağlık erişimini ve cihaz desteğini kontrol et.');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
+  Future<void> _refreshHealth() async {
+    setState(() { _connecting = true; _healthError = null; });
+    try {
+      final summary = await HealthActivityService.instance.readToday();
+      if (mounted) setState(() => _healthSummary = summary);
+    } catch (_) {
+      if (mounted) setState(() => _healthError = 'Veriler yenilenemedi. İzinleri kontrol edip tekrar deneyebilirsin.');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('GÜNLÜK AKTİVİTE')),
     body: FutureBuilder<Map<String, int>>(
-      future: _load(),
+      future: _activity,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const Center(child: Text('Günlük kayıtlar yüklenemedi.'));
         final data = snapshot.data ?? {};
         final water = data['water'] ?? 0;
+        final health = _healthSummary;
         return ListView(padding: const EdgeInsets.all(18), children: [
-          const Text('BUGÜN NELER YAPTIN?', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
-          const SizedBox(height: 12),
-          _ActivityMetric(icon: Icons.fitness_center, title: 'Antrenman seti', value: '${data['workouts'] ?? 0}', unit: 'kayıt'),
+          const Text('CİHAZ AKTİVİTESİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 10),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.health_and_safety_outlined, color: AppTheme.lime),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('Health Connect / Apple Sağlık', style: TextStyle(fontWeight: FontWeight.w900))),
+                if (_healthConnected) IconButton(onPressed: _connecting ? null : _refreshHealth, icon: const Icon(Icons.refresh)),
+              ]),
+              const SizedBox(height: 6),
+              if (health == null) ...[
+                const Text('Günlük adım, aktif kalori ve yürüme mesafeni cihazındaki sağlık uygulamasından görüntüle.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _connecting ? null : _connectHealth,
+                  icon: _connecting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.link),
+                  label: Text(_connecting ? 'Bağlanıyor…' : 'Sağlık uygulamasını bağla'),
+                ),
+              ] else ...[
+                _ActivityMetric(icon: Icons.directions_walk, title: 'Bugünkü adımlar', value: health.steps.toString(), unit: 'adım'),
+                _ActivityMetric(icon: Icons.local_fire_department_outlined, title: 'Aktif enerji', value: health.activeCalories.toStringAsFixed(0), unit: 'kcal'),
+                _ActivityMetric(icon: Icons.route_outlined, title: 'Yürüme mesafesi', value: (health.walkingDistanceMeters / 1000).toStringAsFixed(2), unit: 'km'),
+              ],
+              if (_healthError != null) Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_healthError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+              ),
+              const SizedBox(height: 6),
+              const Text('Veriler yalnızca izin verdiğinde cihazından okunur; H2HFITNESS sunucusuna aktarılmaz.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+            ]),
+          )),
+          const SizedBox(height: 18),
+          const Text('UYGULAMA KAYITLARIN', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 10),
+          _ActivityMetric(icon: Icons.fitness_center, title: 'Antrenman kaydı', value: '${data['workouts'] ?? 0}', unit: 'kayıt'),
           _ActivityMetric(icon: Icons.restaurant, title: 'Öğün kaydı', value: '${data['meals'] ?? 0}', unit: 'öğün'),
           _ActivityMetric(icon: Icons.water_drop, title: 'Su takibi', value: water >= 1000 ? (water / 1000).toStringAsFixed(1) : '$water', unit: water >= 1000 ? 'litre' : 'ml'),
           const SizedBox(height: 12),
-          const Text('Bu özet yalnızca uygulamaya kaydettiğin aktiviteleri gösterir.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+          const Text('Cihaz verileri yaklaşık değerler olabilir; cihaz ve kaynak uygulamaya göre değişebilir.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
         ]);
       },
     ),
@@ -366,66 +479,84 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
 }
 
 class SportsAssistantScreen extends StatefulWidget {
-  const SportsAssistantScreen({super.key});
-  @override
-  State<SportsAssistantScreen> createState() => _SportsAssistantScreenState();
+ const SportsAssistantScreen({super.key});
+ @override State<SportsAssistantScreen> createState()=>_SportsAssistantScreenState();
 }
-
-class _SportsAssistantScreenState extends State<SportsAssistantScreen> {
-  final _message = TextEditingController();
-  bool _busy = false;
-  String? _answer;
-  String? _error;
-
-  @override
-  void dispose() { _message.dispose(); super.dispose(); }
-
-  Future<void> _ask() async {
-    final prompt = _message.text.trim();
-    if (prompt.isEmpty || prompt.length > 1200) {
-      setState(() => _error = 'Mesajını yaz (en fazla 1200 karakter).');
-      return;
-    }
-    setState(() { _busy = true; _error = null; _answer = null; });
-    try {
-      final response = await _client.functions.invoke('sports-assistant', body: {'message': prompt});
-      final data = response.data;
-      if (response.status != 200 || data is! Map || data['answer'] is! String) {
-        throw StateError(data is Map ? (data['error']?.toString() ?? 'Asistan şu anda kullanılamıyor.') : 'Asistan şu anda kullanılamıyor.');
-      }
-      if (mounted) setState(() => _answer = data['answer'] as String);
-    } catch (error) {
-      if (mounted) setState(() => _error = error is StateError
-          ? error.message.toString()
-          : 'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('AI SPOR ASİSTANI')),
-    body: ListView(padding: const EdgeInsets.all(18), children: [
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.surfaceBorder)),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.auto_awesome, color: AppTheme.lime, size: 30),
-          SizedBox(height: 10),
-          Text('Antrenman yolculuğunda yanında.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          SizedBox(height: 6),
-          Text('Genel egzersiz bilgisi, alışkanlık oluşturma ve antrenman planını anlama konularında yardımcı olur. Sağlık teşhisi veya tedavi önerisi vermez.', style: TextStyle(color: AppTheme.muted)),
-        ]),
-      ),
-      const SizedBox(height: 16),
-      TextField(controller: _message, maxLength: 1200, maxLines: 4, decoration: const InputDecoration(hintText: 'Örneğin: Antrenman öncesi ısınmayı nasıl planlayabilirim?')),
-      const SizedBox(height: 10),
-      const Text('Lütfen buraya sağlık raporu, tanı veya özel nitelikli sağlık bilgisi yazma.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
-      const SizedBox(height: 12),
-      FilledButton.icon(onPressed: _busy ? null : _ask, icon: const Icon(Icons.send), label: Text(_busy ? 'Yanıt hazırlanıyor…' : 'ASİSTANA SOR')),
-      if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: AppTheme.danger))),
-      if (_answer != null) Card(margin: const EdgeInsets.only(top: 16), child: Padding(padding: const EdgeInsets.all(18), child: SelectableText(_answer!, style: const TextStyle(height: 1.5)))),
-    ]),
-  );
+class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
+ final _message=TextEditingController();final List<Map<String,String>> _conversation=[];bool _busy=false;String? _error;
+ @override void dispose(){_message.dispose();super.dispose();}
+ Future<void> _ask([String? suggested])async{
+  final prompt=(suggested??_message.text).trim();
+  if(prompt.isEmpty||prompt.length>1200){setState(()=>_error='Mesajını yaz (en fazla 1200 karakter).');return;}
+  setState((){_busy=true;_error=null;_conversation.add({'role':'user','text':prompt});_message.clear();});
+  try{final response=await _client.functions.invoke('sports-assistant',body:{'message':prompt});final data=response.data;
+   if(response.status!=200||data is! Map||data['answer'] is! String)throw StateError(data is Map?(data['error']?.toString()??'Asistan şu anda kullanılamıyor.'):'Asistan şu anda kullanılamıyor.');
+   if(mounted)setState(()=>_conversation.add({'role':'assistant','text':data['answer'] as String}));
+  }catch(error){if(mounted)setState(()=>_error=error is StateError?error.message.toString():'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.');}
+  finally{if(mounted)setState(()=>_busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('H2H AI ASİSTAN')),body:Column(children:[
+  Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,14,18,18),children:[
+   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF29445A),Color(0xFF111D2C)]),borderRadius:BorderRadius.circular(22)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Icon(Icons.auto_awesome,color:AppTheme.lime,size:28),SizedBox(height:10),Text('Antrenman yolculuğunda akıllı yardımcın.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),SizedBox(height:6),
+    Text('Programındaki hareketleri anlamana, ısınma ve dinlenme alışkanlıklarına, dengeli beslenme hakkında genel bilgi edinmene yardımcı olur.',style:TextStyle(color:Colors.white70,height:1.4,fontSize:12)),
+   ])),
+   if(_conversation.isEmpty)...[
+    const SizedBox(height:18),const Text('NEREDEN BAŞLAYALIM?',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,fontSize:11,letterSpacing:1.2)),
+    ...['Antrenman öncesi nasıl ısınmalıyım?','Programımdaki hareketleri nasıl doğru öğrenebilirim?','Dinlenme gününde neler yapabilirim?','Dengeli beslenme için temel öneriler verir misin?'].map((q)=>Align(alignment:Alignment.centerLeft,child:ActionChip(avatar:const Icon(Icons.chat_bubble_outline,size:16),label:Text(q),onPressed:_busy?null:()=>_ask(q)))),
+   ],
+   ..._conversation.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.84),margin:const EdgeInsets.only(top:12),padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:m['role']=='user'?AppTheme.accentSoft:AppTheme.panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppTheme.surfaceBorder)),child:Text(m['text']??'',style:const TextStyle(height:1.45))))),
+   if(_busy)const Padding(padding:EdgeInsets.all(14),child:Row(children:[SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),SizedBox(width:10),Text('Asistan yanıt hazırlıyor…',style:TextStyle(color:AppTheme.muted))])),
+   if(_error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(_error!,style:const TextStyle(color:AppTheme.danger))),
+   const SizedBox(height:12),const Text('AI genel bilgilendirme sunar; teşhis, tedavi veya kişisel sağlık önerisi vermez. Sağlık raporu veya özel sağlık bilgisi paylaşma.',style:TextStyle(color:AppTheme.muted,fontSize:11,height:1.4)),
+  ])),
+  SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(14,8,14,12),child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+   Expanded(child:TextField(controller:_message,maxLength:1200,minLines:1,maxLines:4,decoration:const InputDecoration(hintText:'Asistanına bir şey sor…',counterText:''),onSubmitted:_busy?null:(_)=>_ask())),
+   const SizedBox(width:8),IconButton.filled(onPressed:_busy?null:()=>_ask(),icon:const Icon(Icons.send_rounded),tooltip:'Gönder'),
+  ]))),
+ ]));
+}
+class MovementLibraryScreen extends StatelessWidget {
+ const MovementLibraryScreen({super.key});
+ static const movements=[
+  ('Squat','Ön bacak • Kalça','Ayaklarını dengeli yerleştir, kontrollü çömel ve gövdeni dengede tut.'),
+  ('Şınav','Göğüs • Arka kol • Omuz','Eller omuz hizasında, gövde dengeli; hareketi kontrollü aralıkta yap.'),
+  ('Lat pulldown','Sırt • Ön kol','Barı göğsünün üst bölümüne doğru kontrollü çek; omuzlarını yükseltme.'),
+  ('Shoulder press','Omuz • Arka kol','Ağırlıkları rahat aralıkta yukarı it; belini aşırı çukurlaştırma.'),
+  ('Glute bridge','Kalça • Arka bacak','Sırtüstü, dizler bükülü; kalçanı kontrollü kaldırıp indir.'),
+  ('Plank','Karın • Gövde stabilizasyonu','Dirseklerini omuzlarının altına yerleştir; nefesini tutmadan dengeni koru.'),
+  ('Biceps curl','Ön kol','Dirseklerini gövdene yakın tutarak ağırlığı sallamadan kaldırıp indir.'),
+  ('Calf raise','Baldır','Destek alarak topuklarını kontrollü yükseltip indir.'),
+  ('Seated row','Sırt • Ön kol','Göğsünü açık tut, dirseklerini geriye çek ve yavaşça başlangıca dön.'),
+  ('Romanian deadlift','Arka bacak • Kalça','Dizlerini hafif bük; kalçanı geriye göndererek hareketi kontrollü uygula.'),
+ ];
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('HAREKET KÜTÜPHANESİ')),body:ListView(padding:const EdgeInsets.all(18),children:[
+  const Text('Hangi hareket nereyi çalıştırır?',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900)),
+  const SizedBox(height:6),const Text('Başlangıç için temel hareket rehberi. Genel eğitim bilgisidir; sana özel program yerine geçmez.',style:TextStyle(color:AppTheme.muted,height:1.4)),
+  const SizedBox(height:16),
+  ...movements.map((m)=>Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppTheme.panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppTheme.surfaceBorder)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Row(children:[const Icon(Icons.fitness_center,color:AppTheme.lime),const SizedBox(width:10),Expanded(child:Text(m.$1,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900)))]),
+   const SizedBox(height:7),Text(m.$2,style:const TextStyle(color:AppTheme.lime,fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(height:6),Text(m.$3,style:const TextStyle(color:AppTheme.muted,height:1.4,fontSize:12)),
+  ]))),
+  const Text('İlk kez denediğin hareketlerde salon eğitmeninden gösterim iste. Ağrı veya baş dönmesi olursa dur.',style:TextStyle(color:AppTheme.muted,fontSize:12,height:1.4)),
+ ]));
+}
+class DailyTipsScreen extends StatelessWidget {
+ const DailyTipsScreen({super.key});
+ static const tips=[
+  ('Isınma','Başlamadan önce rahat tempolu yürüyüş veya hafif eklem hareketleriyle hazırlan.','Hareketleri zorlamadan yap.'),
+  ('Teknik','Yeni bir hareketi öğrenirken önce hareketin şeklini kavra.','Eğitmenden gösterim iste.'),
+  ('Dinlenme','Antrenman aralarında nefesini toparlamak için kendine zaman tanı.','Dinlenmek antrenmanın parçasıdır.'),
+  ('Su','Gün boyunca susadığında su içmeyi hatırla.','Kendini zorlayarak belirli bir miktara ulaşmaya çalışma.'),
+  ('Düzen','Sevdiğin hareketleri seçip sürdürülebilir bir rutin oluştur.','Her gün yoğun antrenman yapmak gerekmez.'),
+  ('Beslenme','Öğünlerinde çeşitliliği önemse; özel diyet gerekiyorsa uzman desteği al.','Kısıtlayıcı diyetlere yönelme.'),
+ ];
+ @override Widget build(BuildContext context){final tip=tips[DateTime.now().difference(DateTime(2024,1,1)).inDays%tips.length];return Scaffold(appBar:AppBar(title:const Text('GÜNLÜK ÖNERİLER')),body:ListView(padding:const EdgeInsets.all(20),children:[
+  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF29445A),Color(0xFF111D2C)]),borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   const Icon(Icons.lightbulb_outline,color:AppTheme.lime,size:32),const SizedBox(height:12),const Text('BUGÜNÜN ÖNERİSİ',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1.3,fontSize:11)),const SizedBox(height:8),
+   Text(tip.$1,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text(tip.$2,style:const TextStyle(color:Colors.white,height:1.5)),const SizedBox(height:12),Text(tip.$3,style:const TextStyle(color:Colors.white70,fontSize:12)),
+  ])),
+  const SizedBox(height:22),const Text('HER GÜN HATIRLA',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1)),
+  ...tips.map((t)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.check_circle_outline,color:AppTheme.lime),title:Text(t.$1,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(t.$2,style:const TextStyle(color:AppTheme.muted)))),
+ ]));}
 }

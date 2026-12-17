@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/theme/app_theme.dart';
+
+class PtMessagingScreen extends StatefulWidget {
+  const PtMessagingScreen({super.key});
+
+  @override
+  State<PtMessagingScreen> createState() => _PtMessagingScreenState();
+}
+
+class _PtMessagingScreenState extends State<PtMessagingScreen> {
+  final _client = Supabase.instance.client;
+  late Future<List<Map<String, dynamic>>> _contacts;
+  bool _isPt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      _contacts = Future.value([]);
+      return;
+    }
+    _contacts = _client.from('profiles').select('role').eq('id', user.id).single()
+      .then((profile) async {
+        _isPt = profile['role'] == 'pt';
+        final rows = await _client.rpc('get_pt_message_contacts');
+        return List<Map<String, dynamic>>.from(rows);
+      });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(_isPt ? 'ÜYE MESAJLARI' : 'PT İLE MESAJLAŞMA'),
+      actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh))],
+    ),
+    body: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _contacts,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return const Center(child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Mesajlaşma erişimi yüklenemedi. Aktif üyelik ve PT atamasını kontrol et.', textAlign: TextAlign.center),
+        ));
+        final contacts = snapshot.data ?? [];
+        if (contacts.isEmpty) return Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _isPt ? 'Aktif üyeliği olan atanmış danışanın bulunmuyor.' : 'Henüz sana atanmış aktif bir PT bulunmuyor.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.muted),
+          ),
+        ));
+        return ListView.separated(
+          padding: const EdgeInsets.all(14),
+          itemCount: contacts.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final contact = contacts[index];
+            final peerId = contact['peer_id'] as String;
+            final peerName = contact['peer_name']?.toString() ?? (_isPt ? 'Üye' : 'PT eğitmenin');
+            return Card(child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text(peerName, style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(_isPt ? 'Aktif danışanınla güvenli sohbet' : 'Yalnızca sana atanmış PT ile sohbet'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => _PtConversationScreen(
+                  ptId: _isPt ? _client.auth.currentUser!.id : peerId,
+                  memberId: _isPt ? peerId : _client.auth.currentUser!.id,
+                  peerName: peerName,
+                ),
+              )),
+            ));
+          },
+        );
+      },
+    ),
+  );
+}
+
+class _PtConversationScreen extends StatefulWidget {
+  const _PtConversationScreen({
+    required this.ptId,
+    required this.memberId,
+    required this.peerName,
+  });
+
+  final String ptId;
+  final String memberId;
+  final String peerName;
+
+  @override
+  State<_PtConversationScreen> createState() => _PtConversationScreenState();
+}
+
+class _PtConversationScreenState extends State<_PtConversationScreen> {
+  final _client = Supabase.instance.client;
+  final _input = TextEditingController();
+  late Future<List<Map<String, dynamic>>> _messages;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _messages = _client.from('pt_member_messages')
+      .select('id,sender_id,message,created_at')
+      .eq('pt_id', widget.ptId)
+      .eq('member_id', widget.memberId)
+      .order('created_at')
+      .limit(200)
+      .then((rows) => List<Map<String, dynamic>>.from(rows));
+  }
+
+  String _time(Object? raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _send() async {
+    final message = _input.text.trim();
+    if (message.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await _client.rpc('send_pt_member_message', params: {
+        'target_pt': widget.ptId,
+        'target_member': widget.memberId,
+        'message_body': message,
+      });
+      _input.clear();
+      if (mounted) setState(_load);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mesaj gönderilemedi. Üyelik veya PT atamasını kontrol et.')),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final myId = _client.auth.currentUser!.id;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.peerName)),
+      body: Column(children: [
+        Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _messages,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return const Center(child: Text('Mesaj geçmişi yüklenemedi.'));
+            final rows = snapshot.data ?? [];
+            if (rows.isEmpty) return const Center(child: Text('Sohbeti başlatmak için bir mesaj yaz.'));
+            return ListView.builder(
+              padding: const EdgeInsets.all(14),
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                final mine = row['sender_id'] == myId;
+                return Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
+                    margin: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: mine ? AppTheme.accentSoft : AppTheme.panel,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.surfaceBorder),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text(row['message']?.toString() ?? '', style: const TextStyle(height: 1.4)),
+                      const SizedBox(height: 4),
+                      Text(_time(row['created_at']), style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+                    ]),
+                  ),
+                );
+              },
+            );
+          },
+        )),
+        SafeArea(top: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: TextField(
+              controller: _input,
+              minLines: 1,
+              maxLines: 4,
+              maxLength: 2000,
+              decoration: const InputDecoration(hintText: 'Mesajını yaz…', counterText: ''),
+              onSubmitted: (_) => _send(),
+            )),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              onPressed: _sending ? null : _send,
+              icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
+            ),
+          ]),
+        )),
+      ]),
+    );
+  }
+}

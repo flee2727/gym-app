@@ -22,6 +22,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check supabase/functions/meal-analysis/index.ts
+          deno check supabase/functions/sports-assistant/index.ts
+          deno check supabase/functions/owner-assistant/index.ts
+
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
@@ -59,6 +70,23 @@ jobs:
       - name: Prepare Android runner project
         run: |
           flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          # Health 13.3.x uses Health Connect 1.2.0-alpha02; compile against API 36.
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path('/tmp/h2hfitness/android/app/build.gradle.kts')
+          source = gradle.read_text()
+          expected = 'compileSdk = flutter.compileSdkVersion'
+          if expected not in source:
+              raise SystemExit('Could not locate Flutter-generated compileSdk setting')
+          source = source.replace(expected, 'compileSdk = 36', 1)
+          min_sdk = 'minSdk = flutter.minSdkVersion'
+          if min_sdk not in source:
+              raise SystemExit('Could not locate Flutter-generated minSdk setting')
+          # The health 13.3.2 Android library declares minSdk 26.
+          # Keep the app manifest aligned with the plugin's actual minimum.
+          source = source.replace(min_sdk, 'minSdk = 26', 1)
+          gradle.write_text(source)
+          PY
           cp -R mobile/lib /tmp/h2hfitness/
           cp -R mobile/assets /tmp/h2hfitness/
           cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
@@ -83,7 +111,39 @@ jobs:
           '''
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
+          queries = '''
+          <queries>
+              <package android:name="com.google.android.apps.healthdata" />
+              <intent>
+                  <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+              </intent>
+          </queries>
+          '''
+          if '<queries>' not in content:
+              content = content.replace('<application', queries + '\\n    <application', 1)
+          permissions = [
+              '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
+              '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
+              '    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />',
+              '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
+          ]
+          for permission in permissions:
+              name = permission.split('name="')[1].split('"')[0]
+              if name not in content:
+                  content = content.replace('<application', permission + '\n    <application', 1)
+          rationale_filter = '''
+                  <intent-filter>
+                      <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                  </intent-filter>
+          '''
+          if 'androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE' not in content:
+              content = content.replace('</activity>', rationale_filter + '\n        </activity>', 1)
           manifest.write_text(content)
+          main_activity = next(Path('/tmp/h2hfitness/android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          kotlin = main_activity.read_text()
+          kotlin = kotlin.replace('import io.flutter.embedding.android.FlutterActivity', 'import io.flutter.embedding.android.FlutterFragmentActivity')
+          kotlin = kotlin.replace('FlutterActivity()', 'FlutterFragmentActivity()')
+          main_activity.write_text(kotlin)
           PY
 
       - name: Install dependencies

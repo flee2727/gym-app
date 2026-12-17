@@ -99,6 +99,8 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([_membership(id), _openCheckin(id), _activeFreeze(id)]);
+      // Future.wait returns a nullable common type because the three queries
+      // have different result nullability. Restore each query's declared type.
       final membership = results[0] as Map<String, dynamic>;
       final checkin = results[1] as Map<String, dynamic>?;
       final freeze = results[2] as Map<String, dynamic>?;

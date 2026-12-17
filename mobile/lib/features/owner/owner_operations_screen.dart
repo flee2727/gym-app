@@ -46,21 +46,6 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
     }
     title.dispose();body.dispose();
   }
-  Future<void> _createClass()async{
-    final title=TextEditingController();final desc=TextEditingController();final cap=TextEditingController(text:'20');
-    DateTime starts=DateTime.now().add(const Duration(days:1));starts=DateTime(starts.year,starts.month,starts.day,18);
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(title:const Text('Grup dersi planla'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-      TextField(controller:title,decoration:const InputDecoration(labelText:'Ders adı')),
-      TextField(controller:desc,decoration:const InputDecoration(labelText:'Açıklama')),
-      TextField(controller:cap,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Kontenjan')),
-      ListTile(title:const Text('Başlangıç'),subtitle:Text(starts.toString()),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)),initialDate:starts);if(d!=null){final t=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(starts));if(t!=null)setDialog(()=>starts=DateTime(d.year,d.month,d.day,t.hour,t.minute));}}),
-    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Oluştur'))])));
-    if(ok==true&&title.text.trim().isNotEmpty&&int.tryParse(cap.text)!=null){
-      try{await Supabase.instance.client.from('group_classes').insert({'title':title.text.trim(),'description':desc.text.trim(),'starts_at':starts.toIso8601String(),'ends_at':starts.add(const Duration(hours:1)).toIso8601String(),'capacity':int.parse(cap.text),'active':true});if(mounted)setState(_refresh);}
-      catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ders oluşturulamadı. Kontenjanı kontrol et.')));}
-    }
-    title.dispose();desc.dispose();cap.dispose();
-  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:Color(0xFFA6FF00)),SizedBox(width:8),Text('OPERASYON MERKEZİ',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.5))]),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
     Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFA6FF00).withValues(alpha:.25))),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('YÖNETİM PANELİ',style:TextStyle(color:Color(0xFFA6FF00),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.5)),SizedBox(height:7),Text('Salon operasyonlarını tek yerden yönet.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800))]),),
     const SizedBox(height:14),

@@ -6,12 +6,14 @@ import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/update_password_screen.dart';
-import 'features/member/member_tabs_screen.dart';
+import 'features/member/membership_access_gate.dart';
 import 'features/owner/owner_dashboard_screen.dart';
 import 'features/staff/staff_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/reception/reception_dashboard_screen.dart';
+import 'features/platform_admin/platform_admin_screen.dart';
+import 'core/access/role_access.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({super.key});
@@ -50,6 +52,9 @@ class _AppGate extends StatelessWidget {
         }
         final session = snapshot.data?.session ?? client.auth.currentSession;
         if (session == null) return const AuthScreen();
+        final isPlatformAdmin = session.user.appMetadata['platform_admin'] == true ||
+            session.user.appMetadata['platform_admin'] == 'true';
+        if (isPlatformAdmin) return const PlatformAdminScreen();
         return FutureBuilder<Map<String, dynamic>?>(
           future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
           builder: (context, profile) {
@@ -60,13 +65,15 @@ class _AppGate extends StatelessWidget {
               return const Scaffold(body: Center(child: Text('Profil yüklenemedi. Veritabanı kurulumunu kontrol et.')));
             }
             final role = profile.data!['role'] as String?;
-            if (role == 'owner') return const OwnerDashboardScreen();
-            if (role == 'pt' || role == 'dietitian') {
+            final destination = resolveAppDestination(role: role);
+            if (destination == null) {
+              return const Scaffold(body: Center(child: Text('Hesap rolü tanınmıyor. Erişim güvenlik nedeniyle durduruldu.')));
+            }
+            if (destination == AppDestination.owner) return const OwnerDashboardScreen();
+            if (destination == AppDestination.personalTrainer || destination == AppDestination.dietitian) {
               return StaffDashboardScreen(role: role!);
             }
-            if (role == 'reception') {
-              return const ReceptionDashboardScreen();
-            }
+            if (destination == AppDestination.reception) return const ReceptionDashboardScreen();
             return FutureBuilder<bool>(
               future: OnboardingRepository(client).isComplete(),
               builder: (context, onboarding) {
@@ -76,7 +83,7 @@ class _AppGate extends StatelessWidget {
                 if (onboarding.hasError) {
                   return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
                 }
-                return onboarding.data == true ? const MemberTabsScreen() : const OnboardingScreen();
+                return onboarding.data == true ? const MembershipAccessGate() : const OnboardingScreen();
               },
             );
           },

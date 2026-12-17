@@ -218,4 +218,216 @@ begin
   ) then
     raise exception 'Achievement awards must be server-calculated for the signed-in member';
   end if;
+  if not (select relrowsecurity from pg_class where oid='public.owner_applications'::regclass) then
+    raise exception 'Owner applications must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.owner_applications','SELECT')
+     or has_table_privilege('anon','public.owner_applications','INSERT')
+     or has_table_privilege('authenticated','public.owner_applications','INSERT')
+     or has_table_privilege('authenticated','public.owner_applications','UPDATE')
+     or has_table_privilege('authenticated','public.owner_applications','DELETE') then
+    raise exception 'Applicants must submit through the validated owner application RPC only';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='submit_owner_application'
+      and p.prosecdef
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+  ) then
+    raise exception 'Validated owner application RPC must be available without granting table writes';
+  end if;
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname='public' and tablename='owner_applications'
+      and indexdef like '%UNIQUE%' and indexdef like '%approved%'
+  ) then
+    raise exception 'Single approved salon owner constraint is missing';
+  end if;
+
 end;$$;
+
+-- Shared staff directory, PT/dietitian assignment, and opt-in strength league.
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='profiles'
+      and policyname='profiles_select_staff_member_directory'
+      and cmd='SELECT'
+  ) then
+    raise exception 'Shared member directory policy is missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='workout_programs'
+      and policyname='workout_programs_pt_manage'
+      and coalesce(with_check,'') like '%current_app_role%'
+  ) then
+    raise exception 'PT-wide workout program policy is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_set_staff_role'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%current_app_role%'
+  ) then
+    raise exception 'Owner-only staff authorization RPC is missing';
+  end if;
+  if has_function_privilege('anon','public.owner_set_staff_role(uuid,public.app_role)','EXECUTE') then
+    raise exception 'Anonymous users must not authorize staff roles';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='nutrition_plans'
+      and policyname='nutrition_plans_dietitian_manage'
+      and coalesce(with_check,'') like '%current_app_role%'
+  ) then
+    raise exception 'Dietitian-wide nutrition plan policy is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='create_individual_nutrition_plan'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%current_app_role%'
+      and pg_get_functiondef(p.oid) not like '%has_active_assignment%'
+  ) then
+    raise exception 'Dietitian plan RPC must authorize by role for gym-wide assignment';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.member_leaderboard_settings'::regclass) then
+    raise exception 'Strength league settings must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.member_leaderboard_settings','SELECT')
+     or has_table_privilege('anon','public.member_leaderboard_settings','INSERT')
+     or has_table_privilege('anon','public.member_leaderboard_settings','UPDATE')
+     or has_table_privilege('anon','public.member_leaderboard_settings','DELETE') then
+    raise exception 'Anonymous users must not access strength league settings';
+  end if;
+  if has_function_privilege('anon','public.get_member_strength_leaderboard(uuid,integer)','EXECUTE') then
+    raise exception 'Anonymous users must not access the strength leaderboard';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='get_member_strength_leaderboard'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%show_strength%'
+  ) then
+    raise exception 'Strength leaderboard must expose only opt-in pseudonymous records';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='health_forms'
+      and cmd in ('SELECT','ALL')
+      and coalesce(qual,'') like '%has_active_assignment%'
+  ) then
+    raise exception 'Health form access must remain assignment-scoped';
+  end if;
+end;
+$$;
+
+
+-- Platform owner application review must be JWT-claim gated and cannot be called anonymously.
+do $$
+begin
+  if has_function_privilege('anon','public.platform_admin_list_owner_applications()','EXECUTE')
+     or has_function_privilege('anon','public.platform_admin_review_owner_application(uuid,text,text)','EXECUTE') then
+    raise exception 'Anonymous users must not call platform owner-review RPCs';
+  end if;
+  if not has_function_privilege('authenticated','public.platform_admin_list_owner_applications()','EXECUTE')
+     or not has_function_privilege('authenticated','public.platform_admin_review_owner_application(uuid,text,text)','EXECUTE') then
+    raise exception 'Authenticated callers must reach claim-checked review RPCs';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='platform_admin_list_owner_applications'
+      and p.prosecdef
+      and pg_get_functiondef(p.oid) like '%platform_admin%'
+      and pg_get_functiondef(p.oid) like '%auth.uid()%'
+  ) then
+    raise exception 'Application listing must enforce the trusted platform_admin JWT claim';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='platform_admin_review_owner_application'
+      and p.prosecdef
+      and lower(pg_get_functiondef(p.oid)) like '%platform_admin%'
+      and lower(pg_get_functiondef(p.oid)) like '%for update%'
+      and lower(pg_get_functiondef(p.oid)) like '%email_confirmed_at%'
+  ) then
+    raise exception 'Owner review must enforce admin claim, pending row lock and verified email';
+  end if;
+end;
+$$;
+
+
+-- Exercise the platform-review RPC with forged/non-admin and trusted admin JWT claims.
+do $$
+declare
+  test_application_id uuid := 'f2dfe19a-1c76-4c6f-a2f2-4c16ef71b9b1';
+  listed_count integer;
+  rejected_status text;
+begin
+  insert into public.owner_applications(
+    id, applicant_name, email, gym_name, gym_address, gym_phone
+  ) values (
+    test_application_id, 'CI Platform Review', 'ci-owner-review@example.invalid',
+    'CI Test Gym', 'CI Test Address, Gaziantep', '+900000000000'
+  );
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object(
+      'sub', 'f2dfe19a-1c76-4c6f-a2f2-4c16ef71b9b2',
+      'role', 'authenticated',
+      'app_metadata', jsonb_build_object('platform_admin', false)
+    )::text, true);
+
+  begin
+    perform public.platform_admin_list_owner_applications();
+    raise exception 'Non-admin JWT unexpectedly listed owner applications';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.platform_admin_review_owner_application(
+      test_application_id, 'rejected', 'CI test'
+    );
+    raise exception 'Non-admin JWT unexpectedly reviewed an owner application';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  perform set_config('request.jwt.claims',
+    jsonb_build_object(
+      'sub', 'f2dfe19a-1c76-4c6f-a2f2-4c16ef71b9b3',
+      'role', 'authenticated',
+      'app_metadata', jsonb_build_object('platform_admin', true)
+    )::text, true);
+
+  select count(*) into listed_count
+  from public.platform_admin_list_owner_applications()
+  where id = test_application_id;
+  if listed_count <> 1 then
+    raise exception 'Trusted platform admin could not list the pending application';
+  end if;
+
+  begin
+    perform public.platform_admin_review_owner_application(
+      test_application_id, 'rejected', null
+    );
+    raise exception 'Rejection without a reason unexpectedly succeeded';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  perform public.platform_admin_review_owner_application(
+    test_application_id, 'rejected', 'CI rejection reason'
+  );
+
+  select status into rejected_status
+  from public.owner_applications where id = test_application_id;
+  if rejected_status <> 'rejected' then
+    raise exception 'Platform admin rejection did not update application status';
+  end if;
+
+  delete from public.owner_applications where id = test_application_id;
+  perform set_config('request.jwt.claims', '{}', true);
+end;
+$$;

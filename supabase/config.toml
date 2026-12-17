@@ -5,3 +5,12 @@ verify_jwt = false
 
 [functions.meal-analysis]
 verify_jwt = false
+
+[functions.owner-invite-staff]
+verify_jwt = true
+
+[functions.sports-assistant]
+verify_jwt = true
+
+[functions.owner-assistant]
+verify_jwt = true

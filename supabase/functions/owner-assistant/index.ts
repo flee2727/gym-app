@@ -1,0 +1,173 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json" },
+});
+const requests = new Map<string, { startedAt: number; count: number }>();
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const aiKey = Deno.env.get("GROQ_API_KEY");
+  if (!url || !anon) return reply({ error: "Server configuration missing" }, 500);
+  if (!aiKey) return reply({ error: "Free AI provider is not configured" }, 503);
+
+  const authorization = request.headers.get("Authorization");
+  if (!authorization) return reply({ error: "Authentication required" }, 401);
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
+
+  const { data: profile, error: profileError } = await userClient.from("profiles")
+    .select("role").eq("id", authData.user.id).single();
+  if (profileError || profile?.role !== "owner") {
+    return reply({ error: "Owner access required" }, 403);
+  }
+
+  const now = Date.now();
+  const bucket = requests.get(authData.user.id);
+  if (bucket && now - bucket.startedAt < 60_000 && bucket.count >= 4) {
+    return reply({ error: "Rate limit reached. Please wait a minute." }, 429);
+  }
+  if (!bucket || now - bucket.startedAt >= 60_000) requests.set(authData.user.id, { startedAt: now, count: 1 });
+  else requests.set(authData.user.id, { ...bucket, count: bucket.count + 1 });
+
+  let body: { message?: string } = {};
+  try { body = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!message || message.length > 1200) return reply({ error: "Message must be 1–1200 characters" }, 400);
+
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const startIso = start.toISOString();
+  const endIso = end.toISOString();
+  const membershipNow = new Date().toISOString();
+
+  const [classesResult, shiftsResult, availabilityResult, appointmentsResult, checkinsResult, membersResult, occupancyResult] = await Promise.all([
+    userClient.from("group_classes")
+      .select("id,title,starts_at,ends_at,capacity,instructor:profiles!group_classes_instructor_id_fkey(full_name)")
+      .eq("active", true).gte("starts_at", startIso).lt("starts_at", endIso)
+      .order("starts_at").limit(80),
+    userClient.from("staff_shifts")
+      .select("staff_id,starts_at,ends_at,staff:profiles!staff_shifts_staff_id_fkey(full_name,role)")
+      .lt("starts_at", endIso).gt("ends_at", startIso).limit(200),
+    userClient.from("staff_availability")
+      .select("staff_id,weekday,starts_at,ends_at,staff:profiles!staff_availability_staff_id_fkey(full_name,role)")
+      .eq("active", true).limit(200),
+    userClient.from("pt_appointments")
+      .select("status,starts_at,ends_at,pt:profiles!pt_appointments_pt_id_fkey(full_name)")
+      .gte("starts_at", startIso).lt("starts_at", endIso).limit(200),
+    userClient.from("checkins")
+      .select("id", { count: "exact", head: true })
+      .is("checked_out_at", null),
+    userClient.from("memberships")
+      .select("member_id")
+      .eq("status", "active").lte("starts_at", membershipNow).gt("ends_at", membershipNow).limit(10000),
+    userClient.rpc("get_gym_occupancy"),
+  ]);
+
+  const errors = [classesResult, shiftsResult, availabilityResult, appointmentsResult, checkinsResult, membersResult]
+    .filter((result) => result.error);
+  if (errors.length) return reply({ error: "Operational data could not be loaded securely." }, 503);
+
+  const classes = classesResult.data ?? [];
+  const bookingsResult = classes.length
+    ? await userClient.from("class_bookings").select("class_id,status")
+        .in("class_id", classes.map((row) => row.id)).limit(1000)
+    : { data: [], error: null };
+  if (bookingsResult.error) return reply({ error: "Class attendance data could not be loaded." }, 503);
+
+  const bookingRows = bookingsResult.data ?? [];
+  const classSummaries = classes.map((row) => {
+    const bookings = bookingRows.filter((booking) => booking.class_id === row.id);
+    return {
+      title: row.title,
+      instructor: (row.instructor as { full_name?: string } | null)?.full_name ?? "Atanmamış",
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+      capacity: row.capacity,
+      booked: bookings.filter((booking) => booking.status === "booked").length,
+      attended: bookings.filter((booking) => booking.status === "attended").length,
+      no_show: bookings.filter((booking) => booking.status === "no_show").length,
+      cancelled: bookings.filter((booking) => booking.status === "cancelled").length,
+    };
+  });
+
+  const appointments = appointmentsResult.data ?? [];
+  const operationsContext = {
+    date: start.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }),
+    active_memberships: membersResult.data?.length ?? 0,
+    current_gym_occupancy_percent: occupancyResult.error ? null : occupancyResult.data,
+    members_currently_inside: checkinsResult.count ?? 0,
+    staff_on_shift_today: (shiftsResult.data ?? []).map((row) => ({
+      name: (row.staff as { full_name?: string } | null)?.full_name ?? "İsimsiz personel",
+      role: (row.staff as { role?: string } | null)?.role ?? "unknown",
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+    })),
+    staff_with_published_availability: (availabilityResult.data ?? []).map((row) => ({
+      name: (row.staff as { full_name?: string } | null)?.full_name ?? "İsimsiz personel",
+      role: (row.staff as { role?: string } | null)?.role ?? "unknown",
+      weekday: row.weekday,
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+    })),
+    classes_today: classSummaries,
+    pt_appointments_today: {
+      total: appointments.length,
+      assigned_pt_names: [...new Set(appointments.map((row) => (row.pt as { full_name?: string } | null)?.full_name).filter(Boolean))],
+      pending: appointments.filter((row) => row.status === "pending").length,
+      confirmed: appointments.filter((row) => row.status === "confirmed").length,
+      completed: appointments.filter((row) => row.status === "completed").length,
+      cancelled: appointments.filter((row) => row.status === "cancelled").length,
+    },
+  };
+
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + aiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-20b",
+        temperature: 0.2,
+        max_tokens: 650,
+        messages: [
+          {
+            role: "system",
+            content: [
+              "You are the H2HFITNESS owner operations assistant.",
+              "Answer in Turkish unless the user writes in another language.",
+              "Help the owner understand today's class schedule, class capacity, attendance, no-shows, cancellations, PT appointments, staff shift coverage, published availability, active memberships, and gym occupancy.",
+              "Use only the operational aggregate context supplied with the question. Do not invent missing data or claim access to finance, revenue, payment, health forms, medical records, or individual member profiles.",
+              "The context may include staff names and work schedules because the owner needs to coordinate shifts and classes. It intentionally excludes member names, phone numbers, health information, and individual attendance histories. Never ask for or infer those details.",
+              "When a value is null or a dataset is empty, say it is unavailable rather than guessing.",
+              "Do not execute or claim to execute operational changes. You only explain and summarize; the owner must use the relevant management screen to make changes.",
+              "Be concise, practical, and age-appropriate."
+            ].join(" "),
+          },
+          { role: "user", content: "Owner question:\n" + message + "\n\nToday's operational summary (aggregated, no member identifiers):\n" + JSON.stringify(operationsContext) },
+        ],
+      }),
+    });
+    if (!response.ok) return reply({ error: "AI provider request failed" }, 502);
+    const payload = await response.json();
+    const answer = String(payload.choices?.[0]?.message?.content ?? "").trim();
+    if (!answer) return reply({ error: "Empty AI response" }, 502);
+    return reply({ answer, disclaimer: "Yapay zekâ yalnızca operasyon verilerini özetler; değişiklikleri yönetim ekranından sen onaylamalısın." });
+  } catch {
+    return reply({ error: "Assistant request failed" }, 502);
+  }
+});
