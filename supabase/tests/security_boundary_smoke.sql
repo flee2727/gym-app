@@ -434,7 +434,7 @@ $$;
 
 
 -- Assignment date windows and helper execution are restricted to signed-in users.
-do $
+do $$
 begin
   if not exists (
     select 1 from information_schema.columns
@@ -463,7 +463,7 @@ end;
 $;
 
 -- Member self check-in is an authenticated, member-only RPC; no direct check-in writes.
-do $
+do $$
 begin
   if has_function_privilege('anon','public.member_checkin()','EXECUTE') then
     raise exception 'Anonymous users must not execute member self check-in';
@@ -487,7 +487,7 @@ end;
 $;
 
 -- Exercise catalogue and PT/member messaging access boundaries.
-do $
+do $$
 begin
   if not (select relrowsecurity from pg_class where oid='public.exercises'::regclass) then
     raise exception 'Exercise catalogue must have RLS enabled';
