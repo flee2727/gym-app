@@ -12,9 +12,7 @@ class MemberPricingScreen extends StatefulWidget {
 }
 
 class _MemberPricingScreenState extends State<MemberPricingScreen> {
-  final _client = Supabase.instance.client;
-  late Future<List<Map<String, dynamic>>> _packages;
-  late Future<Map<String, dynamic>?> _gym;
+  late Future<Map<String, dynamic>> _catalogue;
 
   @override
   void initState() {
@@ -23,20 +21,19 @@ class _MemberPricingScreenState extends State<MemberPricingScreen> {
   }
 
   void _load() {
-    _packages = _client.from('membership_packages')
-        .select('id,name,duration_days,price')
-        .eq('active', true)
-        .order('price')
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-    _gym = _client.from('gym_settings')
-        .select('gym_name,contact_phone')
-        .limit(1)
-        .maybeSingle();
+    _catalogue = Supabase.instance.client
+        .rpc('get_public_membership_catalogue')
+        .then((value) => Map<String, dynamic>.from(value as Map));
+  }
+
+  Future<void> _refresh() async {
+    setState(_load);
+    await _catalogue;
   }
 
   String _money(dynamic value) {
     final amount = value is num ? value : num.tryParse(value?.toString() ?? '');
-    if (amount == null) return 'Fiyat bilgisi alınamadı';
+    if (amount == null) return 'Fiyat bilgisi yok';
     return '₺${amount.toStringAsFixed(2)}';
   }
 
@@ -45,9 +42,8 @@ class _MemberPricingScreenState extends State<MemberPricingScreen> {
       _message('Salon henüz iletişim telefonu eklememiş.');
       return;
     }
-    final uri = Uri(scheme: 'tel', path: phone.trim());
     try {
-      await launchUrl(uri);
+      await launchUrl(Uri(scheme: 'tel', path: phone.trim()));
     } catch (_) {
       _message('Telefon araması başlatılamadı.');
     }
@@ -57,148 +53,6 @@ class _MemberPricingScreenState extends State<MemberPricingScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('ÜYELİK PAKETLERİ'),
-      actions: [
-        IconButton(
-          tooltip: 'Yenile',
-          onPressed: () => setState(_load),
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
-    body: RefreshIndicator(
-      onRefresh: () async => setState(_load),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
-        children: [
-          FutureBuilder<Map<String, dynamic>?>(
-            future: _gym,
-            builder: (context, snapshot) {
-              final name = snapshot.data?['gym_name']?.toString() ?? 'H2HFITNESS';
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name.toUpperCase(), style: const TextStyle(
-                    color: AppTheme.muted, fontSize: 11,
-                    fontWeight: FontWeight.w800, letterSpacing: 1.5,
-                  )),
-                  const SizedBox(height: 8),
-                  Text('Sana uygun üyeliği seç.',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w900, letterSpacing: -.6,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Salon sahibinin yayınladığı güncel paketleri ve ücretleri burada görebilirsin. Paket veya fiyat değişiklikleri otomatik olarak bu ekrana yansır.',
-                    style: TextStyle(color: AppTheme.muted, height: 1.5),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 22),
-          const Text('YAYINDAKİ PAKETLER', style: TextStyle(
-            color: AppTheme.muted, fontSize: 11,
-            fontWeight: FontWeight.w900, letterSpacing: 1.4,
-          )),
-          const SizedBox(height: 10),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: _packages,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Padding(
-                  padding: EdgeInsets.all(28),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              if (snapshot.hasError) {
-                return _notice(Icons.cloud_off_outlined,
-                  'Paketler şu anda yüklenemiyor.',
-                  'Bağlantını kontrol edip yeniden deneyebilirsin.');
-              }
-              final rows = snapshot.data ?? [];
-              if (rows.isEmpty) {
-                return _notice(Icons.inventory_2_outlined,
-                  'Henüz yayınlanmış paket yok.',
-                  'Yeni paketler eklendiğinde burada görüntülenecek.');
-              }
-              return Column(
-                children: rows.map((row) {
-                  final days = row['duration_days'] as num? ?? 0;
-                  return Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppTheme.panel,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppTheme.surfaceBorder),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          const Icon(Icons.fitness_center, color: AppTheme.white),
-                          const SizedBox(width: 9),
-                          Expanded(child: Text(
-                            row['name']?.toString() ?? 'Üyelik paketi',
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                          )),
-                          const Icon(Icons.verified_outlined, color: AppTheme.muted),
-                        ]),
-                        const SizedBox(height: 18),
-                        Text(_money(row['price']), style: const TextStyle(
-                          fontSize: 30, fontWeight: FontWeight.w900,
-                          letterSpacing: -.8, color: AppTheme.white,
-                        )),
-                        const SizedBox(height: 4),
-                        Text('${days.toStringAsFixed(0)} günlük üyelik',
-                          style: const TextStyle(color: AppTheme.muted)),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<Map<String, dynamic>?>(
-            future: _gym,
-            builder: (context, snapshot) {
-              final phone = snapshot.data?['contact_phone']?.toString();
-              return Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.panel,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.surfaceBorder),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('PAKET HAKKINDA BİLGİ AL',
-                    style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .5)),
-                  const SizedBox(height: 6),
-                  const Text('Satın alma, ödeme ve paket ayrıntıları için salonla iletişime geçebilirsin.',
-                    style: TextStyle(color: AppTheme.muted, height: 1.4)),
-                  const SizedBox(height: 12),
-                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                    onPressed: snapshot.connectionState == ConnectionState.done
-                      ? () => _callGym(phone) : null,
-                    icon: const Icon(Icons.call_outlined),
-                    label: const Text('Salonu ara'),
-                  )),
-                ]),
-              );
-            },
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _notice(IconData icon, String title, String detail) => Container(
     padding: const EdgeInsets.all(20),
@@ -213,7 +67,137 @@ class _MemberPricingScreenState extends State<MemberPricingScreen> {
       Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
       Text(detail, textAlign: TextAlign.center,
-        style: const TextStyle(color: AppTheme.muted)),
+        style: const TextStyle(color: AppTheme.muted, height: 1.4)),
     ]),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('ÜYELİK PAKETLERİ'),
+      actions: [
+        IconButton(
+          tooltip: 'Yenile',
+          onPressed: () => setState(_load),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: RefreshIndicator(
+      onRefresh: _refresh,
+      child: FutureBuilder<Map<String, dynamic>>(
+        future: _catalogue,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(20),
+              children: [
+                _notice(Icons.cloud_off_outlined,
+                  'Fiyatlar şu anda yüklenemiyor.',
+                  'Bağlantıyı kontrol edip yeniden deneyebilirsin.'),
+              ],
+            );
+          }
+          final data = snapshot.data ?? {};
+          final gymName = data['gym_name']?.toString() ?? 'H2HFITNESS';
+          final phone = data['contact_phone']?.toString();
+          final packages = List<Map<String, dynamic>>.from(
+            (data['packages'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
+          );
+
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(21),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF292929), AppTheme.navy],
+                  ),
+                  borderRadius: BorderRadius.circular(23),
+                  border: Border.all(color: AppTheme.lime.withValues(alpha: .22)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('H2H FITNESS • ÜYELİK',
+                    style: TextStyle(color: AppTheme.lime, fontSize: 10,
+                      fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                  const SizedBox(height: 9),
+                  Text(gymName,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 7),
+                  const Text('Üyelik paketlerini ve güncel fiyatları giriş yapmadan inceleyebilirsin.',
+                    style: TextStyle(color: AppTheme.muted, height: 1.45)),
+                ]),
+              ),
+              const SizedBox(height: 24),
+              const Text('YAYINDAKİ PAKETLER',
+                style: TextStyle(color: AppTheme.muted, fontSize: 11,
+                  fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+              const SizedBox(height: 11),
+              if (packages.isEmpty)
+                _notice(Icons.inventory_2_outlined, 'Henüz paket yayınlanmamış.',
+                  'Salon yeni paket eklediğinde burada görüntülenecek.')
+              else
+                ...packages.map((row) {
+                  final days = row['duration_days'] as num? ?? 0;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(19),
+                    decoration: BoxDecoration(
+                      color: AppTheme.panel,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.surfaceBorder),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        const Icon(Icons.fitness_center, color: AppTheme.lime),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(row['name']?.toString() ?? 'Üyelik paketi',
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                        const Icon(Icons.verified_outlined, color: AppTheme.muted),
+                      ]),
+                      const SizedBox(height: 17),
+                      Text(_money(row['price']),
+                        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      Text('${days.toStringAsFixed(0)} günlük üyelik',
+                        style: const TextStyle(color: AppTheme.muted)),
+                    ]),
+                  );
+                }),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(
+                  color: AppTheme.panel,
+                  borderRadius: BorderRadius.circular(19),
+                  border: Border.all(color: AppTheme.surfaceBorder),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('PAKET HAKKINDA BİLGİ AL',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  const Text('Satın alma ve ödeme ayrıntıları için salonla iletişime geçebilirsin.',
+                    style: TextStyle(color: AppTheme.muted, height: 1.4)),
+                  const SizedBox(height: 12),
+                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                    onPressed: () => _callGym(phone),
+                    icon: const Icon(Icons.call_outlined),
+                    label: const Text('Salonu ara'),
+                  )),
+                ]),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
   );
 }
