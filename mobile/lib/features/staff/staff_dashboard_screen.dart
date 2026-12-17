@@ -21,6 +21,8 @@ class StaffDashboardScreen extends StatefulWidget {
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _students;
   late Future<List<Map<String, dynamic>>> _programs;
+  late Future<Map<String, dynamic>?> _presence;
+  bool _presenceBusy = false;
 
   bool get _isPt => widget.role == 'pt';
 
@@ -29,6 +31,127 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     super.initState();
     _students = _loadStudents();
     _programs = _loadPrograms();
+    _presence = _loadPresence();
+  }
+
+  Future<Map<String, dynamic>?> _loadPresence() async {
+    if (!_isPt) return null;
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return null;
+    return Supabase.instance.client.from('staff_presence')
+        .select('id,checked_in_at')
+        .eq('staff_id', userId)
+        .isFilter('checked_out_at', null)
+        .maybeSingle();
+  }
+
+  Future<void> _togglePresence(bool currentlyPresent) async {
+    setState(() => _presenceBusy = true);
+    try {
+      await Supabase.instance.client.rpc(currentlyPresent ? 'pt_check_out' : 'pt_check_in');
+      if (mounted) {
+        setState(() => _presence = _loadPresence());
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(currentlyPresent ? 'Salondan ayrılışın kaydedildi.' : 'Salonda olduğun yöneticiye bildirildi.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Salon durumu kaydedilemedi: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _presenceBusy = false);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadAssignableMembers() async {
+    final client = Supabase.instance.client;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final memberships = await client.from('memberships')
+        .select('member_id')
+        .eq('status', 'active')
+        .lte('starts_at', now)
+        .gt('ends_at', now);
+    final ids = memberships.map((row) => row['member_id'] as String).toSet().toList();
+    if (ids.isEmpty) return [];
+    final profiles = await client.from('profiles')
+        .select('id,full_name,phone')
+        .eq('role', 'member')
+        .inFilter('id', ids)
+        .order('full_name');
+    return List<Map<String, dynamic>>.from(profiles);
+  }
+
+  Future<void> _assignOwnMember() async {
+    final members = await _loadAssignableMembers();
+    if (!mounted) return;
+    if (members.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Atanabilecek aktif üyelik bulunamadı.')));
+      return;
+    }
+    String? memberId = members.first['id'] as String;
+    final start = DateTime.now();
+    DateTime end = start.add(const Duration(days: 30));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: const Text('Kendine danışan ata'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: memberId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Aktif üye'),
+              items: members.map((member) => DropdownMenuItem(
+                value: member['id'] as String,
+                child: Text(member['full_name']?.toString() ?? 'Üye', overflow: TextOverflow.ellipsis),
+              )).toList(),
+              onChanged: (value) => setDialog(() => memberId = value),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Atama bitiş tarihi'),
+              subtitle: Text('${end.day}.${end.month}.${end.year}'),
+              trailing: const Icon(Icons.calendar_today_outlined),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: dialogContext,
+                  initialDate: end,
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 730)),
+                );
+                if (picked != null) setDialog(() => end = picked);
+              },
+            ),
+            const Text('Atama yönetici ekranında da görünecek.', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Vazgeç')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Danışanı ata')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || memberId == null) return;
+    try {
+      final userId = Supabase.instance.client.auth.currentUser!.id;
+      await Supabase.instance.client.from('pt_assignments').upsert({
+        'staff_id': userId,
+        'member_id': memberId,
+        'staff_role': 'pt',
+        'active': true,
+        'starts_on': DateTime.now().toIso8601String().substring(0, 10),
+        'ends_on': end.toIso8601String().substring(0, 10),
+      }, onConflict: 'staff_id,member_id,staff_role');
+      if (mounted) {
+        setState(() { _students = _loadStudents(); _programs = _loadPrograms(); });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Danışan atandı. Yönetici de bu atamayı görebilir.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Danışan atanamadı: $error')),
+      );
+    }
   }
 
   Future<List<Map<String, dynamic>>> _loadPrograms() async {
@@ -105,6 +228,41 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           Text(_isPt ? 'Salon Üyeleri' : 'Salon Üyeleri', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
           Text('${students.length} kayıtlı üye', style: const TextStyle(color: AppTheme.muted)),
+          if (_isPt) ...[
+            const SizedBox(height: 14),
+            FutureBuilder<Map<String, dynamic>?>(
+              future: _presence,
+              builder: (context, presence) {
+                final isPresent = presence.data != null;
+                final checkedIn = DateTime.tryParse(presence.data?['checked_in_at']?.toString() ?? '')?.toLocal();
+                final timeLabel = checkedIn == null ? '' : 'Giriş: ${checkedIn.hour.toString().padLeft(2, '0')}:${checkedIn.minute.toString().padLeft(2, '0')}';
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Icon(isPresent ? Icons.check_circle : Icons.location_on_outlined,
+                        color: isPresent ? AppTheme.lime : AppTheme.muted, size: 28),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(isPresent ? 'Salondasın' : 'Salon durumun', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(presence.connectionState == ConnectionState.waiting ? 'Durum kontrol ediliyor…' : isPresent ? 'Yönetici salonda olduğunu görebilir. $timeLabel' : 'Salona geldiğinde durumunu bildir.', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                      ])),
+                      FilledButton(
+                        onPressed: _presenceBusy || presence.connectionState == ConnectionState.waiting ? null : () => _togglePresence(isPresent),
+                        child: _presenceBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(isPresent ? 'Ayrıldım' : 'Salondayım'),
+                      ),
+                    ]),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+              onPressed: () => _assignOwnMember(),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('Kendime danışan ata'),
+            )),
+          ],
           if (students.isEmpty) const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
