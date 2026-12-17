@@ -161,7 +161,8 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const Center(child: Text('Hareket listesi yüklenemedi.'));
         final all = snapshot.data ?? [];
-        final groups = ['Tümü', ...all.map((e) => e['muscle_group']?.toString() ?? '').where((e) => e.isNotEmpty).toSet().toList()..sort()];
+        final groups = all.map((e) => e['muscle_group']?.toString() ?? '').where((e) => e.isNotEmpty).toSet().toList()..sort();
+        groups.insert(0, 'Tümü');
         final query = _search.text.trim().toLowerCase();
         final filtered = all.where((e) {
           final matchesGroup = _group == 'Tümü' || e['muscle_group'] == _group;
