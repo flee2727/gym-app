@@ -58,17 +58,17 @@ Deno.serve(async (request) => {
 
   const [classesResult, shiftsResult, availabilityResult, appointmentsResult, checkinsResult, membersResult, occupancyResult] = await Promise.all([
     userClient.from("group_classes")
-      .select("id,title,starts_at,ends_at,capacity,instructor_id")
+      .select("id,title,starts_at,ends_at,capacity,instructor:profiles!group_classes_instructor_id_fkey(full_name)")
       .eq("active", true).gte("starts_at", startIso).lt("starts_at", endIso)
       .order("starts_at").limit(80),
     userClient.from("staff_shifts")
-      .select("staff_id,starts_at,ends_at")
+      .select("staff_id,starts_at,ends_at,staff:profiles!staff_shifts_staff_id_fkey(full_name,role)")
       .lt("starts_at", endIso).gt("ends_at", startIso).limit(200),
     userClient.from("staff_availability")
-      .select("staff_id,weekday,starts_at,ends_at")
+      .select("staff_id,weekday,starts_at,ends_at,staff:profiles!staff_availability_staff_id_fkey(full_name,role)")
       .eq("active", true).limit(200),
     userClient.from("pt_appointments")
-      .select("status,starts_at,ends_at")
+      .select("status,starts_at,ends_at,pt:profiles!pt_appointments_pt_id_fkey(full_name)")
       .gte("starts_at", startIso).lt("starts_at", endIso).limit(200),
     userClient.from("checkins")
       .select("id", { count: "exact", head: true })
@@ -95,6 +95,7 @@ Deno.serve(async (request) => {
     const bookings = bookingRows.filter((booking) => booking.class_id === row.id);
     return {
       title: row.title,
+      instructor: (row.instructor as { full_name?: string } | null)?.full_name ?? "Atanmamış",
       starts_at: row.starts_at,
       ends_at: row.ends_at,
       capacity: row.capacity,
@@ -111,11 +112,23 @@ Deno.serve(async (request) => {
     active_memberships: membersResult.data?.length ?? 0,
     current_gym_occupancy_percent: occupancyResult.error ? null : occupancyResult.data,
     members_currently_inside: checkinsResult.count ?? 0,
-    staff_on_shift_today: new Set((shiftsResult.data ?? []).map((row) => row.staff_id)).size,
-    staff_with_published_availability: new Set((availabilityResult.data ?? []).map((row) => row.staff_id)).size,
+    staff_on_shift_today: (shiftsResult.data ?? []).map((row) => ({
+      name: (row.staff as { full_name?: string } | null)?.full_name ?? "İsimsiz personel",
+      role: (row.staff as { role?: string } | null)?.role ?? "unknown",
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+    })),
+    staff_with_published_availability: (availabilityResult.data ?? []).map((row) => ({
+      name: (row.staff as { full_name?: string } | null)?.full_name ?? "İsimsiz personel",
+      role: (row.staff as { role?: string } | null)?.role ?? "unknown",
+      weekday: row.weekday,
+      starts_at: row.starts_at,
+      ends_at: row.ends_at,
+    })),
     classes_today: classSummaries,
     pt_appointments_today: {
       total: appointments.length,
+      assigned_pt_names: [...new Set(appointments.map((row) => (row.pt as { full_name?: string } | null)?.full_name).filter(Boolean))],
       pending: appointments.filter((row) => row.status === "pending").length,
       confirmed: appointments.filter((row) => row.status === "confirmed").length,
       completed: appointments.filter((row) => row.status === "completed").length,
@@ -139,7 +152,7 @@ Deno.serve(async (request) => {
               "Answer in Turkish unless the user writes in another language.",
               "Help the owner understand today's class schedule, class capacity, attendance, no-shows, cancellations, PT appointments, staff shift coverage, published availability, active memberships, and gym occupancy.",
               "Use only the operational aggregate context supplied with the question. Do not invent missing data or claim access to finance, revenue, payment, health forms, medical records, or individual member profiles.",
-              "The context intentionally excludes member names, phone numbers, health information, and individual attendance histories. Never ask for or infer those details.",
+              "The context may include staff names and work schedules because the owner needs to coordinate shifts and classes. It intentionally excludes member names, phone numbers, health information, and individual attendance histories. Never ask for or infer those details.",
               "When a value is null or a dataset is empty, say it is unavailable rather than guessing.",
               "Do not execute or claim to execute operational changes. You only explain and summarize; the owner must use the relevant management screen to make changes.",
               "Be concise, practical, and age-appropriate."
