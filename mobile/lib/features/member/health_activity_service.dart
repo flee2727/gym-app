@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:health/health.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class HealthActivitySummary {
   const HealthActivitySummary({
@@ -28,6 +31,20 @@ class HealthActivityService {
 
   Future<bool> requestReadAccess() async {
     await configure();
+    if (Platform.isAndroid) {
+      final sdkStatus = await _health.getHealthConnectSdkStatus();
+      if (sdkStatus == HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
+        await _health.installHealthConnect();
+        return false;
+      }
+      if (sdkStatus != HealthConnectSdkStatus.sdkAvailable) {
+        throw StateError('Bu cihazda Health Connect kullanılamıyor.');
+      }
+      final activityPermission = await Permission.activityRecognition.request();
+      if (!activityPermission.isGranted) {
+        throw StateError('Adım verileri için fiziksel aktivite izni gerekli.');
+      }
+    }
     return _health.requestAuthorization(_types);
   }
 
