@@ -86,7 +86,9 @@ class _GroupClassesScreenState extends State<GroupClassesScreen> {
       if (rows.isEmpty) return const Center(child: Text('Henüz grup dersi eklenmemiş.'));
       return ListView.separated(padding: const EdgeInsets.fromLTRB(18,16,18,88), itemCount: rows.length, separatorBuilder: (_,__) => const SizedBox(height: 8), itemBuilder: (context,index) {
         final row = rows[index];
-        return Card(child: ListTile(
+        return AnimatedEntrance(
+          delay: Duration(milliseconds: (index % 8) * 55),
+          child: Card(child: ListTile(
           leading: CircleAvatar(backgroundColor:const Color(0x22A6FF00),child:Icon(row['active'] == true ? Icons.groups : Icons.event_busy,color:const Color(0xFFA6FF00))),
           title: Text(row['title'] as String? ?? 'Grup dersi'),
           subtitle: Text('${_date(DateTime.tryParse(row['starts_at']?.toString() ?? '')?.toLocal() ?? DateTime.now())} • ${row['capacity']} kişi • ${row['active'] == true ? 'Yayında' : 'Pasif'}${(row['description'] as String?)?.isNotEmpty == true ? '\n${row['description']}' : ''}'),
@@ -95,7 +97,7 @@ class _GroupClassesScreenState extends State<GroupClassesScreen> {
             const PopupMenuItem(value: 'edit', child: Text('Düzenle')),
             PopupMenuItem(value: 'toggle', child: Text(row['active'] == true ? 'Yayından kaldır' : 'Yeniden yayınla')),
           ]),
-        ));
+        )));
       });
     }),
   );
