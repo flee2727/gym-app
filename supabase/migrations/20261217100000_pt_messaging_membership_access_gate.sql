@@ -197,7 +197,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   actor uuid := (select auth.uid());
   actor_role public.app_role;
@@ -242,14 +242,14 @@ begin
   get diagnostics affected = row_count;
   return affected;
 end;
-$;
+$$;
 revoke all on function public.mark_pt_member_messages_read(uuid, uuid) from public;
 grant execute on function public.mark_pt_member_messages_read(uuid, uuid) to authenticated;
 
 -- Enable live chat updates without creating or modifying objects in the
 -- protected realtime schema.
 
-do $
+do $$
 begin
   if not exists (
     select 1
@@ -261,6 +261,6 @@ begin
     alter publication supabase_realtime add table public.pt_member_messages;
   end if;
 end;
-$;
+$$;
 
 commit;
