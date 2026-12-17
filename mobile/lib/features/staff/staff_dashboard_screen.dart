@@ -31,12 +31,27 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
   Future<List<Map<String, dynamic>>> _loadStudents() async {
     final client = Supabase.instance.client;
-    // Staff can browse the shared member directory. Sensitive health,
-    // nutrition and workout records remain protected by their own RLS policies.
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return [];
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final assignments = await client.from('pt_assignments')
+        .select('member_id')
+        .eq('staff_id', userId)
+        .eq('staff_role', widget.role)
+        .eq('active', true)
+        .lte('starts_on', today)
+        .or('ends_on.is.null,ends_on.gte.$today');
+    final ids = assignments
+        .map((row) => row['member_id'] as String?)
+        .whereType<String>()
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return [];
     final profiles = await client.from('profiles')
-      .select('id,full_name,phone')
-      .eq('role', 'member')
-      .order('full_name');
+        .select('id,full_name,phone')
+        .inFilter('id', ids)
+        .eq('role', 'member')
+        .order('full_name');
     return List<Map<String, dynamic>>.from(profiles);
   }
 
