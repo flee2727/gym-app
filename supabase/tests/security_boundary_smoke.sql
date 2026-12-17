@@ -495,7 +495,7 @@ begin
   if not has_table_privilege('authenticated','public.exercises','SELECT') then
     raise exception 'Authenticated members must be able to read the exercise catalogue';
   end if;
-  if (select count(*) from public.exercises) < 60 then
+  if (select count(*) from public.exercises) < 90 then
     raise exception 'The shared exercise catalogue seed is incomplete';
   end if;
   if not (select relrowsecurity from pg_class where oid='public.workout_logs'::regclass) then
