@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/motion_feedback.dart';
 
 class OwnerMembershipScreen extends StatefulWidget {
   const OwnerMembershipScreen({super.key});
@@ -65,7 +66,10 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
           'price': double.parse(price.text.replaceAll(',', '.')),
           'active': true,
         });
-        if (mounted) setState(_refresh);
+        if (mounted) {
+          setState(_refresh);
+          SuccessCelebration.show(context, title: 'Paket oluşturuldu', message: 'Yeni üyelik paketi kullanıma hazır.');
+        }
       } catch (_) {
         if (mounted) _message('Paket oluşturulamadı. Veritabanı yetkilerini kontrol et.');
       }
@@ -150,6 +154,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
         if (mounted) {
           _message('Üyelik kaydı oluşturuldu.');
           setState(_refresh);
+          SuccessCelebration.show(context, title: 'Üyelik tanımlandı', message: 'Üyenin paketi başarıyla güncellendi.');
         }
       } catch (_) {
         if (mounted) _message('Üyelik tanımlanamadı. Üyeyi ve veritabanı migration durumunu kontrol et.');
