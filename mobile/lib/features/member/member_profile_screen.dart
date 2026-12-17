@@ -81,14 +81,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     ]),
   );
 
-  Widget _loadingOrError<T>(AsyncSnapshot<T> s, String error) {
-    if (s.connectionState != ConnectionState.done) {
-      return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-    }
-    if (s.hasError) return Padding(padding: const EdgeInsets.all(20), child: Text(error, style: const TextStyle(color: AppTheme.muted)));
-    return const SizedBox.shrink();
-  }
-
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 7,
