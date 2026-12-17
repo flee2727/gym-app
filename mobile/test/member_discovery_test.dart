@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:gym_app/features/member/member_sport_features_screen.dart';
 
 void main() {
-  testWidgets('movement library is available without member records', (tester) async {
+  setUpAll(() async {
+    await Supabase.initialize(
+      url: 'http://127.0.0.1:54321',
+      anonKey: 'test-anon-key',
+    );
+  });
+
+  testWidgets('movement library screen mounts with its loading state', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MovementLibraryScreen()));
-    expect(find.text('Hangi hareket nereyi çalıştırır?'), findsOneWidget);
-    expect(find.text('Squat'), findsOneWidget);
-    expect(find.text('Ön bacak • Kalça'), findsOneWidget);
+
+    expect(find.text('HAREKET KÜTÜPHANESİ'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('daily tips screen displays a useful tip without sign-in data', (tester) async {
