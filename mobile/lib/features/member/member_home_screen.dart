@@ -19,11 +19,8 @@ class MemberHomeScreen extends ConsumerWidget {
       final client = Supabase.instance.client;
       final result = await client.rpc('member_checkin');
       if (!context.mounted) return;
-      final alreadyCheckedIn = result == null;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(alreadyCheckedIn
-            ? 'Giriş durumun kontrol edildi.'
-            : 'Salona girişin kaydedildi. İyi antrenmanlar!'),
+        content: const Text('Salona girişin kaydedildi veya mevcut girişin doğrulandı. İyi antrenmanlar!'),
       ));
     } catch (error) {
       if (!context.mounted) return;
