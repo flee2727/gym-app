@@ -10,6 +10,7 @@ import 'pt_member_progress_screen.dart';
 import 'staff_availability_manage_screen.dart';
 import '../member/member_notifications_screen.dart';
 import '../member/pt_messaging_screen.dart';
+import '../community/community_hub_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
