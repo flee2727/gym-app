@@ -179,15 +179,22 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     final client = Supabase.instance.client;
     final userId = client.auth.currentUser?.id;
     if (userId == null) return [];
-    final today = DateTime.now().toIso8601String().substring(0, 10);
+    // Fetch active assignments first, then apply date validity locally.
+    // This avoids PostgREST OR-filter parsing differences for nullable ends_on.
+    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
     final assignments = await client.from('pt_assignments')
-        .select('member_id')
+        .select('member_id,starts_on,ends_on')
         .eq('staff_id', userId)
         .eq('staff_role', widget.role)
-        .eq('active', true)
-        .lte('starts_on', today)
-        .or('ends_on.is.null,ends_on.gte.$today');
+        .eq('active', true);
     final ids = assignments
+        .where((row) {
+          final startsOn = row['starts_on']?.toString();
+          final endsOn = row['ends_on']?.toString();
+          return startsOn != null &&
+              startsOn.compareTo(today) <= 0 &&
+              (endsOn == null || endsOn.compareTo(today) >= 0);
+        })
         .map((row) => row['member_id'] as String?)
         .whereType<String>()
         .toSet()
@@ -259,7 +266,34 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       future: _students,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Öğrenci listesi yüklenemedi. Atamaları kontrol et.'));
+        if (snapshot.hasError) return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_outlined, size: 42, color: AppTheme.muted),
+                const SizedBox(height: 12),
+                const Text('Danışan bilgileri yüklenemedi.',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                Text('${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => setState(() {
+                    _students = _loadStudents();
+                    _programs = _loadPrograms();
+                    _presence = _loadPresence();
+                  }),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Yeniden dene'),
+                ),
+              ],
+            ),
+          ),
+        );
         final students = snapshot.data ?? [];
         return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
           Container(
