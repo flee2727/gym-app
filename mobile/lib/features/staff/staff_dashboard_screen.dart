@@ -181,7 +181,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     if (userId == null) return [];
     // Fetch active assignments first, then apply date validity locally.
     // This avoids PostgREST OR-filter parsing differences for nullable ends_on.
-    // Assignment dates are gym-local calendar dates; do not shift them to UTC.\n    final localNow = DateTime.now();\n    final today = '${localNow.year.toString().padLeft(4, '0')}-${localNow.month.toString().padLeft(2, '0')}-${localNow.day.toString().padLeft(2, '0')}';
+    // Assignment dates are gym-local calendar dates; do not shift them to UTC.
+    final localNow = DateTime.now();
+    final today = '${localNow.year.toString().padLeft(4, '0')}-${localNow.month.toString().padLeft(2, '0')}-${localNow.day.toString().padLeft(2, '0')}';
     final assignments = await client.from('pt_assignments')
         .select('member_id,starts_on,ends_on')
         .eq('staff_id', userId)
