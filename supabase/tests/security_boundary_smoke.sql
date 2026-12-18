@@ -680,16 +680,15 @@ begin
      or has_table_privilege('anon','public.community_event_attendees','INSERT') then
     raise exception 'Anonymous users must not access community data';
   end if;
-  if not exists (
-    select 1 from pg_policies where schemaname='public'
-      and tablename='community_messages' and policyname='community_messages_read_authorized'
-      and cmd='SELECT'
-  ) or not exists (
-    select 1 from pg_policies where schemaname='public'
-      and tablename='community_messages' and policyname='community_messages_insert_self_authorized'
-      and cmd='INSERT' and coalesce(with_check,'') like '%auth.uid%'
-  ) then
-    raise exception 'Community messages must be limited to authorized gym users and their own sender identity';
+  if has_table_privilege('authenticated','public.community_messages','SELECT')
+     or has_table_privilege('authenticated','public.community_messages','INSERT')
+     or has_table_privilege('authenticated','public.community_messages','UPDATE')
+     or has_table_privilege('authenticated','public.community_messages','DELETE')
+     or exists (
+       select 1 from pg_policies where schemaname='public'
+         and tablename='community_messages'
+     ) then
+    raise exception 'Shared salon chat must remain disabled for authenticated clients';
   end if;
   if not exists (
     select 1 from pg_policies where schemaname='public'
@@ -735,12 +734,12 @@ begin
   ) then
     raise exception 'PT meeting request RPC must enforce valid assignment dates and active membership';
   end if;
-  if not exists (
+  if exists (
     select 1 from pg_publication_tables
     where pubname='supabase_realtime' and schemaname='public'
       and tablename='community_messages'
   ) then
-    raise exception 'Community chat must be included in Supabase Realtime publication';
+    raise exception 'Shared salon chat must not be included in Supabase Realtime publication';
   end if;
 end;
 $$;
@@ -761,16 +760,15 @@ begin
      or has_table_privilege('anon','public.community_event_attendees','INSERT') then
     raise exception 'Anonymous users must not access community data';
   end if;
-  if not exists (
-    select 1 from pg_policies where schemaname='public'
-      and tablename='community_messages' and policyname='community_messages_read_authorized'
-      and cmd='SELECT'
-  ) or not exists (
-    select 1 from pg_policies where schemaname='public'
-      and tablename='community_messages' and policyname='community_messages_insert_self_authorized'
-      and cmd='INSERT' and coalesce(with_check,'') like '%auth.uid%'
-  ) then
-    raise exception 'Community messages must be limited to authorized gym users and their own sender identity';
+  if has_table_privilege('authenticated','public.community_messages','SELECT')
+     or has_table_privilege('authenticated','public.community_messages','INSERT')
+     or has_table_privilege('authenticated','public.community_messages','UPDATE')
+     or has_table_privilege('authenticated','public.community_messages','DELETE')
+     or exists (
+       select 1 from pg_policies where schemaname='public'
+         and tablename='community_messages'
+     ) then
+    raise exception 'Shared salon chat must remain disabled for authenticated clients';
   end if;
   if not exists (
     select 1 from pg_policies where schemaname='public'
@@ -824,12 +822,12 @@ begin
   ) then
     raise exception 'PT meeting request RPC must enforce valid assignment dates and active membership';
   end if;
-  if not exists (
+  if exists (
     select 1 from pg_publication_tables
     where pubname='supabase_realtime' and schemaname='public'
       and tablename='community_messages'
   ) then
-    raise exception 'Community chat must be included in Supabase Realtime publication';
+    raise exception 'Shared salon chat must not be included in Supabase Realtime publication';
   end if;
 end;
 $$;
