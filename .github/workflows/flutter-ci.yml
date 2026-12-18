@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: h2h-${{ github.workflow }}-${{ github.ref }}
+  # Push and pull_request events for the same feature branch share one slot.
+  group: h2h-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
