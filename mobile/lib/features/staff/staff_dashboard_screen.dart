@@ -10,7 +10,6 @@ import 'pt_member_progress_screen.dart';
 import 'staff_availability_manage_screen.dart';
 import '../member/member_notifications_screen.dart';
 import '../member/pt_messaging_screen.dart';
-import '../community/community_hub_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key, required this.role});
@@ -310,7 +309,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen()))),
             if (!_isPt) _shortcut('Müsaitlik', 'Çalışma saatlerini düzenle', Icons.schedule_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen()))),
-            _shortcut('Topluluk', 'Salon grubu ve etkinlikler', Icons.forum_outlined,
+            _shortcut('Etkinlikler', 'Salon etkinlikleri ve katılım', Icons.event_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen()))),
             _shortcut('Bildirimler', 'Yeni duyuruları görüntüle', Icons.notifications_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
