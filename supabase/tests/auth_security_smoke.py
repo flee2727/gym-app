@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -11,6 +12,9 @@ import uuid
 base = os.environ["SUPABASE_TEST_URL"].rstrip("/")
 if urllib.parse.urlparse(base).hostname not in {"localhost", "127.0.0.1", "::1"}:
     raise SystemExit("Refusing to run Auth security tests against a non-local server")
+db_url = os.environ["SUPABASE_TEST_DB_URL"]
+if urllib.parse.urlparse(db_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
+    raise SystemExit("Refusing to modify a non-local database")
 admin = os.environ["SUPABASE_TEST_SERVICE_KEY"]
 anon = os.environ["SUPABASE_TEST_ANON_KEY"]
 
@@ -62,6 +66,31 @@ try:
     status, _ = call("/rest/v1/profiles?id=eq." + first[0], anon, "PATCH", {"role": "owner"}, bearer=bearer)
     require(400 <= status < 500, "Member can change own privileged role")
     print("PASS: cross-account profile and role-escalation protections")
+
+    status, link = call("/auth/v1/admin/generate_link", admin, "POST", {"type": "recovery", "email": second[1]})
+    require(status in (200, 201) and isinstance(link, dict), "Could not create expiry test token")
+    hashed = link.get("properties", link).get("hashed_token")
+    require(isinstance(hashed, str) and bool(hashed), "Expiry test token missing")
+    # Age only this synthetic test user's recovery timestamp.
+    user_id = str(uuid.UUID(second[0]))
+    subprocess.run(["psql", db_url, "-v", "ON_ERROR_STOP=1", "-c",
+                    "update auth.users set recovery_sent_at=now()-interval '2 days' where id='" + user_id + "'"],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    status, _ = call("/auth/v1/verify", anon, "POST", {"type": "recovery", "token_hash": hashed})
+    require(400 <= status < 500, "Expired recovery token was not rejected")
+    print("PASS: expired recovery token rejected")
+
+    # Bounded negative authentication test, against local Auth only.
+    blocked = False
+    for _ in range(35):
+        status, _ = call("/auth/v1/token?grant_type=password", anon, "POST",
+                         {"email": second[1], "password": "invalid-ci-test-password"})
+        require(400 <= status < 500, "Invalid credentials were not rejected")
+        if status == 429:
+            blocked = True
+            break
+    require(blocked, "Local sign-in rate limit did not trigger")
+    print("PASS: local sign-in rate limit enforced")
 finally:
     for user_id, _ in users:
         call("/auth/v1/admin/users/" + user_id, admin, "DELETE")

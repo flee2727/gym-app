@@ -1,0 +1,142 @@
+-- Local CI only. Synthetic records are rolled back even if assertions fail.
+\set ON_ERROR_STOP on
+begin;
+
+-- Enforce the API-wide anonymous allowlist, including column-level privileges.
+do $$
+declare r record;
+begin
+  for r in select c.oid, c.relname, c.relkind, c.relrowsecurity, c.reloptions
+    from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind in ('r','p','v','m')
+  loop
+    if r.relkind in ('r','p') and not r.relrowsecurity then
+      raise exception 'Public relation has no RLS: %', r.relname;
+    end if;
+    if r.relname <> 'exercises' and has_any_column_privilege('anon',r.oid,'SELECT') then
+      raise exception 'Unexpected anonymous read grant: %',r.relname;
+    end if;
+    if has_any_column_privilege('anon',r.oid,'INSERT,UPDATE')
+      or has_table_privilege('anon',r.oid,'DELETE,TRUNCATE')
+      or has_table_privilege('authenticated',r.oid,'TRUNCATE') then
+      raise exception 'Unexpected anonymous write or client truncate grant: %',r.relname;
+    end if;
+    if r.relkind in ('v','m') and has_any_column_privilege('authenticated',r.oid,'SELECT')
+       and not (r.relkind='v' and coalesce(r.reloptions,'{}'::text[]) @> array['security_invoker=true']) then
+      raise exception 'Client-readable view may bypass RLS: %',r.relname;
+    end if;
+  end loop;
+  if exists (select 1 from pg_proc where pronamespace='public'::regnamespace
+      and prosecdef and has_function_privilege('anon',oid,'EXECUTE')
+      and oid not in ('public.get_public_membership_catalogue()'::regprocedure,
+                      'public.submit_owner_application(text,text,text,text,text,text)'::regprocedure)) then
+    raise exception 'Unexpected publicly executable privileged function';
+  end if;
+  if exists(select 1 from storage.buckets where public) then
+    raise exception 'Public file bucket requires explicit security review';
+  end if;
+end $$;
+
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('c1000000-0000-4000-8000-000000000001','ci-isolation-a@example.invalid','{"full_name":"CI A","role":"owner","platform_admin":true}'),
+ ('c1000000-0000-4000-8000-000000000002','ci-isolation-b@example.invalid','{"full_name":"CI B"}'),
+ ('c1000000-0000-4000-8000-000000000003','ci-isolation-pt@example.invalid','{"full_name":"CI PT"}');
+update public.profiles set role='pt' where id='c1000000-0000-4000-8000-000000000003';
+insert into public.memberships(member_id,starts_at,ends_at,status) values
+ ('c1000000-0000-4000-8000-000000000001',now()-interval '1 day',now()+interval '1 day','active'),
+ ('c1000000-0000-4000-8000-000000000002',now()-interval '1 day',now()+interval '1 day','active');
+insert into public.health_forms(member_id,answers,risk_level) values
+ ('c1000000-0000-4000-8000-000000000001','{}','unknown'),
+ ('c1000000-0000-4000-8000-000000000002','{}','unknown');
+insert into public.notification_outbox(id,recipient_id,event_type,title,body,dedupe_key) values
+ ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','ci','CI A','synthetic','security-ci-a'),
+ ('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000002','ci','CI B','synthetic','security-ci-b');
+insert into public.pt_assignments(staff_id,member_id,staff_role,active,starts_on,ends_on) values
+ ('c1000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','pt',true,current_date-1,current_date+1);
+insert into public.pt_member_messages(pt_id,member_id,sender_id,message) values
+ ('c1000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000002','Synthetic private message');
+insert into public.weekly_service_plans(member_id,created_by,creator_role,week_start,days,times) values
+ ('c1000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000003','pt',date_trunc('week',current_date)::date,
+  array['PT görüşmesi','','','','','',''],array['09:00','','','','','','']);
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","user_metadata":{"role":"owner","platform_admin":true},"app_metadata":{}}',true);
+
+do $$
+declare a uuid := 'c1000000-0000-4000-8000-000000000001';
+        b uuid := 'c1000000-0000-4000-8000-000000000002';
+begin
+  if public.current_app_role() <> 'member' or public.is_owner() then
+    raise exception 'User-controlled metadata escalated privileges';
+  end if;
+  if (select count(*) from public.memberships where member_id=a) <> 1
+    or (select count(*) from public.health_forms where member_id=a) <> 1
+    or (select count(*) from public.notification_outbox where recipient_id=a) <> 1 then
+    raise exception 'Member cannot read own synthetic records';
+  end if;
+  if exists(select 1 from public.profiles where id=b)
+    or exists(select 1 from public.memberships where member_id=b)
+    or exists(select 1 from public.health_forms where member_id=b)
+    or exists(select 1 from public.notification_outbox where recipient_id=b)
+    or exists(select 1 from public.weekly_service_plans where member_id=b)
+    or exists(select 1 from public.pt_member_messages where member_id=b) then
+    raise exception 'Cross-account data exposure';
+  end if;
+  begin
+    perform public.platform_admin_list_owner_applications();
+    raise exception 'User-controlled metadata granted platform administrator access';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.owner_set_staff_role(b,'pt');
+    raise exception 'Member can assign staff roles';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.pt_check_in();
+    raise exception 'Ordinary member can mark staff presence';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.member_mark_notification_read('c2000000-0000-4000-8000-000000000002');
+    raise exception 'Member can mark another account notification';
+  exception when no_data_found then null;
+  end;
+  perform public.member_mark_notification_read('c2000000-0000-4000-8000-000000000001');
+  if not exists(select 1 from public.notification_outbox where recipient_id=a and read_at is not null) then
+    raise exception 'Own notification read receipt missing';
+  end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+do $$
+begin
+  if (select count(*) from public.pt_member_messages where member_id=auth.uid()) <> 1
+    or (select count(*) from public.weekly_service_plans where member_id=auth.uid()) <> 1 then
+    raise exception 'Legitimate participant cannot read assigned records';
+  end if;
+  if exists(select 1 from public.notification_outbox where recipient_id=auth.uid() and read_at is not null) then
+    raise exception 'Cross-account notification write occurred';
+  end if;
+end $$;
+reset role;
+
+-- Test persisted AI quota, without calling any paid provider.
+delete from public.ai_request_budget;
+do $$
+declare actor uuid := 'c1000000-0000-4000-8000-000000000001';
+        other_actor uuid := 'c1000000-0000-4000-8000-000000000002';
+begin
+  for i in 1..4 loop
+    if not public.reserve_ai_request(actor) then raise exception 'Quota denied too early'; end if;
+  end loop;
+  if public.reserve_ai_request(actor) then raise exception 'Per-minute quota bypass'; end if;
+  if not public.reserve_ai_request(other_actor) then raise exception 'Per-user quota isolation failed'; end if;
+  update public.ai_request_budget set used=30 where bucket='user-day:'||actor;
+  update public.ai_request_budget set used=0 where bucket='user-minute:'||actor;
+  if public.reserve_ai_request(actor) then raise exception 'Per-user daily quota bypass'; end if;
+  update public.ai_request_budget set used=200 where bucket='global-day';
+  if public.reserve_ai_request(other_actor) then raise exception 'Global quota bypass'; end if;
+  if public.reserve_ai_request(null) then raise exception 'Missing actor accepted'; end if;
+end $$;
+rollback;
+\echo PASS: anonymous allowlist, account isolation, role checks and AI quota

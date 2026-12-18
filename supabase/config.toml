@@ -14,3 +14,13 @@ verify_jwt = true
 
 [functions.owner-assistant]
 verify_jwt = true
+
+# Local test defaults; hosted Auth settings must be verified separately.
+[auth]
+jwt_expiry = 3600
+
+[auth.email]
+otp_expiry = 3600
+
+[auth.rate_limit]
+sign_in_sign_ups = 30
