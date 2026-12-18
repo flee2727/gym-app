@@ -18,7 +18,7 @@ class MemberHomeScreen extends ConsumerWidget {
   Future<void> _markAttendance(BuildContext context) async {
     try {
       final client = Supabase.instance.client;
-      final result = await client.rpc('member_checkin');
+      await client.rpc('member_checkin');
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('Salona girişin kaydedildi veya mevcut girişin doğrulandı. İyi antrenmanlar!'),
