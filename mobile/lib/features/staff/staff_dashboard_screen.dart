@@ -181,7 +181,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     if (userId == null) return [];
     // Fetch active assignments first, then apply date validity locally.
     // This avoids PostgREST OR-filter parsing differences for nullable ends_on.
-    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    // Assignment dates are gym-local calendar dates; do not shift them to UTC.\n    final localNow = DateTime.now();\n    final today = '${localNow.year.toString().padLeft(4, '0')}-${localNow.month.toString().padLeft(2, '0')}-${localNow.day.toString().padLeft(2, '0')}';
     final assignments = await client.from('pt_assignments')
         .select('member_id,starts_on,ends_on')
         .eq('staff_id', userId)
@@ -266,33 +266,55 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       future: _students,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.cloud_off_outlined, size: 42, color: AppTheme.muted),
+        if (snapshot.hasError) return ListView(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppTheme.panel,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppTheme.surfaceBorder),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.fitness_center, color: AppTheme.lime, size: 32),
                 const SizedBox(height: 12),
-                const Text('Danışan bilgileri yüklenemedi.',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const Text('ANTRENÖR PANELİ', style: TextStyle(
+                  color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900,
+                  letterSpacing: 1.3)),
                 const SizedBox(height: 8),
-                Text('${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-                const SizedBox(height: 16),
-                FilledButton.icon(
+                const Text('Çalışma alanın hazır',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                const Text('Danışan listesi şu anda alınamadı. Randevularına ve mesajlarına erişebilir, paneli yeniden deneyebilirsin.',
+                  style: TextStyle(color: AppTheme.muted, height: 1.45)),
+                const SizedBox(height: 12),
+                Text('Teknik bilgi: ${snapshot.error}',
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+                const SizedBox(height: 14),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
                   onPressed: () => setState(() {
                     _students = _loadStudents();
                     _programs = _loadPrograms();
                     _presence = _loadPresence();
                   }),
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Yeniden dene'),
-                ),
-              ],
+                  label: const Text('Danışanları yeniden yükle'),
+                )),
+              ]),
             ),
-          ),
+            const SizedBox(height: 14),
+            if (_isPt) Wrap(spacing: 10, runSpacing: 10, children: [
+              _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen()))),
+              _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen()))),
+            ]),
+            _shortcut('Etkinlikler', 'Salon etkinlikleri', Icons.event_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen()))),
+            _shortcut('Bildirimler', 'Yeni duyurular', Icons.notifications_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
+          ],
         );
         final students = snapshot.data ?? [];
         return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
