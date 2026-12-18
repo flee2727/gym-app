@@ -395,7 +395,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                       ])),
                       FilledButton(
                         onPressed: _presenceBusy || presence.connectionState == ConnectionState.waiting ? null : () => _togglePresence(isPresent),
-                        child: _presenceBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(isPresent ? 'Ayrıldım' : 'Salondayım'),
+                        child: _presenceBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(isPresent ? 'Salondan Ayrıldım' : 'Buradayım'),
                       ),
                     ]),
                   ),
