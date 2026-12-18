@@ -299,7 +299,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
           children: [
 
-            const GymEditorialBanner(title: 'Salon yönetimi', subtitle: 'Üyelikler ve salon operasyonları'),
+            const GymEditorialBanner(title: 'Salon yönetimi', subtitle: 'Üyelikler ve salon operasyonları', imageAsset: 'assets/branding/salon_interior_user.webp'),
             const SizedBox(height: 18),
             FutureBuilder<int?>(
               future: _occupancy,

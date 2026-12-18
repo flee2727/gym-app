@@ -3,45 +3,57 @@ import '../theme/app_theme.dart';
 
 /// Local, offline artwork. Text stays separate and scales with accessibility settings.
 class GymEditorialBanner extends StatelessWidget {
-  const GymEditorialBanner({super.key, required this.title, this.subtitle, this.catalogue = false, this.onTap});
+  const GymEditorialBanner({super.key, required this.title, this.subtitle, this.catalogue = false, this.onTap, this.imageAsset, this.tall = false});
   final String title;
   final String? subtitle;
   final bool catalogue;
+  final String? imageAsset;
+  final bool tall;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+    final width = constraints.hasBoundedWidth ? constraints.maxWidth : 360.0;
+    final minHeight = (width * (tall ? .62 : .48)).clamp(132.0, tall ? 236.0 : 204.0).toDouble();
     final content = Container(
-      constraints: const BoxConstraints(minHeight: 136),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      alignment: Alignment.centerLeft,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppTheme.white, fontWeight: FontWeight.w700, height: 1.15)),
-        if (subtitle != null) ...[
-          const SizedBox(height: 7),
-          Text(subtitle!, style: const TextStyle(color: AppTheme.white, height: 1.35, fontSize: 13)),
-        ],
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      alignment: Alignment.bottomLeft,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min, children: [
+          Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: AppTheme.white, fontWeight: FontWeight.w800, height: 1.12)),
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(subtitle!, style: const TextStyle(color: AppTheme.white, height: 1.35, fontSize: 13)),
+          ],
+        ])),
         if (onTap != null) ...[
-          const SizedBox(height: 12),
-          const Icon(Icons.arrow_forward_rounded, color: AppTheme.orange, size: 21),
+          const SizedBox(width: 10),
+          const CircleAvatar(radius: 20, backgroundColor: AppTheme.white,
+            child: Icon(Icons.arrow_outward_rounded, color: AppTheme.navy, size: 19)),
         ],
       ]),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      borderRadius: BorderRadius.circular(16),
       child: Stack(children: [
         Positioned.fill(child: Image.asset(
-          catalogue ? 'assets/branding/catalogue.webp' : 'assets/branding/gym_editorial.webp',
-          fit: BoxFit.cover, alignment: Alignment.centerRight,
+          imageAsset ?? (catalogue ? 'assets/branding/catalogue_v2.webp' : 'assets/branding/gym_editorial_v2.webp'),
+          fit: BoxFit.cover, alignment: imageAsset == null ? Alignment.center : const Alignment(0, .22),
           errorBuilder: (_, __, ___) => const ColoredBox(color: AppTheme.panelRaised),
           excludeFromSemantics: true,
         )),
-        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [AppTheme.navy.withValues(alpha: .92), AppTheme.navy.withValues(alpha: .64), AppTheme.navy.withValues(alpha: .25)]),
+        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Color(0x100D0E10), Color(0x300D0E10), Color(0xED0D0E10)],
+            stops: [0, .3, 1]),
         ))),
-        Material(color: Colors.transparent, child: onTap == null ? content : InkWell(onTap: onTap, child: content)),
+        Material(color: Colors.transparent, child: onTap == null
+          ? content : InkWell(onTap: onTap, child: content)),
       ]),
     );
-  }
+  });
 }
 
 class PremiumSectionTitle extends StatelessWidget {
@@ -52,7 +64,7 @@ class PremiumSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 4, bottom: 8),
     child: Row(children: [
-      Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+      Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
       if (trailing != null) trailing!,
     ]),
   );

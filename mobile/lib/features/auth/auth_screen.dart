@@ -128,7 +128,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     const Expanded(child: Text('H2H FITNESS', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: .5))),
                   ]),
                   const SizedBox(height: 16),
-                  const GymEditorialBanner(title: 'Üye ve personel girişi'),
+                  const GymEditorialBanner(title: 'Üye ve personel girişi', imageAsset: 'assets/branding/salon_interior_user.webp', tall: true),
                   const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(18),

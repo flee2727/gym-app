@@ -94,7 +94,7 @@ class _MemberAttendanceActionState extends State<MemberAttendanceAction> with Wi
     final inside = _inside;
     final retry = inside == null;
     return Card(child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(inside == true ? Icons.check_circle_outline : Icons.location_on_outlined),
@@ -104,7 +104,7 @@ class _MemberAttendanceActionState extends State<MemberAttendanceAction> with Wi
             style: const TextStyle(fontWeight: FontWeight.w800))),
           IconButton(tooltip: 'Durumu yenile', onPressed: _busy || _loading ? null : () => _refresh(), icon: const Icon(Icons.refresh)),
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         FilledButton.icon(
           key: const ValueKey('member-attendance-action'),
           onPressed: _busy || _loading ? null : retry ? () => _refresh() : _toggle,

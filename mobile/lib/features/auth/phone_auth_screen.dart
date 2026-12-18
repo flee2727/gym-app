@@ -84,7 +84,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     body: SafeArea(child: Center(child: SingleChildScrollView(
       padding: const EdgeInsets.all(22),
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!widget.link) const GymEditorialBanner(title: 'H2H FITNESS', subtitle: 'Telefonla güvenli giriş'),
+        if (!widget.link) const GymEditorialBanner(title: 'H2H FITNESS', subtitle: 'Telefonla güvenli giriş', imageAsset: 'assets/branding/salon_interior_user.webp', tall: true),
         const SizedBox(height: 20),
         Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Align(alignment: Alignment.centerLeft, child: Icon(Icons.phone_android, size: 24, color: AppTheme.orange)),

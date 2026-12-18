@@ -65,6 +65,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final width in [320.0, 360.0, 390.0, 430.0]) {
+    testWidgets('Editorial photo and long labels fit at $width', (tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var opened = false;
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [
+          const GymEditorialBanner(title: 'Merhaba, uzun isimli salon üyesi',
+            subtitle: 'Salonun ve haftalık programların'),
+          GymEditorialBanner(title: 'Hareket kütüphanesi',
+            subtitle: 'Kas gruplarına göre hareketleri keşfet', catalogue: true,
+            onTap: () => opened = true),
+        ])),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Image), findsNWidgets(2));
+      await tester.tap(find.text('Hareket kütüphanesi'));
+      expect(opened, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('Expired membership has no progress indicator', (tester) async {
     final now = DateTime.now();
     await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: Scaffold(body: MembershipSummaryCard(

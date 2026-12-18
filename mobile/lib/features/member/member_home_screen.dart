@@ -50,14 +50,15 @@ class MemberHomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar:AppBar(title: Row(children: [SvgPicture.asset('assets/branding/gym_logo.svg', width: 32, height: 32), const SizedBox(width: 8), const Expanded(child: Text('H2H FITNESS',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w800,letterSpacing:.4)))]),actions:[
         IconButton(tooltip:'Bildirimler',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const NotificationInboxScreen())),icon:const Icon(Icons.notifications_outlined)),
-        IconButton(tooltip:'PT ile mesajlaşma',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const PtMessagingScreen())),icon:const Icon(Icons.chat_bubble_outline)),
         PopupMenuButton<String>(
           tooltip: 'Diğer işlemler',
           onSelected: (action) {
+            if (action == 'pt-chat') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen()));
             if (action == 'refresh') ref.invalidate(memberDashboardProvider);
             if (action == 'logout') ref.read(authRepositoryProvider).signOut();
           },
           itemBuilder: (_) => const [
+            PopupMenuItem(value: 'pt-chat', child: Text('PT ile mesajlaşma')),
             PopupMenuItem(value: 'refresh', child: Text('Yenile')),
             PopupMenuItem(value: 'logout', child: Text('Çıkış yap')),
           ],
@@ -74,7 +75,10 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           const MemberAttendanceAction(),
           const SizedBox(height:16),
-          const PremiumSectionTitle('Hızlı erişim'),
+          const PremiumSectionTitle('Salonum'),
+          GymEditorialBanner(title: 'Hareket kütüphanesi', subtitle: 'Hareketleri keşfet', catalogue: true,
+            onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
+          const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) {
             final stacked = constraints.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(14) > 20;
             final width = stacked ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
@@ -83,21 +87,18 @@ class MemberHomeScreen extends ConsumerWidget {
                 title: 'Programım', subtitle: 'Haftalık takvim',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyServicePlanScreen())))),
               SizedBox(width: width, child: PremiumQuickAction(icon: Icons.fitness_center_outlined,
-                title: 'Hareketler', subtitle: 'Kütüphane',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovementLibraryScreen())))),
+                title: 'Hareket kaydı', subtitle: 'Kayıtlarım',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemberExerciseLogScreen())))),
             ]);
           }),
           const SizedBox(height:20),const PremiumSectionTitle('Hızlı işlemler'),
           const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:[
             ActionChip(avatar:const Icon(Icons.fitness_center,size:17),label:const Text('Antrenmanım'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberWorkoutScreen()))),
-            ActionChip(avatar:const Icon(Icons.playlist_add,size:17),label:const Text('Hareket kaydet'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberExerciseLogScreen()))),
             ActionChip(avatar:const Icon(Icons.insights_outlined,size:17),label:const Text('Aktivite'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyActivityScreen()))),
             ActionChip(avatar:const Icon(Icons.flag_outlined,size:17),label:const Text('Hedefler'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberGrowthHubScreen()))),
             ActionChip(avatar:const Icon(Icons.restaurant_outlined,size:17),label:const Text('Beslenme'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberNutritionScreen()))),
           ]),
           const SizedBox(height:20),const PremiumSectionTitle('Keşfet'),
-          GymEditorialBanner(title: 'Hareket kütüphanesi', subtitle: 'Hareketleri ve ayrıntılarını keşfet', catalogue: true,
-            onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
           _ExploreRow(icon:Icons.lightbulb_outline_rounded,title:'Günün önerisi',subtitle:'Kısa, uygulanabilir egzersiz ve dinlenme ipuçları.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyTipsScreen()))),
           FutureBuilder<bool>(
             future: _canUseSportsAi(),

@@ -30,6 +30,9 @@ flutter:
     - assets/branding/gym_logo.svg
     - assets/branding/gym_editorial.webp
     - assets/branding/catalogue.webp
+    - assets/branding/gym_editorial_v2.webp
+    - assets/branding/catalogue_v2.webp
+    - assets/branding/salon_interior_user.webp
 
 flutter_launcher_icons:
   android: true
