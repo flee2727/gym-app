@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/access/role_access.dart';
 import 'auth_providers.dart';
 import '../member/member_sport_features_screen.dart';
 import '../member/member_pricing_screen.dart';
@@ -25,7 +24,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _gymPhone = TextEditingController();
   final _registrationNumber = TextEditingController();
   bool _register = false, _busy = false, _ownerApply = false;
-  bool _staffLogin = false;
   String? _error;
   bool _noticeIsSuccess = false;
 
@@ -42,7 +40,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_busy || !_formKey.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() { _busy = true; _error = null; _noticeIsSuccess = false; });
     try {
       final auth = ref.read(authRepositoryProvider);
@@ -72,21 +71,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         }
       } else {
         await auth.signIn(email: _email.text, password: _password.text);
-        try {
-          final profile = await Supabase.instance.client.from('profiles')
-              .select('role').eq('id', Supabase.instance.client.auth.currentUser!.id).maybeSingle();
-          final actualRole = profile?['role'] as String?;
-          if (!isSupportedAppRole(actualRole)) {
-            throw StateError('Hesap yetkisi doğrulanamadı. Salon yöneticisiyle iletişime geç.');
-          }
-          final isStaffRole = isStaffAppRole(actualRole);
-          if (_staffLogin != isStaffRole) {
-            throw StateError('Giriş türü hesap yetkinle eşleşmiyor. Doğru giriş ekranını kullan.');
-          }
-        } catch (_) {
-          await auth.signOut();
-          rethrow;
-        }
+
       }
     } catch (e) {
       if (mounted) setState(() { _error = _friendlyError(e); _noticeIsSuccess = false; });
@@ -138,7 +123,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 children: [
                   Center(
                     child: Container(
-                      width: 124, height: 124,
+                      width: 84, height: 84,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF7F7F7),
@@ -153,9 +138,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   const Text('H2H FITNESS', textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                   const SizedBox(height: 7),
-                  const Text('DAHA GÜÇLÜ BİR SEN', textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 2.4)),
-                  const SizedBox(height: 30),
+                  const Text('Üye ve personel girişi', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+                  const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
@@ -170,37 +154,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         Text(_ownerApply ? 'Salon sahibi başvurusu' : _register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
                           style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
-                        Text(_ownerApply ? 'H2H FITNESS salonunun yönetimini üstlenmek için başvurunu gönder.' : _register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesabına giriş yap ve kaldığın yerden devam et.',
+                        Text(_ownerApply ? 'H2H FITNESS salonunun yönetimini üstlenmek için başvurunu gönder.' : _register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesap yetkin otomatik olarak doğrulanır.',
                           style: const TextStyle(color: AppTheme.muted, height: 1.4)),
                         const SizedBox(height: 18),
-                        if (!_register && !_ownerApply) ...[
-                          SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(value: false, icon: Icon(Icons.person_outline), label: Text('Üye Girişi')),
-                              ButtonSegment(value: true, icon: Icon(Icons.badge_outlined), label: Text('Personel Girişi')),
-                            ],
-                            selected: {_staffLogin},
-                            onSelectionChanged: _busy ? null : (values) => setState(() {
-                              _staffLogin = values.first;
-                              _error = null;
-                            }),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _staffLogin
-                              ? 'Personel hesabı salon sahibi tarafından yetkilendirilmiş olmalıdır.'
-                              : 'Üye hesabınla giriş yap veya yeni üyelik oluştur.',
-                            style: const TextStyle(color: AppTheme.muted, fontSize: 11),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
                         if (_register || _ownerApply) ...[
                           TextFormField(controller: _name, textCapitalization: TextCapitalization.words,
                             decoration: const InputDecoration(labelText: 'Ad soyad', prefixIcon: Icon(Icons.person_outline)),
                             validator: (v) => (v == null || v.trim().length < 2) ? 'Ad soyad gir.' : null),
                           const SizedBox(height: 13),
                         ],
-                        TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
+                        TextFormField(controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.mail_outline)),
                           validator: (v) => (v == null || !v.contains('@')) ? 'Geçerli e-posta gir.' : null),
                         if (_ownerApply) ...[
@@ -223,7 +186,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           const Text('Başvuru onaylanmadan hiçbir hesaba salon sahibi yetkisi verilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 11)),
                         ] else ...[
                           const SizedBox(height: 13),
-                          TextFormField(controller: _password, obscureText: true,
+                          TextFormField(controller: _password, obscureText: true, autofillHints: const [AutofillHints.password], textInputAction: TextInputAction.done, onFieldSubmitted: (_) => _submit(),
                             decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
                             validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null),
                         ],
@@ -274,8 +237,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                         const SizedBox(height: 8),
                         TextButton(
-                          onPressed: _busy || _staffLogin || _ownerApply ? null : () => setState(() { _register = !_register; _error = null; }),
-                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : (_staffLogin ? 'Personel hesapları salon sahibi tarafından açılır' : 'Hesabın yok mu? Kayıt ol')),
+                          onPressed: _busy || _ownerApply ? null : () => setState(() { _register = !_register; _error = null; }),
+                          child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),
                         ),
                         if (!_register && !_ownerApply)
                           Center(child: TextButton(
@@ -293,7 +256,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             },
                             child: const Text('Şifremi unuttum'),
                           )),
-                        if (!_register && !_ownerApply && !_staffLogin)
+                        if (!_register && !_ownerApply)
                           Center(child: TextButton.icon(
                             onPressed: _busy ? null : () => setState(() {
                               _ownerApply = true;
@@ -350,10 +313,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       label: const Text('Günlük öneriler'),
                     ),
                   ]),
-                  const SizedBox(height: 10),
-                  const Text('H2HFİTNESS  •  ANTRENMANIN YENİ MERKEZİ',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.muted, fontSize: 10, letterSpacing: 1.1)),
+
                 ],
               ),
             ),

@@ -918,3 +918,19 @@ begin
   end if;
 end;
 $$;
+
+-- Weekly salon schedules: members may read only their own rows; client edits cannot alter ownership.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.weekly_service_plans'::regclass)
+    or has_table_privilege('anon','public.weekly_service_plans','SELECT')
+    or has_column_privilege('authenticated','public.weekly_service_plans','created_by','INSERT')
+    or has_column_privilege('authenticated','public.weekly_service_plans','member_id','UPDATE')
+    or has_column_privilege('authenticated','public.weekly_service_plans','week_start','UPDATE')
+    or not has_column_privilege('authenticated','public.weekly_service_plans','days','UPDATE')
+    or not has_column_privilege('authenticated','public.weekly_service_plans','member_id','INSERT')
+    or has_table_privilege('authenticated','public.weekly_service_plans','DELETE') then
+    raise exception 'Weekly plan security boundary is invalid';
+  end if;
+end;
+$$;

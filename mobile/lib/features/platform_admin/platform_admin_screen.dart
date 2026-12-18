@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -26,12 +27,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
-  void _refresh() => setState(() => _applications = _loadApplications());
+  void _refresh() => setState(() { _applications = _loadApplications(); });
 
   Future<void> _review(Map<String, dynamic> application, String decision) async {
     final note = TextEditingController();
     final isReject = decision == 'rejected';
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(isReject ? 'Başvuruyu reddet' : 'Başvuruyu onayla'),

@@ -137,7 +137,7 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: white,
           foregroundColor: navy,
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size(0, 54),
           textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusControl)),
         ),

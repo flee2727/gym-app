@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class GroupClassesScreen extends StatefulWidget {
@@ -23,7 +24,7 @@ class _GroupClassesScreenState extends State<GroupClassesScreen> {
     final capacity = TextEditingController(text: (item?['capacity'] ?? 20).toString());
     var starts = DateTime.tryParse(item?['starts_at']?.toString() ?? '')?.toLocal() ?? DateTime.now().add(const Duration(days: 1));
     var ends = DateTime.tryParse(item?['ends_at']?.toString() ?? '')?.toLocal() ?? starts.add(const Duration(hours: 1));
-    final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+    final result = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: Text(item == null ? 'Yeni grup dersi' : 'Grup dersini düzenle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Ders adı')),

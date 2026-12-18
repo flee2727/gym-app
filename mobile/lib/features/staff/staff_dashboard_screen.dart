@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/role_navigation_bar.dart';
 import 'pt_program_editor_screen.dart';
+import 'weekly_service_plan_screen.dart';
 import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
 import 'dietitian_plan_history_screen.dart';
@@ -554,6 +555,18 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               }),
               children: [
                 if (_expandedStudents.contains(student['id'].toString())) ...[
+                ListTile(
+                  leading: const Icon(Icons.calendar_view_week),
+                  title: const Text('Haftalık program ata'),
+                  subtitle: const Text('Pazartesi–Pazar randevu planı'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => WeeklyServicePlanScreen(
+                      memberId: student['id'] as String,
+                      memberName: student['full_name'] as String? ?? 'Üye',
+                      canEdit: true,
+                    ),
+                  )),
+                ),
                 if (!_isPt) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/settled_dialog.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'staff_availability_screen.dart';
@@ -49,7 +50,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
       DateTime starts = DateTime.now().add(const Duration(days: 1));
       starts = DateTime(starts.year, starts.month, starts.day, 17);
       final note = TextEditingController();
-      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
         title: const Text('Birebir PT randevusu iste'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           DropdownButtonFormField<String>(

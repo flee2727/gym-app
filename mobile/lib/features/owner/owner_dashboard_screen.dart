@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/role_navigation_bar.dart';
 import 'owner_membership_screen.dart';
+import '../staff/weekly_service_plan_screen.dart';
 import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
@@ -22,8 +24,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _members = _loadMembers();
-    _occupancy = _loadOccupancy();
+    _members = _loadMembers().timeout(const Duration(seconds: 15));
+    _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15));
   }
 
   Future<List<Map<String, dynamic>>> _loadMembers() async {
@@ -55,7 +57,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return value as int?;
   }
 
-  void _refresh() => setState(() { _members = _loadMembers(); _occupancy = _loadOccupancy(); });
+  void _refresh() => setState(() { _members = _loadMembers().timeout(const Duration(seconds: 15)); _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15)); });
 
 
   Future<void> _showMemberActions(Map<String, dynamic> member) async {
@@ -93,6 +95,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_view_week),
+                title: const Text('Haftalık program ata'),
+                subtitle: const Text('Pazartesi–Pazar randevu planı'),
+                onTap: () => Navigator.pop(sheetContext, 'weekly'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.pause_circle_outline),
                 title: const Text('Dondurma talebi oluştur'),
                 subtitle: const Text('Bu üye adına incelemeye gönder'),
@@ -116,10 +125,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (action == 'membership') {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen()));
       if (mounted) _refresh();
+    } else if (action == 'weekly') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WeeklyServicePlanScreen(
+        memberId: member['id'] as String, memberName: name, canEdit: true,
+      )));
     } else if (action == 'freeze') {
       await _createFreezeRequest(member);
     } else if (action == 'end' && membership != null) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showSettledDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Üyeliği sonlandır?'),
@@ -162,7 +175,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     DateTime start = DateTime.now().add(const Duration(days: 1));
     DateTime end = start.add(const Duration(days: 6));
     final reason = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialog) => AlertDialog(
@@ -251,7 +264,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H YÖNETİM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8))]),
+      title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('H2H YÖNETİM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)))]),
       actions: [
         IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
@@ -262,16 +275,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _members,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) return const Center(child: Text('Üye listesi yüklenemedi. Yetkileri kontrol et.'));
-        final members = snapshot.data ?? [];
+        final membersReady = snapshot.connectionState == ConnectionState.done && !snapshot.hasError;
+        final members = membersReady ? snapshot.data ?? <Map<String, dynamic>>[] : <Map<String, dynamic>>[];
         return ListView(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
           children: [
-            const Text('KONTROL MERKEZİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.8, fontSize: 11)),
-            const SizedBox(height: 6),
+
             Text('Genel bakış', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
             const SizedBox(height: 18),
             FutureBuilder<int?>(
@@ -306,18 +315,18 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             const Text('HIZLI ERİŞİM', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
             const SizedBox(height: 10),
             Row(children: [
-              Expanded(child: _overviewStat('Toplam üye', '${members.length}', Icons.groups_outlined)),
+              Expanded(child: _overviewStat('Toplam üye', membersReady ? '${members.length}' : '—', Icons.groups_outlined)),
               const SizedBox(width: 8),
-              Expanded(child: _overviewStat('Aktif üyelik', '${members.where((m) {
+              Expanded(child: _overviewStat('Aktif üyelik', membersReady ? '${members.where((m) {
                 final membership = m['membership'] as Map<String, dynamic>?;
                 if (membership == null || membership['status'] != 'active') return false;
                 final start = DateTime.tryParse(membership['starts_at']?.toString() ?? '');
                 final end = DateTime.tryParse(membership['ends_at']?.toString() ?? '');
                 final now = DateTime.now();
                 return (start == null || !start.isAfter(now)) && (end == null || end.isAfter(now));
-              }).length}', Icons.verified_outlined)),
+              }).length}' : '—', Icons.verified_outlined)),
               const SizedBox(width: 8),
-              Expanded(child: _overviewStat('İşlem bekleyen', '${members.where((m) => m['membership'] == null || (m['membership'] as Map<String, dynamic>)['status'] != 'active').length}', Icons.pending_actions_outlined)),
+              Expanded(child: _overviewStat('İşlem bekleyen', membersReady ? '${members.where((m) => m['membership'] == null || (m['membership'] as Map<String, dynamic>)['status'] != 'active').length}' : '—', Icons.pending_actions_outlined)),
             ]),
             const SizedBox(height: 20),
             Text('Yönetim kısayolları', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
@@ -326,9 +335,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             _quickAction(context, Icons.badge_outlined, 'Personel ve PT takibi', 'Salon durumu, danışan atamaları ve personel', const OwnerStaffManagementScreen()),
             _quickAction(context, Icons.event_outlined, 'Salon etkinlikleri', 'Etkinlik oluşturma ve katılım yönetimi', const CommunityHubScreen()),
             _quickAction(context, Icons.tune, 'Salon işlemleri', 'Yoklama, talepler ve operasyon raporları', const OwnerOperationsScreen()),
-            _quickAction(context, Icons.auto_awesome, 'Yönetim AI asistanı', 'Salon verileri hakkında destek al', const OwnerAiAssistantScreen()),
+
             const SizedBox(height: 10),
-            Card(
+            if (!membersReady) Card(child: ListTile(
+              title: Text(snapshot.hasError ? 'Üye listesi yüklenemedi.' : 'Üye listesi yükleniyor…'),
+              trailing: snapshot.hasError ? IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)) : const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+            )),
+            if (membersReady) Card(
               child: ExpansionTile(
                 leading: const Icon(Icons.groups_outlined),
                 title: const Text('Üye listesini görüntüle'),

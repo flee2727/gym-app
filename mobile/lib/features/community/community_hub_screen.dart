@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CommunityHubScreen extends StatefulWidget {
@@ -71,7 +72,7 @@ class _CommunityHubScreenState extends State<CommunityHubScreen> {
 
   void _refreshEvents() {
     if (!mounted) return;
-    setState(() => _events = _loadEvents());
+    setState(() { _events = _loadEvents(); });
   }
 
   String _dateTime(Object? raw) {
@@ -94,7 +95,7 @@ class _CommunityHubScreenState extends State<CommunityHubScreen> {
     DateTime startsAt = DateTime.now().add(const Duration(days: 1));
     startsAt = DateTime(startsAt.year, startsAt.month, startsAt.day, 18);
     DateTime endsAt = startsAt.add(const Duration(hours: 1));
-    final saved = await showDialog<bool>(
+    final saved = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, refresh) => AlertDialog(
@@ -217,7 +218,7 @@ class _CommunityHubScreenState extends State<CommunityHubScreen> {
       final note = TextEditingController();
       DateTime startsAt = DateTime.now().add(const Duration(days: 1));
       startsAt = DateTime(startsAt.year, startsAt.month, startsAt.day, 18);
-      final saved = await showDialog<bool>(
+      final saved = await showSettledDialog<bool>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, refresh) => AlertDialog(

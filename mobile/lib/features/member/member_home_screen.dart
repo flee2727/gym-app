@@ -8,6 +8,7 @@ import 'member_dashboard_provider.dart';
 import 'member_notifications_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'member_workout_screen.dart';
+import '../staff/weekly_service_plan_screen.dart';
 import 'member_exercise_log_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'pt_messaging_screen.dart';
@@ -67,6 +68,8 @@ class MemberHomeScreen extends ConsumerWidget {
               const SizedBox(width:10),const Expanded(child:_MemberAttendanceAction()),
             ]),
           ])),
+          const SizedBox(height:16),
+          _ExploreRow(icon:Icons.calendar_view_week,title:'Haftalık programım',subtitle:'Atanan salon randevuları ve görüşmeler',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const WeeklyServicePlanScreen()))),
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
           _ExploreRow(icon:Icons.accessibility_new_rounded,title:'Hareket kütüphanesi',subtitle:'Hangi hareket hangi kas grubunu çalıştırır?',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
           _ExploreRow(icon:Icons.lightbulb_outline_rounded,title:'Günün önerisi',subtitle:'Kısa, uygulanabilir egzersiz ve dinlenme ipuçları.',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyTipsScreen()))),
