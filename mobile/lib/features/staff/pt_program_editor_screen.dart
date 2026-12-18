@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'weekly_service_plan_screen.dart' show weekDayLabels;
 
 class PtProgramEditorScreen extends StatefulWidget {
   const PtProgramEditorScreen({
@@ -40,6 +41,23 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
     for (final day in [..._days, ..._retiredDays]) { day.dispose(); }
     _retiredDays.clear();
     super.dispose();
+  }
+
+  void _addDay(String weekday) {
+    if (_saving || _days.any((day) => day.title.text == weekday)) return;
+    setState(() {
+      _days.add(_TrainingDayDraft(weekday));
+      _days.sort((a, b) => weekDayLabels.indexOf(a.title.text).compareTo(weekDayLabels.indexOf(b.title.text)));
+    });
+  }
+
+  void _addNextDay() {
+    for (final weekday in weekDayLabels) {
+      if (!_days.any((day) => day.title.text == weekday)) {
+        _addDay(weekday);
+        return;
+      }
+    }
   }
 
   void _removeDay(int index) {
@@ -109,7 +127,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
         Navigator.pop(context, true);
       }
     } catch (_) {
-      if (mounted && route?.isCurrent == true) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program kaydedilemedi. PT danışan atamasını ve migration durumunu kontrol et.')));
+      if (mounted && route?.isCurrent == true) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program kaydedilemedi. Hesap yetkisini ve danışan atamasını kontrol et.')));
     } finally {
       if (mounted && !saved && route?.isCurrent == true) setState(() => _saving = false);
     }
@@ -132,12 +150,29 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
             const SizedBox(height: 8),
             TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Genel koç notu (isteğe bağlı)', border: OutlineInputBorder())),
           ]))),
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Haftalık plan', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              const Text('Programı dolduracağın günleri seç. Boş günler programa eklenmez.'),
+              const SizedBox(height: 8),
+              for (final weekday in weekDayLabels) Row(children: [
+                Expanded(child: Text(weekday)),
+                if (_days.any((day) => day.title.text == weekday))
+                  const Padding(padding: EdgeInsets.all(10), child: Text('Seçili'))
+                else TextButton(onPressed: _saving ? null : () => _addDay(weekday), child: const Text('Ekle')),
+              ]),
+            ],
+          ))),
+          const SizedBox(height: 12),
           ..._days.asMap().entries.map((entry) {
             final index = entry.key;
             final day = entry.value;
             return Card(key: ObjectKey(day), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: TextField(controller: day.title, decoration: InputDecoration(labelText: 'Gün ${index + 1} adı'))),
+                Expanded(child: TextField(controller: day.title, readOnly: true, decoration: InputDecoration(labelText: 'Gün ${index + 1} adı'))),
                 if (_days.length > 1) IconButton(onPressed: _saving ? null : () => _removeDay(index), icon: const Icon(Icons.delete_outline)),
               ]),
               ...day.items.asMap().entries.map((item) => ListTile(
@@ -151,7 +186,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
             ])));
           }),
           OutlinedButton.icon(
-            onPressed: _saving || _days.length >= 7 ? null : () => setState(() => _days.add(_TrainingDayDraft('Gün ${_days.length + 1}'))),
+            onPressed: _saving || _days.length >= 7 ? null : _addNextDay,
             icon: const Icon(Icons.calendar_view_week), label: const Text('Yeni antrenman günü ekle (en fazla 7)'),
           ),
           const SizedBox(height: 12),

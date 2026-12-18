@@ -22,6 +22,7 @@ void main() {
 
   Future<void> tapText(WidgetTester tester, String label) async {
     final target = find.text(label);
+    if (target.evaluate().isEmpty) await tester.scrollUntilVisible(target, 180, scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first);
     await tester.ensureVisible(target);
     await tester.tap(target);
     await tester.pumpAndSettle();
@@ -54,6 +55,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'Yeni antrenman günü ekle (en fazla 7)');
     final dayField = find.widgetWithText(TextField, 'Gün 2 adı');
+    if (dayField.evaluate().isEmpty) await tester.scrollUntilVisible(dayField, 180, scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first);
     await tester.ensureVisible(dayField);
     await tester.tap(dayField);
     await tester.pump();

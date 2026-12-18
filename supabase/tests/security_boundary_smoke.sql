@@ -934,3 +934,16 @@ begin
   end if;
 end;
 $$;
+
+do $$
+declare body text := pg_get_functiondef('public.create_individual_workout_program(uuid,text,date,jsonb)'::regprocedure);
+begin
+  if has_function_privilege('anon','public.create_individual_workout_program(uuid,text,date,jsonb)','EXECUTE')
+    or not has_function_privilege('authenticated','public.create_individual_workout_program(uuid,text,date,jsonb)','EXECUTE')
+    or body not like '%public.is_owner()%'
+    or body not like '%public.has_active_assignment(target_member%'
+    or body not like '%Target member account required%' then
+    raise exception 'Workout assignment authorization is missing';
+  end if;
+end;
+$$;

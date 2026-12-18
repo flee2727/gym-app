@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/role_navigation_bar.dart';
 import 'owner_membership_screen.dart';
 import '../staff/weekly_service_plan_screen.dart';
+import '../staff/pt_program_editor_screen.dart';
 import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
@@ -70,7 +71,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -92,6 +93,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 title: const Text('Üyelik işlemlerini aç'),
                 subtitle: const Text('Paket tanımla ve üyelik geçmişini yönet'),
                 onTap: () => Navigator.pop(sheetContext, 'membership'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.assignment_outlined),
+                title: const Text('Antrenman programı ata'),
+                subtitle: const Text('Haftanın günlerine göre program düzenle'),
+                onTap: () => Navigator.pop(sheetContext, 'workout'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -117,7 +125,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 ),
             ],
           ),
-        ),
+        )),
       ),
     );
 
@@ -125,6 +133,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (action == 'membership') {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen()));
       if (mounted) _refresh();
+    } else if (action == 'workout') {
+      final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PtProgramEditorScreen(
+        memberId: member['id'] as String, memberName: name,
+      )));
+      if (mounted && changed == true) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program danışana atandı.')));
+      }
     } else if (action == 'weekly') {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WeeklyServicePlanScreen(
         memberId: member['id'] as String, memberName: name, canEdit: true,
