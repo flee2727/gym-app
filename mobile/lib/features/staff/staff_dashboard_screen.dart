@@ -35,6 +35,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _programs;
   late Future<Map<String, dynamic>?> _presence;
   bool _presenceBusy = false;
+  String? _presenceMessage;
   bool _assignmentBusy = false;
   final _expandedStudents = <String>{};
   static const _requestTimeout = Duration(seconds: 15);
@@ -90,7 +91,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   Future<void> _togglePresence(bool currentlyPresent) async {
-    setState(() => _presenceBusy = true);
+    setState(() { _presenceBusy = true; _presenceMessage = null; });
     try {
       final action = widget.presenceAction;
       if (action != null) {
@@ -99,15 +100,17 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         await Supabase.instance.client.rpc(currentlyPresent ? 'pt_check_out' : 'pt_check_in').timeout(_requestTimeout);
       }
       if (mounted) {
-        setState(() => _presence = _presenceRequest());
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(currentlyPresent ? 'Salondan ayrılışın kaydedildi.' : 'Salonda olduğun yöneticiye bildirildi.'),
-        ));
+        final request = _presenceRequest();
+        setState(() {
+          _presence = request;
+          _presenceMessage = currentlyPresent ? 'Salondan ayrılışın kaydedildi.' : 'Salon durumun yöneticiye bildirildi.';
+        });
       }
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Salon durumu kaydedilemedi: $error')),
-      );
+    } catch (_) {
+      if (mounted) setState(() {
+        _presenceMessage = 'Salon durumu kaydedilemedi. Lütfen tekrar dene.';
+        _presence = _presenceRequest();
+      });
     } finally {
       if (mounted) setState(() => _presenceBusy = false);
     }
@@ -406,11 +409,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                       else FilledButton.icon(
                         key: const ValueKey('pt-presence-action'),
                         onPressed: _presenceBusy ? null : failed
-                          ? () => setState(() => _presence = _presenceRequest())
+                          ? () => setState(() { _presence = _presenceRequest(); _presenceMessage = null; })
                           : () => _togglePresence(isPresent),
                         icon: Icon(failed ? Icons.refresh : isPresent ? Icons.logout : Icons.login),
                         label: Text(_presenceBusy ? 'Kaydediliyor…' : failed ? 'Tekrar dene' : isPresent ? 'Salondan Ayrıldım' : 'Buradayım'),
                       ),
+                      if (_presenceMessage != null && !waiting) ...[
+                        const SizedBox(height: 9),
+                        Text(_presenceMessage!, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                      ],
                     ]),
                   ),
                 );
@@ -491,7 +498,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     future: _programs,
                     builder: (context, programs) {
                       if (programs.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-                      if (programs.hasError) return OutlinedButton.icon(onPressed: () => setState(() => _programs = _programsRequest()), icon: const Icon(Icons.refresh), label: const Text('Programları yeniden yükle'));
+                      if (programs.hasError) return OutlinedButton.icon(onPressed: () => setState(() { _programs = _programsRequest(); }), icon: const Icon(Icons.refresh), label: const Text('Programları yeniden yükle'));
                       final rows = programs.data ?? [];
                       if (programs.hasError) return const ListTile(title: Text('Program listesi yüklenemedi.'));
                       if (rows.isEmpty) return const Text('Henüz aktif program yok. Danışan listesinden yeni program oluşturabilirsin.');

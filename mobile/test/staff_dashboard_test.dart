@@ -53,10 +53,13 @@ void main() {
       action: (current) async { actions.add(current); present = !current; },
     ));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('pt-presence-action')));
     await tester.tap(find.byKey(const ValueKey('pt-presence-action')));
     await tester.pumpAndSettle();
     expect(find.text('Salondan Ayrıldım'), findsOneWidget);
+    expect(find.text('Salon durumun yöneticiye bildirildi.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('pt-presence-action')));
     await tester.tap(find.byKey(const ValueKey('pt-presence-action')));
     await tester.pumpAndSettle();
     expect(find.text('Buradayım'), findsOneWidget);
@@ -78,6 +81,7 @@ void main() {
     expect(find.text('Antrenör çalışma alanı'), findsOneWidget);
     expect(find.text('Durum doğrulanamadı'), findsOneWidget);
     expect(find.text('Buradayım'), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('pt-presence-action')));
     await tester.tap(find.byKey(const ValueKey('pt-presence-action')));
     await tester.pumpAndSettle();
     expect(find.text('Buradayım'), findsOneWidget);
