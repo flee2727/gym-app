@@ -7,7 +7,6 @@ import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 import 'owner_ai_assistant_screen.dart';
-import '../community/community_hub_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -324,7 +323,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             const SizedBox(height: 8),
             _quickAction(context, Icons.people_alt_outlined, 'Üyelik ve paketler', 'Üye listesi, paket ve üyelik işlemleri', const OwnerMembershipScreen()),
             _quickAction(context, Icons.badge_outlined, 'Personel ve PT takibi', 'Salon durumu, danışan atamaları ve personel', const OwnerStaffManagementScreen()),
-            _quickAction(context, Icons.forum_outlined, 'Salon topluluğu ve etkinlikler', 'Grup sohbeti, etkinlikler ve katılım talepleri', const CommunityHubScreen()),
+            _quickAction(context, Icons.event_outlined, 'Salon etkinlikleri', 'Etkinlik oluşturma ve katılım yönetimi', const CommunityHubScreen()),
             _quickAction(context, Icons.tune, 'Salon işlemleri', 'Yoklama, talepler ve operasyon raporları', const OwnerOperationsScreen()),
             _quickAction(context, Icons.auto_awesome, 'Yönetim AI asistanı', 'Salon verileri hakkında destek al', const OwnerAiAssistantScreen()),
             const SizedBox(height: 10),
