@@ -8,8 +8,7 @@ class CommunityHubScreen extends StatefulWidget {
   State<CommunityHubScreen> createState() => _CommunityHubScreenState();
 }
 
-class _CommunityHubScreenState extends State<CommunityHubScreen>
-    with SingleTickerProviderStateMixin {
+class _CommunityHubScreenState extends State<CommunityHubScreen> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _events;
   late Future<String> _role;
@@ -18,7 +17,6 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
   String? _rsvpBusy;
 
   String? get _userId => _client.auth.currentUser?.id;
-  bool get _isMember => _roleValue == 'member';
   String _roleValue = '';
 
   @override
@@ -34,6 +32,8 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
 
   @override
   void dispose() {
+    final channel = _channel;
+    if (channel != null) _client.removeChannel(channel);
     super.dispose();
   }
 
@@ -50,6 +50,23 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
         .gte('ends_at', DateTime.now().toUtc().toIso8601String())
         .order('starts_at');
     return List<Map<String, dynamic>>.from(rows);
+  }
+
+  void _subscribe() {
+    _channel = _client.channel('gym-events-feed')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'community_events',
+        callback: (_) => _refreshEvents(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'community_event_attendees',
+        callback: (_) => _refreshEvents(),
+      )
+      .subscribe();
   }
 
   void _refreshEvents() {
@@ -289,15 +306,6 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('SALON ETKİNLİKLERİ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
-      bottom: TabBar(
-        controller: _tabs,
-        tabs: [
-          const Tab(icon: Icon(Icons.forum_outlined), text: 'Sohbet'),
-          const Tab(icon: Icon(Icons.event_outlined), text: 'Etkinlikler'),
-          if (_roleValue == 'member') const Tab(icon: Icon(Icons.support_agent), text: 'PT görüşmesi'),
-          if (_roleValue != 'member') const Tab(icon: Icon(Icons.groups_outlined), text: 'Salon'),
-        ],
-      ),
     ),
     body: FutureBuilder<String>(
       future: _role,
