@@ -13,8 +13,19 @@ import '../member/pt_messaging_screen.dart';
 import '../community/community_hub_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
-  const StaffDashboardScreen({super.key, required this.role});
+  const StaffDashboardScreen({
+    super.key,
+    required this.role,
+    this.studentsLoader,
+    this.programsLoader,
+    this.presenceLoader,
+    this.presenceAction,
+  });
   final String role;
+  final Future<List<Map<String, dynamic>>> Function()? studentsLoader;
+  final Future<List<Map<String, dynamic>>> Function()? programsLoader;
+  final Future<Map<String, dynamic>?> Function()? presenceLoader;
+  final Future<void> Function(bool currentlyPresent)? presenceAction;
   @override
   State<StaffDashboardScreen> createState() => _StaffDashboardScreenState();
 }
@@ -24,15 +35,47 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _programs;
   late Future<Map<String, dynamic>?> _presence;
   bool _presenceBusy = false;
+  bool _assignmentBusy = false;
+  final _expandedStudents = <String>{};
+  static const _requestTimeout = Duration(seconds: 15);
+  
+  Future<T> _request<T>(Future<T> Function() load) {
+    final future = Future<T>.sync(load).timeout(_requestTimeout);
+    // Keep errors handled even when a lazy ListView section is offscreen.
+    future.then<void>((_) {}, onError: (Object _) {});
+    return future;
+  }
+
+  Future<List<Map<String, dynamic>>> _studentsRequest() =>
+      _request(widget.studentsLoader ?? _loadStudents);
+  Future<List<Map<String, dynamic>>> _programsRequest() =>
+      _request(widget.programsLoader ?? _loadPrograms);
+  Future<Map<String, dynamic>?> _presenceRequest() =>
+      _request(widget.presenceLoader ?? _loadPresence);
+
+  Future<void> _refreshPanel() async {
+    if (!mounted) return;
+    setState(() {
+      _students = _studentsRequest();
+      _programs = _programsRequest();
+      _presence = _presenceRequest();
+    });
+    // Each section reports its own errors; refreshing must not throw.
+    await Future.wait<void>([
+      _students.then<void>((_) {}, onError: (Object _) {}),
+      _programs.then<void>((_) {}, onError: (Object _) {}),
+      _presence.then<void>((_) {}, onError: (Object _) {}),
+    ]);
+  }
 
   bool get _isPt => widget.role == 'pt';
 
   @override
   void initState() {
     super.initState();
-    _students = _loadStudents();
-    _programs = _loadPrograms();
-    _presence = _loadPresence();
+    _students = _studentsRequest();
+    _programs = _programsRequest();
+    _presence = _presenceRequest();
   }
 
   Future<Map<String, dynamic>?> _loadPresence() async {
@@ -49,9 +92,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Future<void> _togglePresence(bool currentlyPresent) async {
     setState(() => _presenceBusy = true);
     try {
-      await Supabase.instance.client.rpc(currentlyPresent ? 'pt_check_out' : 'pt_check_in');
+      final action = widget.presenceAction;
+      if (action != null) {
+        await action(currentlyPresent).timeout(_requestTimeout);
+      } else {
+        await Supabase.instance.client.rpc(currentlyPresent ? 'pt_check_out' : 'pt_check_in').timeout(_requestTimeout);
+      }
       if (mounted) {
-        setState(() => _presence = _loadPresence());
+        setState(() => _presence = _presenceRequest());
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(currentlyPresent ? 'Salondan ayrılışın kaydedildi.' : 'Salonda olduğun yöneticiye bildirildi.'),
         ));
@@ -84,7 +132,19 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   Future<void> _assignOwnMember() async {
-    final members = await _loadAssignableMembers();
+    if (_assignmentBusy) return;
+    setState(() => _assignmentBusy = true);
+    late final List<Map<String, dynamic>> members;
+    try {
+      members = await _loadAssignableMembers().timeout(_requestTimeout);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aktif üyeler yüklenemedi. Tekrar deneyin.')),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _assignmentBusy = false);
+    }
     if (!mounted) return;
     if (members.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Atanabilecek aktif üyelik bulunamadı.')));
@@ -133,7 +193,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         ),
       ),
     );
-    if (ok != true || memberId == null) return;
+    if (!mounted || ok != true || memberId == null) return;
     try {
       final userId = Supabase.instance.client.auth.currentUser!.id;
       await Supabase.instance.client.from('pt_assignments').upsert({
@@ -145,7 +205,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         'ends_on': end.toIso8601String().substring(0, 10),
       }, onConflict: 'staff_id,member_id,staff_role');
       if (mounted) {
-        setState(() { _students = _loadStudents(); _programs = _loadPrograms(); });
+        setState(() { _students = _studentsRequest(); _programs = _programsRequest(); });
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Danışan atandı. Yönetici de bu atamayı görebilir.')));
       }
     } catch (error) {
@@ -231,7 +291,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     onTap: onTap,
     borderRadius: BorderRadius.circular(17),
     child: Container(
-      width: 158,
+      width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.panel,
@@ -251,7 +311,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5))]),
+      title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Expanded(child: Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)))]),
       actions: [
         if (_isPt) IconButton(
           tooltip: 'Üye mesajları',
@@ -267,59 +327,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _students,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return ListView(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppTheme.panel,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.surfaceBorder),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.fitness_center, color: AppTheme.lime, size: 32),
-                const SizedBox(height: 12),
-                const Text('ANTRENÖR PANELİ', style: TextStyle(
-                  color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900,
-                  letterSpacing: 1.3)),
-                const SizedBox(height: 8),
-                const Text('Çalışma alanın hazır',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 8),
-                const Text('Danışan listesi şu anda alınamadı. Randevularına ve mesajlarına erişebilir, paneli yeniden deneyebilirsin.',
-                  style: TextStyle(color: AppTheme.muted, height: 1.45)),
-                const SizedBox(height: 12),
-                Text('Teknik bilgi: ${snapshot.error}',
-                  style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-                const SizedBox(height: 14),
-                SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: () => setState(() {
-                    _students = _loadStudents();
-                    _programs = _loadPrograms();
-                    _presence = _loadPresence();
-                  }),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Danışanları yeniden yükle'),
-                )),
-              ]),
-            ),
-            const SizedBox(height: 14),
-            if (_isPt) Wrap(spacing: 10, runSpacing: 10, children: [
-              _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
-                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen()))),
-              _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
-                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen()))),
-            ]),
-            _shortcut('Etkinlikler', 'Salon etkinlikleri', Icons.event_outlined,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen()))),
-            _shortcut('Bildirimler', 'Yeni duyurular', Icons.notifications_outlined,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
-          ],
-        );
-        final students = snapshot.data ?? [];
-        return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
+        final studentsReady = snapshot.connectionState == ConnectionState.done && !snapshot.hasError;
+        final students = studentsReady ? snapshot.data ?? <Map<String, dynamic>>[] : <Map<String, dynamic>>[];
+        final isLoading = snapshot.connectionState != ConnectionState.done;
+        return RefreshIndicator(
+          onRefresh: _refreshPanel,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+            children: [
           Container(
             padding: const EdgeInsets.all(19),
             decoration: BoxDecoration(
@@ -336,66 +352,64 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 style: const TextStyle(color: AppTheme.lime, fontSize: 10,
                   fontWeight: FontWeight.w900, letterSpacing: 1.4)),
               const SizedBox(height: 9),
-              Text(_isPt ? 'Danışanlarını ve programlarını yönet.' : 'Danışanlarının beslenme sürecini yönet.',
+              Text(_isPt ? 'Antrenör çalışma alanı' : 'Diyetisyen çalışma alanı',
                 style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
               const SizedBox(height: 7),
-              const Text('Günlük çalışmalarına buradan hızlıca ulaşabilirsin.',
+              Text(_isPt ? 'Danışanların, takvimin ve salon durumun tek yerde.' : 'Danışanların ve çalışma takvimin tek yerde.',
                 style: TextStyle(color: AppTheme.muted, height: 1.4)),
               const SizedBox(height: 16),
               Row(children: [
-                Expanded(child: _dashboardMetric('Aktif danışan', '${students.length}', Icons.people_alt_outlined)),
+                Expanded(child: _dashboardMetric('Aktif danışan', studentsReady ? '${students.length}' : '—', Icons.people_alt_outlined)),
                 const SizedBox(width: 10),
                 Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
                   future: _programs,
                   builder: (context, state) => _dashboardMetric(
                     _isPt ? 'Aktif program' : 'Danışan',
-                    _isPt ? '${state.data?.length ?? 0}' : '${students.length}',
+                    _isPt ? (state.connectionState == ConnectionState.done && !state.hasError ? '${state.data?.length ?? 0}' : '—') : (studentsReady ? '${students.length}' : '—'),
                     Icons.event_note_outlined,
                   ),
                 )),
               ]),
             ]),
           ),
-          const SizedBox(height: 20),
-          const Text('HIZLI ERİŞİM', style: TextStyle(
-            color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900,
-            letterSpacing: 1.4)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            if (_isPt) _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen()))),
-            if (_isPt) _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen()))),
-            if (!_isPt) _shortcut('Müsaitlik', 'Çalışma saatlerini düzenle', Icons.schedule_outlined,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen()))),
-            _shortcut('Etkinlikler', 'Salon etkinlikleri ve katılım', Icons.event_outlined,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen()))),
-            _shortcut('Bildirimler', 'Yeni duyuruları görüntüle', Icons.notifications_outlined,
-              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
-          ]),
-          const SizedBox(height: 18),
           if (_isPt) ...[
             const SizedBox(height: 14),
             FutureBuilder<Map<String, dynamic>?>(
               future: _presence,
               builder: (context, presence) {
-                final isPresent = presence.data != null;
+                final waiting = presence.connectionState != ConnectionState.done;
+                final failed = presence.hasError;
+                final isPresent = !waiting && !failed && presence.data != null;
                 final checkedIn = DateTime.tryParse(presence.data?['checked_in_at']?.toString() ?? '')?.toLocal();
-                final timeLabel = checkedIn == null ? '' : 'Giriş: ${checkedIn.hour.toString().padLeft(2, '0')}:${checkedIn.minute.toString().padLeft(2, '0')}';
+                final timeLabel = checkedIn == null ? '' : ' • ${checkedIn.hour.toString().padLeft(2, '0')}:${checkedIn.minute.toString().padLeft(2, '0')}';
                 return Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(children: [
-                      Icon(isPresent ? Icons.check_circle : Icons.location_on_outlined,
-                        color: isPresent ? AppTheme.lime : AppTheme.muted, size: 28),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(isPresent ? 'Salondasın' : 'Salon durumun', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text(presence.connectionState == ConnectionState.waiting ? 'Durum kontrol ediliyor…' : isPresent ? 'Yönetici salonda olduğunu görebilir. $timeLabel' : 'Salona geldiğinde durumunu bildir.', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-                      ])),
-                      FilledButton(
-                        onPressed: _presenceBusy || presence.connectionState == ConnectionState.waiting ? null : () => _togglePresence(isPresent),
-                        child: _presenceBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(isPresent ? 'Salondan Ayrıldım' : 'Buradayım'),
+                    padding: const EdgeInsets.all(18),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: AppTheme.panelRaised, borderRadius: BorderRadius.circular(14)),
+                          child: Icon(isPresent ? Icons.check_circle_outline : Icons.location_on_outlined, size: 26),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(waiting ? 'Salon durumu' : failed ? 'Durum doğrulanamadı' : isPresent ? 'Salondasın$timeLabel' : 'Salon dışındasın',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(waiting ? 'Durum kontrol ediliyor…' : failed ? 'Bağlantıyı kontrol edip yeniden dene.' : 'Durumun yöneticiye iletilir.',
+                            style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                        ])),
+                      ]),
+                      const SizedBox(height: 16),
+                      if (waiting) const LinearProgressIndicator()
+                      else FilledButton.icon(
+                        key: const ValueKey('pt-presence-action'),
+                        onPressed: _presenceBusy ? null : failed
+                          ? () => setState(() => _presence = _presenceRequest())
+                          : () => _togglePresence(isPresent),
+                        icon: Icon(failed ? Icons.refresh : isPresent ? Icons.logout : Icons.login),
+                        label: Text(_presenceBusy ? 'Kaydediliyor…' : failed ? 'Tekrar dene' : isPresent ? 'Salondan Ayrıldım' : 'Buradayım'),
                       ),
                     ]),
                   ),
@@ -404,12 +418,44 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ),
             const SizedBox(height: 10),
             Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-              onPressed: () => _assignOwnMember(),
+              onPressed: _assignmentBusy ? null : _assignOwnMember,
               icon: const Icon(Icons.person_add_alt_1),
               label: const Text('Kendime danışan ata'),
             )),
           ],
-          if (students.isEmpty) Card(
+          const SizedBox(height: 20),
+          const Text('HIZLI ERİŞİM', style: TextStyle(
+            color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900,
+            letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 10, runSpacing: 10, children: [
+            if (_isPt) SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())))),
+            if (_isPt) SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen())))),
+            SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Müsaitlik', 'Çalışma saatlerini düzenle', Icons.schedule_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())))),
+            SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Etkinlikler', 'Salon etkinlikleri ve katılım', Icons.event_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen())))),
+            SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Bildirimler', 'Yeni duyuruları görüntüle', Icons.notifications_outlined,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())))),
+          ])),
+          const SizedBox(height: 18),
+
+          Row(children: [
+            Expanded(child: Text('Danışanlar', style: Theme.of(context).textTheme.titleLarge)),
+            IconButton(tooltip: 'Paneli yenile', onPressed: _refreshPanel, icon: const Icon(Icons.refresh)),
+          ]),
+          if (!studentsReady) Card(child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(isLoading ? 'Danışanlar yükleniyor…' : 'Danışanlar yüklenemedi.'),
+              const SizedBox(height: 12),
+              if (isLoading) const LinearProgressIndicator()
+              else OutlinedButton.icon(onPressed: _refreshPanel, icon: const Icon(Icons.refresh), label: const Text('Yeniden yükle')),
+            ]),
+          )),
+          if (studentsReady && students.isEmpty) Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -425,7 +471,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 if (_isPt) ...[
                   const SizedBox(height: 13),
                   SizedBox(width: double.infinity, child: FilledButton.icon(
-                    onPressed: _assignOwnMember,
+                    onPressed: _assignmentBusy ? null : _assignOwnMember,
                     icon: const Icon(Icons.person_add_alt_1),
                     label: const Text('İlk danışanını ata'),
                   )),
@@ -445,8 +491,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     future: _programs,
                     builder: (context, programs) {
                       if (programs.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-                      if (programs.hasError) return const Text('Program özeti yüklenemedi.');
+                      if (programs.hasError) return OutlinedButton.icon(onPressed: () => setState(() => _programs = _programsRequest()), icon: const Icon(Icons.refresh), label: const Text('Programları yeniden yükle'));
                       final rows = programs.data ?? [];
+                      if (programs.hasError) return const ListTile(title: Text('Program listesi yüklenemedi.'));
                       if (rows.isEmpty) return const Text('Henüz aktif program yok. Danışan listesinden yeni program oluşturabilirsin.');
                       return Column(children: rows.map((p) => ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -479,7 +526,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         memberName: student['full_name'] as String? ?? 'Danışan',
                       ),
                     ));
-                    if (changed == true && mounted) setState(() { _students = _loadStudents(); _programs = _loadPrograms(); });
+                    if (changed == true && mounted) setState(() { _students = _studentsRequest(); _programs = _programsRequest(); });
                   },
                 )),
               ]),
@@ -491,7 +538,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
               title: Text(student['full_name'] as String? ?? 'Üye'),
               subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
+              onExpansionChanged: (expanded) => setState(() {
+                final id = student['id'].toString();
+                if (expanded) { _expandedStudents.add(id); } else { _expandedStudents.remove(id); }
+              }),
               children: [
+                if (_expandedStudents.contains(student['id'].toString())) ...[
                 if (!_isPt) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -607,10 +659,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     );
                   },
                 ),
+                ],
               ],
             ),
           )),
-        ]);
+        ]));
       },
     ),
     bottomNavigationBar: RoleNavigationBar(
