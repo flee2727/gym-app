@@ -851,3 +851,70 @@ begin
   end if;
 end;
 $$;
+
+-- Regression checks for public SECURITY DEFINER RPC exposure and removed salon chat.
+do $$
+begin
+  if has_function_privilege('anon','public.current_app_role()','EXECUTE')
+     or has_function_privilege('anon','public.is_owner()','EXECUTE') then
+    raise exception 'Anonymous users must not execute role/owner helper RPCs';
+  end if;
+  if not has_function_privilege('authenticated','public.current_app_role()','EXECUTE')
+     or not has_function_privilege('authenticated','public.is_owner()','EXECUTE') then
+    raise exception 'Authenticated RLS role helpers must remain executable';
+  end if;
+  if has_function_privilege('anon','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_dates()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_dates()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('anon','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('anon','public.enqueue_appointment_notification()','EXECUTE')
+     or has_function_privilege('authenticated','public.enqueue_appointment_notification()','EXECUTE')
+     or has_function_privilege('anon','public.enqueue_booking_notification()','EXECUTE')
+     or has_function_privilege('authenticated','public.enqueue_booking_notification()','EXECUTE')
+     or has_function_privilege('anon','public.enqueue_freeze_review_notification()','EXECUTE')
+     or has_function_privilege('authenticated','public.enqueue_freeze_review_notification()','EXECUTE')
+     or has_function_privilege('anon','public.guard_class_booking_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.guard_class_booking_capacity()','EXECUTE')
+     or has_function_privilege('anon','public.handle_new_auth_user()','EXECUTE')
+     or has_function_privilege('authenticated','public.handle_new_auth_user()','EXECUTE') then
+    raise exception 'Trigger-only SECURITY DEFINER functions must not be directly executable by API roles';
+  end if;
+  if not has_function_privilege('anon','public.get_public_membership_catalogue()','EXECUTE')
+     or not has_function_privilege('anon','public.submit_owner_application(text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Intentionally public catalogue and owner-application RPCs must remain available';
+  end if;
+  if has_table_privilege('anon','public.community_messages','SELECT')
+     or has_table_privilege('authenticated','public.community_messages','SELECT')
+     or has_table_privilege('anon','public.community_messages','INSERT')
+     or has_table_privilege('authenticated','public.community_messages','INSERT') then
+    raise exception 'Shared salon group chat must remain inaccessible';
+  end if;
+  if exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public'
+      and tablename='community_messages'
+  ) then
+    raise exception 'Shared salon chat must remain excluded from Realtime';
+  end if;
+  if not has_table_privilege('anon','public.exercises','SELECT')
+     or has_table_privilege('anon','public.exercises','INSERT')
+     or has_table_privilege('anon','public.exercises','UPDATE')
+     or has_table_privilege('anon','public.exercises','DELETE') then
+    raise exception 'Public exercise catalogue must remain read-only';
+  end if;
+  if exists (
+    select 1 from pg_tables t
+    join pg_class c on c.relname=t.tablename
+    join pg_namespace n on n.oid=c.relnamespace and n.nspname=t.schemaname
+    where t.schemaname='public' and not c.relrowsecurity
+  ) then
+    raise exception 'Every public table must have RLS enabled';
+  end if;
+end;
+$$;
