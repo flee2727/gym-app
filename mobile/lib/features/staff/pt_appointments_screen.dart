@@ -53,9 +53,8 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
             Text('${_date(row['starts_at'] as String)} – ${_date(row['ends_at'] as String)}'),
             if ((row['member_note'] as String? ?? '').isNotEmpty) Text('Not: ${row['member_note']}'),
             const SizedBox(height: 8),
-            Row(children: [
+            Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Chip(backgroundColor:const Color(0x22A6FF00),label: Text({'pending':'Onay bekliyor','confirmed':'Onaylandı','cancelled':'İptal edildi','completed':'Tamamlandı'}[status] ?? status)),
-              const Spacer(),
               if (status == 'pending') ...[
                 TextButton(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'cancelled'), child: const Text('Reddet')),
                 FilledButton(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'confirmed'), child: const Text('Onayla')),

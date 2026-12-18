@@ -6,13 +6,9 @@ import 'package:permission_handler/permission_handler.dart';
 class HealthActivitySummary {
   const HealthActivitySummary({
     required this.steps,
-    required this.activeCalories,
-    required this.walkingDistanceMeters,
   });
 
   final int steps;
-  final double activeCalories;
-  final double walkingDistanceMeters;
 }
 
 class HealthActivityService {
@@ -23,8 +19,6 @@ class HealthActivityService {
 
   static const _types = <HealthDataType>[
     HealthDataType.STEPS,
-    HealthDataType.ACTIVE_ENERGY_BURNED,
-    HealthDataType.DISTANCE_WALKING_RUNNING,
   ];
 
   Future<void> configure() => _health.configure();
@@ -50,23 +44,23 @@ class HealthActivityService {
       final sdkStatus = await _health.getHealthConnectSdkStatus();
       if (sdkStatus == HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
         await _health.installHealthConnect();
-        return false;
+        throw StateError('Health Connect yükleme veya güncelleme işlemini tamamlayıp tekrar bağlan.');
       }
       if (sdkStatus != HealthConnectSdkStatus.sdkAvailable) {
         throw StateError('Bu cihazda Health Connect kullanılamıyor.');
       }
 
-      final activityPermission = await Permission.activityRecognition.request();
-      if (!activityPermission.isGranted) {
-        throw StateError('Adım verileri için fiziksel aktivite izni gerekli.');
-      }
+      // Health Connect read access is separate from device sensor access.
+      if ((await _grantedReadTypes()).contains(HealthDataType.STEPS)) return true;
+      await Permission.activityRecognition.request();
     }
 
     // The plugin can return false when the permission sheet is already open or
     // cannot be displayed. Verify the actual per-type grants afterwards so
     // previously granted permissions are not incorrectly reported as failed.
-    await _health.requestAuthorization(_types);
-    return (await _grantedReadTypes()).isNotEmpty;
+    final authorized = await _health.requestAuthorization(_types,
+      permissions: [HealthDataAccess.READ]);
+    return Platform.isIOS ? authorized : (await _grantedReadTypes()).contains(HealthDataType.STEPS);
   }
 
   Future<HealthActivitySummary> readToday() async {
@@ -78,38 +72,13 @@ class HealthActivityService {
 
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
-    final end = start.add(const Duration(days: 1));
+    final end = now;
 
     final hasSteps = grantedTypes.contains(HealthDataType.STEPS);
     final steps = hasSteps
         ? (await _health.getTotalStepsInInterval(start, end)) ?? 0
         : 0;
 
-    final readableMetricTypes = grantedTypes
-        .where((type) => type != HealthDataType.STEPS)
-        .toList();
-    final points = readableMetricTypes.isEmpty
-        ? <HealthDataPoint>[]
-        : await _health.getHealthDataFromTypes(
-            types: readableMetricTypes,
-            startTime: start,
-            endTime: end,
-          );
-
-    double sumFor(HealthDataType type) {
-      return points
-          .where((point) => point.type == type)
-          .fold<double>(0, (sum, point) {
-        final value = point.value;
-        if (value is NumericHealthValue) return sum + value.numericValue;
-        return sum;
-      });
-    }
-
-    return HealthActivitySummary(
-      steps: steps,
-      activeCalories: sumFor(HealthDataType.ACTIVE_ENERGY_BURNED),
-      walkingDistanceMeters: sumFor(HealthDataType.DISTANCE_WALKING_RUNNING),
-    );
+    return HealthActivitySummary(steps: steps);
   }
 }

@@ -112,39 +112,52 @@ jobs:
           '''
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
-          queries = '''
-          <queries>
-              <package android:name="com.google.android.apps.healthdata" />
-              <intent>
-                  <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
-              </intent>
-          </queries>
-          '''
-          if '<queries>' not in content:
-              content = content.replace('<application', queries + '\\n    <application', 1)
+          # Flutter's generated manifest already has a queries block.
+          if 'com.google.android.apps.healthdata' not in content:
+              package_query = '    <package android:name="com.google.android.apps.healthdata" />'
+              if '<queries>' in content:
+                  content = content.replace('<queries>', '<queries>\n    ' + package_query, 1)
+              else:
+                  content = content.replace('<application', '<queries>\n' + package_query + '\n</queries>\n    <application', 1)
           permissions = [
               '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
               '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
-              '    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />',
-              '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
           ]
           for permission in permissions:
               name = permission.split('name="')[1].split('"')[0]
               if name not in content:
                   content = content.replace('<application', permission + '\n    <application', 1)
-          rationale_filter = '''
+          rationale_activity = '''
+              <activity android:name=".HealthPrivacyActivity" android:exported="true">
                   <intent-filter>
                       <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
                   </intent-filter>
+              </activity>
+              <activity-alias android:name=".ViewPermissionUsageActivity"
+                  android:exported="true"
+                  android:targetActivity=".HealthPrivacyActivity"
+                  android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                      <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+                  </intent-filter>
+              </activity-alias>
           '''
-          if 'androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE' not in content:
-              content = content.replace('</activity>', rationale_filter + '\n        </activity>', 1)
+          if 'ViewPermissionUsageActivity' not in content:
+              content = content.replace('</application>', rationale_activity + '\n    </application>', 1)
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(content)
+          ns = '{http://schemas.android.com/apk/res/android}'
+          assert root.find("./queries/package[@%sname='com.google.android.apps.healthdata']" % ns) is not None
+          assert root.find("./application/activity-alias[@%sname='.ViewPermissionUsageActivity']" % ns) is not None
           manifest.write_text(content)
           main_activity = next(Path('/tmp/h2hfitness/android/app/src/main/kotlin').rglob('MainActivity.kt'))
           kotlin = main_activity.read_text()
           kotlin = kotlin.replace('import io.flutter.embedding.android.FlutterActivity', 'import io.flutter.embedding.android.FlutterFragmentActivity')
           kotlin = kotlin.replace('FlutterActivity()', 'FlutterFragmentActivity()')
           main_activity.write_text(kotlin)
+          privacy = main_activity.with_name('HealthPrivacyActivity.kt')
+          privacy.write_text(next(line for line in kotlin.splitlines() if line.startswith('package ')) + '\n' + Path('mobile/android_support/HealthPrivacyActivity.kt').read_text())
           PY
 
       - name: Install dependencies

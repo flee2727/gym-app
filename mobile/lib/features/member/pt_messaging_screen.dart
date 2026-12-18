@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'chat_order.dart';
 
 class PtMessagingScreen extends StatefulWidget {
   const PtMessagingScreen({super.key});
@@ -175,9 +176,10 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
         .select('id,sender_id,message,created_at,read_at')
         .eq('pt_id', widget.ptId)
         .eq('member_id', widget.memberId)
-        .order('created_at')
+        .order('created_at', ascending: false)
+        .order('id', ascending: false)
         .limit(200);
-    return List<Map<String, dynamic>>.from(rows);
+    return newestMessagesFirst(List<Map<String, dynamic>>.from(rows));
   }
 
   void _reloadMessages() {
@@ -200,7 +202,11 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
             column: 'pt_id',
             value: widget.ptId,
           ),
-          callback: (_) => _reloadMessages(),
+          callback: (payload) {
+            final row = payload.newRecord;
+            if (row.isNotEmpty && row['member_id'] != widget.memberId) return;
+            _reloadMessages();
+          },
         )
         .subscribe();
   }
@@ -237,8 +243,12 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
         'target_member': widget.memberId,
         'message_body': message,
       });
-      _input.clear();
+      if (!mounted) return;
+      if (_input.text.trim() == message) _input.clear();
       _reloadMessages();
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -275,7 +285,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _messages,
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+                if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
@@ -288,6 +298,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                   );
                 }
                 return ListView.builder(
+                  reverse: true,
                   controller: _scrollController,
                   padding: const EdgeInsets.all(14),
                   itemCount: rows.length,
@@ -295,6 +306,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                     final row = rows[index];
                     final mine = row['sender_id'] == myId;
                     return Align(
+                      key: ValueKey(row['id']),
                       alignment:
                           mine ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/settled_dialog.dart';
+import 'workout_history_data.dart';
 
 class MemberExerciseLogScreen extends StatefulWidget {
   const MemberExerciseLogScreen({super.key});
@@ -43,7 +45,7 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
     final rows = await _client.from('workout_logs')
-        .select('id,performed_at,set_number,reps,weight,exercises(name,muscle_group)')
+        .select('id,performed_at,set_number,reps,weight,exercises(name,muscle_group),workout_items(exercises(name,muscle_group))')
         .eq('member_id', uid)
         .order('performed_at', ascending: false)
         .limit(40);
@@ -55,7 +57,7 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
     final reps = TextEditingController(text: '10');
     final load = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
-    final accepted = await showDialog<bool>(
+    final accepted = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(exercise['name']?.toString() ?? 'Hareket kaydı'),
@@ -100,7 +102,7 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
       ),
     );
 
-    if (accepted == true) {
+    if (accepted == true && mounted) {
       setState(() => _saving = true);
       try {
         final uid = _client.auth.currentUser!.id;
@@ -216,7 +218,7 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
                 final rows = history.data ?? [];
                 if (rows.isEmpty) return const ListTile(title: Text('Henüz kayıt yok. Bir hareket seçerek başlayabilirsin.'));
                 return Column(children: rows.map((row) {
-                  final exercise = row['exercises'] as Map? ?? {};
+                  final exercise = workoutExercise(row);
                   return ListTile(
                     dense: true,
                     leading: const Icon(Icons.check_circle_outline),
