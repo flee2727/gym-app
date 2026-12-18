@@ -7,6 +7,7 @@ import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 import 'owner_ai_assistant_screen.dart';
+import '../community/community_hub_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
