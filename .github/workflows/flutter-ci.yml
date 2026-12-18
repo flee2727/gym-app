@@ -65,6 +65,11 @@ jobs:
           eval "$(supabase status -o env)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
 
+      - name: Verify one-time recovery and cross-account access locally
+        run: |
+          eval "$(supabase status -o env)"
+          SUPABASE_TEST_URL="$API_URL" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" SUPABASE_TEST_ANON_KEY="$ANON_KEY" python3 supabase/tests/auth_security_smoke.py
+
   flutter:
     name: Flutter analysis, tests and Android debug APK
     needs: supabase-security
@@ -174,6 +179,16 @@ jobs:
       - name: Install dependencies
         working-directory: /tmp/h2hfitness
         run: flutter pub get
+
+      - name: Verify resolved Dart dependencies against OSV
+        working-directory: /tmp/h2hfitness
+        run: python3 "$GITHUB_WORKSPACE/mobile/tools/audit_dependencies.py"
+
+      - name: Preserve resolved Dart lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-resolved-dependencies
+          path: /tmp/h2hfitness/pubspec.lock
 
       - name: Generate Android launcher icons
         working-directory: /tmp/h2hfitness

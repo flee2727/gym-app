@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Local-only Auth and cross-account security test. Never touches production."""
+import json
+import os
+import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+base = os.environ["SUPABASE_TEST_URL"].rstrip("/")
+if urllib.parse.urlparse(base).hostname not in {"localhost", "127.0.0.1", "::1"}:
+    raise SystemExit("Refusing to run Auth security tests against a non-local server")
+admin = os.environ["SUPABASE_TEST_SERVICE_KEY"]
+anon = os.environ["SUPABASE_TEST_ANON_KEY"]
+
+def call(path, key, method="GET", data=None, bearer=None):
+    headers = {"apikey": key, "Authorization": "Bearer " + (bearer or key), "Content-Type": "application/json"}
+    raw = None if data is None else json.dumps(data).encode()
+    request = urllib.request.Request(base + path, headers=headers, method=method, data=raw)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = response.read()
+            return response.status, json.loads(payload) if payload else None
+    except urllib.error.HTTPError as error:
+        return error.code, None  # Never expose tokens, passwords or server error payloads.
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+users = []
+try:
+    for _ in range(2):
+        email = f"ci-{uuid.uuid4().hex}@example.com"
+        password = "Aa1!" + secrets.token_urlsafe(32)
+        status, row = call("/auth/v1/admin/users", admin, "POST", {
+            "email": email, "password": password, "email_confirm": True,
+            "user_metadata": {"full_name": "Security CI"},
+        })
+        require(status in (200, 201) and isinstance(row, dict) and bool(row.get("id")), "Local test user creation failed")
+        users.append((row["id"], email))
+
+    first, second = users
+    status, link = call("/auth/v1/admin/generate_link", admin, "POST", {"type": "recovery", "email": first[1]})
+    require(status in (200, 201) and isinstance(link, dict), "Local recovery token generation failed")
+    properties = link.get("properties", link)
+    hashed = properties.get("hashed_token")
+    require(isinstance(hashed, str) and bool(hashed), "Local recovery token missing")
+    verify = {"type": "recovery", "token_hash": hashed}
+    status, session = call("/auth/v1/verify", anon, "POST", verify)
+    require(status == 200 and isinstance(session, dict) and bool(session.get("access_token")), "First recovery token use failed")
+    bearer = session["access_token"]
+    status, _ = call("/auth/v1/verify", anon, "POST", verify)
+    require(400 <= status < 500, "Recovery token could be reused")
+    print("PASS: password recovery token rejected when reused")
+
+    status, own = call("/rest/v1/profiles?select=id,role&id=eq." + first[0], anon, bearer=bearer)
+    require(status == 200 and isinstance(own, list) and len(own) == 1 and own[0]["role"] == "member", "Own profile cannot be read")
+    status, foreign = call("/rest/v1/profiles?select=id&id=eq." + second[0], anon, bearer=bearer)
+    require(status == 200 and foreign == [], "Another ordinary member's private profile is readable")
+    status, _ = call("/rest/v1/profiles?id=eq." + first[0], anon, "PATCH", {"role": "owner"}, bearer=bearer)
+    require(400 <= status < 500, "Member can change own privileged role")
+    print("PASS: cross-account profile and role-escalation protections")
+finally:
+    for user_id, _ in users:
+        call("/auth/v1/admin/users/" + user_id, admin, "DELETE")
