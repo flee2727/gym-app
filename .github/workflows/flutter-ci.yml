@@ -241,13 +241,15 @@ jobs:
       - name: Build H2HFİTNESS debug APK
         working-directory: /tmp/h2hfitness
         env:
+          PHONE_AUTH_ENABLED: ${{ vars.PHONE_AUTH_ENABLED || 'false' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           for attempt in 1 2 3; do
             if flutter build apk --debug --no-pub \
               --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"; then
+              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+              --dart-define=PHONE_AUTH_ENABLED="$PHONE_AUTH_ENABLED"; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
