@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import 'workout_history_data.dart';
 
 final _profileClient=Supabase.instance.client;
 String get _profileUid=>_profileClient.auth.currentUser!.id;
@@ -8,15 +9,26 @@ String _profileDate(dynamic value){final d=DateTime.tryParse(value?.toString()??
 Widget _profileEmpty(IconData icon,String title,String text)=>Center(child:Padding(padding:const EdgeInsets.all(26),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,color:AppTheme.lime,size:42),const SizedBox(height:14),Text(title,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),const SizedBox(height:8),Text(text,textAlign:TextAlign.center,style:const TextStyle(color:AppTheme.muted,height:1.4))])));
 class MemberWorkoutHistoryTab extends StatelessWidget{
  const MemberWorkoutHistoryTab({super.key});
- Future<List<Map<String,dynamic>>> _load()async{final rows=await _profileClient.from('workout_logs').select('performed_at,reps,set_number,weight,exercises(name,muscle_group)').eq('member_id',_profileUid).order('performed_at',ascending:false).limit(50);return List<Map<String,dynamic>>.from(rows);}
+ Future<List<Map<String,dynamic>>> _load()async{final rows=await _profileClient.from('workout_logs').select('id,exercise_id,workout_item_id,performed_at,reps,set_number,weight,exercises(name,muscle_group),workout_items(exercises(name,muscle_group))').eq('member_id',_profileUid).gte('performed_at',DateTime.now().subtract(const Duration(days:30)).toUtc().toIso8601String()).order('performed_at',ascending:false).limit(1000);return List<Map<String,dynamic>>.from(rows);}
  @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:_load(),builder:(context,s){
   if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
   if(s.hasError)return _profileEmpty(Icons.cloud_off,'Geçmiş yüklenemedi','Bağlantını kontrol edip tekrar dene.');
   final rows=s.data??[];if(rows.isEmpty)return _profileEmpty(Icons.fitness_center,'Henüz antrenman kaydı yok','Antrenman programındaki setleri kaydettiğinde hareket, tekrar ve çalışma geçmişin burada görünür.');
   return ListView(padding:const EdgeInsets.all(18),children:[
-   const Text('ANTRENMAN GEÇMİŞİM',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1)),
-   const SizedBox(height:8),Text('${rows.length} son set kaydı',style:const TextStyle(color:AppTheme.muted)),
-   ...rows.map((r){final ex=r['exercises'] as Map? ?? {};return ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:4,vertical:3),leading:const CircleAvatar(backgroundColor:AppTheme.accentSoft,child:Icon(Icons.fitness_center,color:AppTheme.lime)),title:Text(ex['name']?.toString()??'Egzersiz'),subtitle:Text('${ex['muscle_group']??'Kas grubu belirtilmemiş'} • ${r['reps']} tekrar • Set ${r['set_number']}\n${_profileDate(r['performed_at'])}'),isThreeLine:true,trailing:Text('${r['weight']??0} kg',style:const TextStyle(fontWeight:FontWeight.w800)));}),
+   Text('Antrenman geçmişim',style:Theme.of(context).textTheme.headlineSmall),
+   const SizedBox(height:8),const Text('Son 30 gün · en fazla 1000 kayıt',style:TextStyle(color:AppTheme.muted)),
+   for(final day in groupWorkoutHistory(rows).entries) ...[
+     const SizedBox(height:16),
+     Text(_profileDate(day.value.values.first.first['performed_at']),style:const TextStyle(fontWeight:FontWeight.w800)),
+     Card(child:Column(children:[
+       for(final sets in day.value.values) ExpansionTile(
+         leading:const Icon(Icons.fitness_center,color:AppTheme.lime),
+         title:Text(workoutExercise(sets.first)['name']?.toString()??'Egzersiz'),
+         subtitle:Text(workoutSetSummary(sets)),
+         children:[for(final entry in sets.asMap().entries) ListTile(dense:true,title:Text('Set ${entry.key+1}'),subtitle:Text('${entry.value['reps']??'—'} tekrar'),trailing:Text('${entry.value['weight']??'—'} kg'))],
+       ),
+     ])),
+   ],
   ]);
  });
 }

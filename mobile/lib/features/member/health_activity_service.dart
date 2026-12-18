@@ -23,6 +23,14 @@ class HealthActivityService {
 
   Future<void> configure() => _health.configure();
 
+  /// Android grants survive app restarts; never prompt just to inspect them.
+  Future<bool?> hasReadAccess() async {
+    await configure();
+    if (!Platform.isAndroid) return null;
+    if (await _health.getHealthConnectSdkStatus() != HealthConnectSdkStatus.sdkAvailable) return false;
+    return (await _grantedReadTypes()).contains(HealthDataType.STEPS);
+  }
+
   Future<List<HealthDataType>> _grantedReadTypes() async {
     if (Platform.isIOS) {
       // HealthKit intentionally does not disclose read authorization state.

@@ -186,7 +186,7 @@ class DailyActivityScreen extends StatefulWidget {
   State<DailyActivityScreen> createState() => _DailyActivityScreenState();
 }
 
-class _DailyActivityScreenState extends State<DailyActivityScreen> {
+class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsBindingObserver {
   late Future<Map<String, int>> _activity;
   bool _healthConnected = false;
   bool _connecting = false;
@@ -196,7 +196,41 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _activity = _load();
+    _restoreHealth();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_connecting) _restoreHealth();
+  }
+
+  Future<void> _restoreHealth() async {
+    if (_connecting || !mounted) return;
+    setState(() => _connecting = true);
+    try {
+      final service = HealthActivityService.instance;
+      final granted = await service.hasReadAccess();
+      if (!mounted) return;
+      if (granted == true) {
+        setState(() { _healthConnected = true; _healthError = null; });
+        final summary = await service.readToday();
+        if (mounted) setState(() => _healthSummary = summary);
+      } else if (granted == false) {
+        setState(() { _healthConnected = false; _healthSummary = null; _healthError = null; });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _healthError = 'Sağlık verileri hemen yenilenemedi. Tekrar deneyebilirsin.');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
   }
 
   Future<Map<String, int>> _load() async {
@@ -235,7 +269,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
       final summary = await HealthActivityService.instance.readToday();
       if (mounted) setState(() => _healthSummary = summary);
     } catch (error) {
-      if (mounted) setState(() { _healthConnected = false; _healthSummary = null; _healthError = 'Sağlık verileri yenilenemedi. Cihaz izinlerini kontrol et.'; });
+      if (mounted) setState(() { _healthError = 'Sağlık verileri yenilenemedi. Cihaz izinlerini kontrol et.'; });
     } finally {
       if (mounted) setState(() => _connecting = false);
     }

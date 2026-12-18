@@ -22,9 +22,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
     final client=Supabase.instance.client;
     final user=client.auth.currentUser;
     if(user==null)return false;
-    final rows=await client.from('pt_assignments').select('id')
-      .eq('member_id',user.id).eq('staff_role','pt').eq('active',true).limit(1);
-    return rows.isNotEmpty;
+    return await client.rpc('member_has_active_pt') == true;
   }
   Future<List<Map<String,dynamic>>> _loadPlans() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
@@ -38,26 +36,29 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   }
   Future<int> _loadWater() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    final start=DateTime(DateTime.now().year,DateTime.now().month,DateTime.now().day).toIso8601String();
-    final rows=await Supabase.instance.client.from('water_logs').select('amount_ml').eq('member_id',uid).gte('logged_at',start);
+    final now=DateTime.now();
+    final start=DateTime(now.year,now.month,now.day).toUtc().toIso8601String();
+    final end=DateTime(now.year,now.month,now.day+1).toUtc().toIso8601String();
+    final rows=await Supabase.instance.client.from('water_logs').select('amount_ml').eq('member_id',uid).gte('logged_at',start).lt('logged_at',end);
     return rows.fold<int>(0,(sum,row)=>sum+(row['amount_ml'] as int));
   }
   Future<void> _addMeal() async {
-    if(_description.text.trim().isEmpty)return;
+    if(_busy || _description.text.trim().isEmpty)return;
     setState(()=>_busy=true);
     try{
       final client=Supabase.instance.client; final uid=client.auth.currentUser!.id;
-      final meal=await client.from('meals').insert({'member_id':uid,'meal_type':_type,'description':_description.text.trim()}).select('id').single();
+      await client.from('meals').insert({'member_id':uid,'meal_type':_type,'description':_description.text.trim()});
+      if(!mounted)return;
       _description.clear();
-      try{await client.functions.invoke('meal-analysis',body:{'meal_id':meal['id']});}catch(_){}
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Öğün kaydedildi. AI analizi etkinse sonuç birazdan görünür.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Öğün kaydedildi.')));
       setState(_refresh);
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Öğün kaydedilemedi.')));}
     finally{if(mounted)setState(()=>_busy=false);}
   }
   Future<void> _addWater(int ml) async{
+    if(_busy)return;
     setState(()=>_busy=true);
-    try{await Supabase.instance.client.from('water_logs').insert({'member_id':Supabase.instance.client.auth.currentUser!.id,'amount_ml':ml});setState(_refresh);}
+    try{await Supabase.instance.client.from('water_logs').insert({'member_id':Supabase.instance.client.auth.currentUser!.id,'amount_ml':ml});if(mounted){setState(_refresh);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Su kaydı eklendi.')));}}
     catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Su kaydı eklenemedi.')));}
     finally{if(mounted)setState(()=>_busy=false);}
   }
@@ -93,7 +94,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
       Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(23),border:Border.all(color:AppTheme.lime.withValues(alpha:.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[const Icon(Icons.water_drop,color:AppTheme.lime),const SizedBox(width:9),Text('BUGÜNKÜ SU TAKİBİ',style:Theme.of(context).textTheme.labelLarge?.copyWith(color:AppTheme.lime,fontWeight:FontWeight.w800,letterSpacing:1))]),
         const SizedBox(height:10),Text('Bugünkü su tüketimi',style:Theme.of(context).textTheme.titleLarge),
-        FutureBuilder<int>(future:_water,builder:(c,s)=>Text('${((s.data??0)/1000).toStringAsFixed(2)} / 2.00 L',style:Theme.of(context).textTheme.headlineMedium)),
+        FutureBuilder<int>(future:_water,builder:(c,s)=>s.hasError?const Text('Su kayıtları yüklenemedi.'):s.connectionState!=ConnectionState.done?const LinearProgressIndicator():Text('${((s.data??0)/1000).toStringAsFixed(2)} L',style:Theme.of(context).textTheme.headlineMedium)),
         const SizedBox(height:8),Wrap(spacing:8,children:[250,500].map((ml)=>OutlinedButton.icon(onPressed:_busy?null:()=>_addWater(ml),icon:const Icon(Icons.water_drop),label:Text('+$ml ml'))).toList())
       ])),
       const SizedBox(height:12),

@@ -24,7 +24,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   @override void dispose(){_name.dispose();_phone.dispose();super.dispose();}
   void _load(){
     final client=Supabase.instance.client;
-    _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){_name.text=row['full_name']??'';_phone.text=row['phone']??'';return Map<String,dynamic>.from(row);});
+    _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){if(mounted){_name.text=row['full_name']??'';_phone.text=row['phone']??'';}return Map<String,dynamic>.from(row);});
     _freezes=client.from('freeze_requests').select('starts_on,ends_on,status,created_at').eq('member_id',_uid).order('created_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _memberships=client.from('memberships').select('starts_at,ends_at,status,membership_packages(name)').eq('member_id',_uid).order('ends_at',ascending:false).limit(5).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
@@ -128,7 +128,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     builder: (context, s) {
       if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       if (s.hasError) return const Center(child: Text('Profil bilgileri yüklenemedi. Yenile butonunu kullan.'));
-      final profile = s.data!;
       return ListView(padding: const EdgeInsets.all(18), children: [
         Container(
           padding: const EdgeInsets.all(22),
@@ -147,10 +146,11 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
               const SizedBox(height: 5),
-              Text((profile['role'] ?? 'member').toString().toUpperCase(),
+              Text('H2H FITNESS ÜYESİ',
                 style: const TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
               const SizedBox(height: 3),
-              Text(Supabase.instance.client.auth.currentUser?.email ?? 'E-posta bilgisi yok', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              if (Supabase.instance.client.auth.currentUser?.email != null)
+                Text(Supabase.instance.client.auth.currentUser!.email!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11)),
             ])),
           ]),
         ),
@@ -168,12 +168,11 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
             label: Text(_saving ? 'Kaydediliyor…' : 'Bilgilerimi kaydet'),
           )),
         ]))),
-        _sectionTitle('Hesap güvenliği', 'E-posta adresin giriş hesabından alınır ve burada değiştirilemez.', Icons.shield_outlined),
-        Card(child: ListTile(
-          leading: const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
-          title: const Text('Hesap yetkisi'),
-          subtitle: const Text('Uygulama erişimin hesabındaki salon rolüne göre belirlenir.'),
-          trailing: const Icon(Icons.lock_outline, color: AppTheme.muted),
+        const SizedBox(height: 16),
+        Card(child: ExpansionTile(
+          leading: const Icon(Icons.shield_outlined, color: AppTheme.lime),
+          title: const Text('Hesap ve güvenlik'),
+          children: [const ListTile(title: Text('Telefon bağlantısı'), trailing: PhoneLinkButton())],
         )),
       ]);
     },

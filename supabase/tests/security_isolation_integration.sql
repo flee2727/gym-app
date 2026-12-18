@@ -69,6 +69,17 @@ begin
   if public.current_app_role() <> 'member' or public.is_owner() then
     raise exception 'User-controlled metadata escalated privileges';
   end if;
+  if public.member_has_active_pt() then raise exception 'Unassigned member passed PT gate'; end if;
+  begin
+    insert into public.water_logs(member_id,amount_ml) values(a,250);
+    raise exception 'Unassigned member can write water log';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.meals(member_id,meal_type,description) values(b,'lunch','CI foreign');
+    raise exception 'Cross-account meal insert allowed';
+  exception when insufficient_privilege then null;
+  end;
   if (select count(*) from public.memberships where member_id=a) <> 1
     or (select count(*) from public.health_forms where member_id=a) <> 1
     or (select count(*) from public.notification_outbox where recipient_id=a) <> 1 then
@@ -110,6 +121,13 @@ end $$;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 do $$
 begin
+  if not public.member_has_active_pt() then raise exception 'Assigned member denied PT gate'; end if;
+  insert into public.meals(member_id,meal_type,description) values(auth.uid(),'lunch','CI meal');
+  insert into public.water_logs(member_id,amount_ml) values(auth.uid(),250);
+  if not exists(select 1 from public.meals where member_id=auth.uid() and description='CI meal')
+    or not exists(select 1 from public.water_logs where member_id=auth.uid() and amount_ml=250) then
+    raise exception 'Own meal or water record unreadable';
+  end if;
   if (select count(*) from public.pt_member_messages where member_id=auth.uid()) <> 1
     or (select count(*) from public.weekly_service_plans where member_id=auth.uid()) <> 1 then
     raise exception 'Legitimate participant cannot read assigned records';
