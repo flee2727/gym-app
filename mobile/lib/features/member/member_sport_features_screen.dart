@@ -434,7 +434,7 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
               Row(children: [
                 const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
                 const SizedBox(width: 8),
-                Expanded(child: Text(membership == null ? 'Üyelik kaydı bulunamadı.' : 'Bu kart üyelik bilgilerini görüntüler. Salona giriş için ana sayfadaki “Salona Geldim” düğmesini kullan.', style: const TextStyle(color: Colors.white70, height: 1.4))),
+                Expanded(child: Text(membership == null ? 'Üyelik kaydı bulunamadı.' : 'Bu kart üyelik bilgilerini görüntüler. Salona giriş için ana sayfadaki “Buradayım” düğmesini kullan.', style: const TextStyle(color: Colors.white70, height: 1.4))),
               ]),
             ]),
           ),
