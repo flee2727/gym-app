@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,14 +11,9 @@ class CommunityHubScreen extends StatefulWidget {
 class _CommunityHubScreenState extends State<CommunityHubScreen>
     with SingleTickerProviderStateMixin {
   final _client = Supabase.instance.client;
-  final _messageController = TextEditingController();
-  final _scrollController = ScrollController();
-  late final TabController _tabs;
-  late Future<List<Map<String, dynamic>>> _messages;
   late Future<List<Map<String, dynamic>>> _events;
   late Future<String> _role;
   RealtimeChannel? _channel;
-  bool _sending = false;
   bool _creatingEvent = false;
   String? _rsvpBusy;
 
@@ -31,8 +24,6 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
-    _messages = _loadMessages();
     _events = _loadEvents();
     _role = _loadRole();
     _role.then((value) {
@@ -43,11 +34,6 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
 
   @override
   void dispose() {
-    _tabs.dispose();
-    _messageController.dispose();
-    _scrollController.dispose();
-    final channel = _channel;
-    if (channel != null) unawaited(_client.removeChannel(channel));
     super.dispose();
   }
 
@@ -58,48 +44,12 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
     return row['role']?.toString() ?? '';
   }
 
-  Future<List<Map<String, dynamic>>> _loadMessages() async {
-    final rows = await _client.from('community_messages')
-        .select('id,sender_id,sender_name,sender_role,body,created_at')
-        .order('created_at', ascending: false)
-        .limit(100);
-    return List<Map<String, dynamic>>.from(rows.reversed);
-  }
-
   Future<List<Map<String, dynamic>>> _loadEvents() async {
     final rows = await _client.from('community_events')
         .select('id,title,description,starts_at,ends_at,location,capacity,created_by')
         .gte('ends_at', DateTime.now().toUtc().toIso8601String())
         .order('starts_at');
     return List<Map<String, dynamic>>.from(rows);
-  }
-
-  void _subscribe() {
-    _channel = _client.channel('gym-community-feed')
-      .onPostgresChanges(
-        event: PostgresChangeEvent.insert,
-        schema: 'public',
-        table: 'community_messages',
-        callback: (_) => _refreshMessages(),
-      )
-      .onPostgresChanges(
-        event: PostgresChangeEvent.all,
-        schema: 'public',
-        table: 'community_events',
-        callback: (_) => _refreshEvents(),
-      )
-      .onPostgresChanges(
-        event: PostgresChangeEvent.all,
-        schema: 'public',
-        table: 'community_event_attendees',
-        callback: (_) => _refreshEvents(),
-      )
-      .subscribe();
-  }
-
-  void _refreshMessages() {
-    if (!mounted) return;
-    setState(() => _messages = _loadMessages());
   }
 
   void _refreshEvents() {
@@ -111,25 +61,6 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
     final date = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
     if (date == null) return 'Tarih belirtilmedi';
     return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _sendMessage() async {
-    final body = _messageController.text.trim();
-    final uid = _userId;
-    if (body.isEmpty || uid == null || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await _client.from('community_messages').insert({
-        'sender_id': uid,
-        'body': body,
-      });
-      _messageController.clear();
-      _refreshMessages();
-    } catch (error) {
-      if (mounted) _showMessage('Mesaj gönderilemedi. Aktif üyelik ve erişim yetkini kontrol et.');
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
   }
 
   void _showMessage(String value) {
@@ -323,61 +254,6 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
     }
   }
 
-  Widget _chatTab() => Column(children: [
-    Expanded(
-      child: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _messages,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError) return const Center(child: Text('Topluluk mesajları yüklenemedi. Aktif üyelik erişimini kontrol et.'));
-          final rows = snapshot.data ?? [];
-          if (rows.isEmpty) return const Center(child: Text('Salon topluluğunda ilk mesajı sen paylaş.'));
-          return ListView.builder(
-            reverse: false,
-            padding: const EdgeInsets.all(14),
-            itemCount: rows.length,
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              final mine = row['sender_id'] == _userId;
-              final role = row['sender_role']?.toString() ?? 'member';
-              final roleLabel = {'owner':'Yönetici','pt':'PT','dietitian':'Diyetisyen','reception':'Resepsiyon','member':'Üye'}[role] ?? 'Üye';
-              return Align(
-                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .84),
-                  margin: const EdgeInsets.only(bottom: 9),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: mine ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${row['sender_name'] ?? 'Kullanıcı'} • $roleLabel', style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 5),
-                    Text(row['body']?.toString() ?? ''),
-                    const SizedBox(height: 4),
-                    Align(alignment: Alignment.centerRight, child: Text(_dateTime(row['created_at']), style: Theme.of(context).textTheme.labelSmall)),
-                  ]),
-                ),
-              );
-            },
-          );
-        },
-      ),
-    ),
-    SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        child: Row(children: [
-          Expanded(child: TextField(controller: _messageController, minLines: 1, maxLines: 4, maxLength: 2000, decoration: const InputDecoration(hintText: 'Salon topluluğuna yaz…', counterText: ''))),
-          const SizedBox(width: 8),
-          IconButton.filled(onPressed: _sending ? null : _sendMessage, icon: _sending ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send)),
-        ]),
-      ),
-    ),
-  ]);
-
   Widget _eventsTab() => FutureBuilder<List<Map<String, dynamic>>>(
     future: _events,
     builder: (context, snapshot) {
@@ -409,23 +285,10 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
     },
   );
 
-  Widget _requestsTab() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.support_agent, size: 48),
-        const SizedBox(height: 12),
-        const Text('PT eğitmeninle özel bir görüşme planla.', textAlign: TextAlign.center),
-        const SizedBox(height: 14),
-        FilledButton.icon(onPressed: _requestPtMeeting, icon: const Icon(Icons.event_available), label: const Text('PT görüşmesi talep et')),
-      ]),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('SALON TOPLULUĞU', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
+      title: const Text('SALON ETKİNLİKLERİ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)),
       bottom: TabBar(
         controller: _tabs,
         tabs: [
@@ -442,14 +305,17 @@ class _CommunityHubScreenState extends State<CommunityHubScreen>
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError || snapshot.data == null || snapshot.data!.isEmpty) return const Center(child: Text('Kullanıcı rolü doğrulanamadı.'));
         final member = snapshot.data == 'member';
-        return TabBarView(
-          controller: _tabs,
-          children: [
-            _chatTab(),
-            _eventsTab(),
-            if (member) _requestsTab() else const Center(child: Text('Salon topluluğu: üyeler, PT ekibi ve yönetim.')),
-          ],
-        );
+        return Column(children: [
+          Expanded(child: _eventsTab()),
+          if (member) Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _requestPtMeeting,
+              icon: const Icon(Icons.support_agent),
+              label: const Text('PT ile özel görüşme talep et'),
+            )),
+          ),
+        ]);
       },
     ),
   );
