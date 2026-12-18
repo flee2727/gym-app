@@ -15,23 +15,6 @@ import 'pt_messaging_screen.dart';
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
 
-  Future<void> _markAttendance(BuildContext context) async {
-    try {
-      final client = Supabase.instance.client;
-      await client.rpc('member_checkin');
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Salona girişin kaydedildi veya mevcut girişin doğrulandı. İyi antrenmanlar!'),
-      ));
-    } catch (error) {
-      if (!context.mounted) return;
-      final message = error.toString().contains('No valid active membership')
-          ? 'Geçerli aktif üyeliğin bulunamadı. Resepsiyonla görüş.'
-          : 'Giriş kaydedilemedi. İnternet bağlantını ve üyelik durumunu kontrol et.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
   Future<bool> _canUseSportsAi() async {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser?.id;
@@ -81,7 +64,7 @@ class MemberHomeScreen extends ConsumerWidget {
             Text(data.remainingDays==null?'Üyelik kaydı eklendiğinde otomatik görünür.':'üyeliğinin bitmesine kalan süre',style:const TextStyle(color:Colors.white70,fontSize:12)),
             const SizedBox(height:14),Row(children:[
               Expanded(child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DigitalMembershipCardScreen())),icon:const Icon(Icons.badge_outlined),label:const Text('Üyelik kartım'))),
-              const SizedBox(width:10),Expanded(child:FilledButton.icon(onPressed:()=>_markAttendance(context),icon:const Icon(Icons.how_to_reg_rounded),label:const Text('Salona Geldim'))),
+              const SizedBox(width:10),const Expanded(child:_MemberAttendanceAction()),
             ]),
           ])),
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
@@ -124,6 +107,95 @@ class MemberHomeScreen extends ConsumerWidget {
     );
   }
 
+}
+
+class _MemberAttendanceAction extends StatefulWidget {
+  const _MemberAttendanceAction();
+
+  @override
+  State<_MemberAttendanceAction> createState() => _MemberAttendanceActionState();
+}
+
+class _MemberAttendanceActionState extends State<_MemberAttendanceAction> {
+  late Future<Map<String, dynamic>?> _openCheckin;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _openCheckin = _loadOpenCheckin();
+  }
+
+  Future<Map<String, dynamic>?> _loadOpenCheckin() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return null;
+    return client
+        .from('checkins')
+        .select('id,checked_in_at')
+        .eq('member_id', uid)
+        .isFilter('checked_out_at', null)
+        .order('checked_in_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+  }
+
+  Future<void> _toggleAttendance(bool isInside) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final client = Supabase.instance.client;
+      if (isInside) {
+        await client.rpc('member_checkout');
+      } else {
+        await client.rpc('member_checkin');
+      }
+      final refreshed = _loadOpenCheckin();
+      if (!mounted) return;
+      setState(() => _openCheckin = refreshed);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isInside
+            ? 'Salondan ayrılışın kaydedildi.'
+            : 'Salona girişin kaydedildi. İyi antrenmanlar!'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().contains('No valid active membership')
+          ? 'Geçerli aktif üyeliğin bulunamadı. Resepsiyonla görüş.'
+          : 'İşlem kaydedilemedi. Bağlantını ve üyelik durumunu kontrol et.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _openCheckin,
+      builder: (context, snapshot) {
+        final isInside = snapshot.data != null;
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        return FilledButton.icon(
+          onPressed: _busy || loading || snapshot.hasError
+              ? null
+              : () => _toggleAttendance(isInside),
+          icon: _busy || loading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(isInside ? Icons.logout_rounded : Icons.how_to_reg_rounded),
+          label: Text(snapshot.hasError
+              ? 'Durum alınamadı'
+              : isInside
+                  ? 'Salondan Ayrıldım'
+                  : 'Buradayım'),
+        );
+      },
+    );
+  }
 }
 
 class _ExploreRow extends StatelessWidget{
