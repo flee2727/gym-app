@@ -346,7 +346,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
             children: [
-          GymEditorialBanner(title: _isPt ? 'Antrenör paneli' : 'Diyetisyen paneli', subtitle: 'Danışanlar ve çalışma takvimi'),
+          GymEditorialBanner(title: _isPt ? 'Antrenör çalışma alanı' : 'Diyetisyen çalışma alanı', subtitle: 'Danışanlar ve çalışma takvimi'),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(14),
