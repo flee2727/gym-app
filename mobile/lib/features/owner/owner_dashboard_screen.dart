@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/premium_widgets.dart';
 import '../../core/widgets/role_navigation_bar.dart';
 import 'owner_membership_screen.dart';
 import '../staff/weekly_service_plan_screen.dart';
@@ -298,7 +299,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
           children: [
 
-            Text('Genel bakış', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+            const GymEditorialBanner(title: 'Salon yönetimi', subtitle: 'Üyelikler ve salon operasyonları'),
             const SizedBox(height: 18),
             FutureBuilder<int?>(
               future: _occupancy,
@@ -329,7 +330,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            const Text('HIZLI ERİŞİM', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
+            const PremiumSectionTitle('Üyelik özeti'),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: _overviewStat('Toplam üye', membersReady ? '${members.length}' : '—', Icons.groups_outlined)),
@@ -362,7 +363,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               child: ExpansionTile(
                 leading: const Icon(Icons.groups_outlined),
                 title: const Text('Üye listesini görüntüle'),
-                subtitle: Text('${members.length} kayıtlı üye • Ana ekranı sade tutmak için kapalı'),
+                subtitle: Text('${members.length} kayıtlı üye'),
                 children: members.map((member) {
                   final membership = member['membership'] as Map<String, dynamic>?;
                   final start = membership == null ? null : DateTime.tryParse(membership['starts_at'] as String);

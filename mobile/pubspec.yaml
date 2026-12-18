@@ -28,6 +28,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/gym_logo.svg
+    - assets/branding/gym_editorial.webp
+    - assets/branding/catalogue.webp
 
 flutter_launcher_icons:
   android: true

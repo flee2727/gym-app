@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/premium_widgets.dart';
 import '../member/member_pricing_screen.dart';
 import '../demo/demo_mode_screen.dart';
 
@@ -83,12 +84,12 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     body: SafeArea(child: Center(child: SingleChildScrollView(
       padding: const EdgeInsets.all(22),
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!widget.link) const Text('H2H FITNESS', textAlign: TextAlign.center, style: TextStyle(fontSize: 26,fontWeight: FontWeight.w900)),
+        if (!widget.link) const GymEditorialBanner(title: 'H2H FITNESS', subtitle: 'Telefonla güvenli giriş'),
         const SizedBox(height: 20),
         Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Icon(Icons.phone_android, size: 38),
+          const Align(alignment: Alignment.centerLeft, child: Icon(Icons.phone_android, size: 24, color: AppTheme.orange)),
           const SizedBox(height: 12),
-          Text(widget.link ? 'Hesabına telefon ekle' : register ? 'Telefonla kayıt ol' : 'Telefon numarasıyla giriş', style: const TextStyle(fontSize: 23,fontWeight: FontWeight.w800)),
+          Text(widget.link ? 'Hesabına telefon ekle' : register ? 'Telefonla kayıt ol' : 'Telefon numarasıyla giriş', style: const TextStyle(fontSize: 21,fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(widget.link ? 'Numaranı doğrula; mevcut hesabın, rolün ve üyeliğin korunur.' : 'Telefonuna gelen doğrulama koduyla devam et.', style: const TextStyle(color: AppTheme.muted)),
           const SizedBox(height: 18),
@@ -112,7 +113,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
         ]))),
         if (widget.onEmail != null) ...[
           const SizedBox(height: 14),
-          OutlinedButton.icon(onPressed: busy ? null : widget.onEmail, icon: const Icon(Icons.mail_outline), label: const Text('E-posta ile giriş / diğer seçenekler')),
+          OutlinedButton.icon(onPressed: busy ? null : widget.onEmail, icon: const Icon(Icons.mail_outline), label: const Text('E-posta ile giriş', textAlign: TextAlign.center)),
           const SizedBox(height: 8),
           const Text('Mevcut hesabını önce e-posta ile açıp telefon numaranı doğrula. Ayrı hesap oluşturma.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 12)),
           const SizedBox(height: 16),

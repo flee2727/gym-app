@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/premium_widgets.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'workout_history_data.dart';
 
@@ -53,14 +54,15 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
   }
 
   Future<void> _record(Map<String, dynamic> exercise) async {
-    final sets = TextEditingController(text: '1');
-    final reps = TextEditingController(text: '10');
+    final sets = TextEditingController();
+    final reps = TextEditingController();
     final load = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
     final accepted = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(exercise['name']?.toString() ?? 'Hareket kaydı'),
+        scrollable: true,
         content: Form(
           key: form,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -174,6 +176,8 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
+            const GymEditorialBanner(title: 'Antrenman kaydı', subtitle: 'Yaptığın hareketleri seç ve kaydet', catalogue: true),
+            const SizedBox(height: 14),
             TextField(
               controller: _search,
               onChanged: (_) => setState(() {}),
@@ -195,18 +199,13 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
               Expanded(child: Text('Hareketler', style: Theme.of(context).textTheme.titleLarge)),
               Text('${filtered.length} hareket', style: const TextStyle(color: AppTheme.muted)),
             ]),
-            ...filtered.map((exercise) => Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.fitness_center)),
-                title: Text(exercise['name']?.toString() ?? 'Egzersiz'),
-                subtitle: Text(exercise['muscle_group']?.toString() ?? ''),
-                trailing: IconButton(
-                  tooltip: 'Antrenmana ekle',
-                  onPressed: _saving ? null : () => _record(exercise),
-                  icon: const Icon(Icons.add_circle_outline, color: AppTheme.lime),
-                ),
-                onTap: _saving ? null : () => _record(exercise),
-              ),
+            if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(18), child: Text('Eşleşen hareket yok.')),
+            ...filtered.map((exercise) => ExerciseCatalogueTile(
+              name: exercise['name']?.toString() ?? 'Egzersiz',
+              group: exercise['muscle_group']?.toString() ?? '',
+              icon: exerciseCategoryIcon(exercise['muscle_group']?.toString() ?? ''),
+              onOpen: () { if (!_saving) _record(exercise); },
+              onAdd: _saving ? null : () => _record(exercise),
             )),
             const Divider(height: 32),
             Text('Son antrenman kayıtlarım', style: Theme.of(context).textTheme.titleLarge),
@@ -223,8 +222,7 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
                     dense: true,
                     leading: const Icon(Icons.check_circle_outline),
                     title: Text(exercise['name']?.toString() ?? 'Egzersiz'),
-                    subtitle: Text('${row['reps']} tekrar • ${row['weight']} kg • Set ${row['set_number']}'),
-                    trailing: Text(_date(row['performed_at']), textAlign: TextAlign.end, style: Theme.of(context).textTheme.bodySmall),
+                    subtitle: Text('${row['reps']} tekrar • ${row['weight']} kg • Set ${row['set_number']}\n${_date(row['performed_at'])}'),
                   );
                 }).toList());
               },

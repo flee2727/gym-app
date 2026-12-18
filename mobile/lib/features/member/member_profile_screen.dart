@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'member_profile_insights.dart';
-import 'membership_countdown.dart';
+import 'membership_summary_card.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -91,7 +91,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         title: const Row(children: [
           Icon(Icons.bolt, color: AppTheme.lime),
           SizedBox(width: 8),
-          Text('HESABIM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6)),
+          Expanded(child: Text('Hesabım', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800))),
         ]),
         actions: [
           const PhoneLinkButton(),
@@ -134,7 +134,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF263B50), Color(0xFF142236)]),
+              colors: [AppTheme.panelRaised, AppTheme.panel]),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: AppTheme.lime.withValues(alpha: .28)),
           ),
@@ -193,26 +193,10 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
           final status = (m['status'] ?? '').toString();
           final start = DateTime.tryParse(m['starts_at']?.toString() ?? '');
           final end = DateTime.tryParse(m['ends_at']?.toString() ?? '');
-          return MembershipClock(builder: (context, now) {
-          final label = membershipStatusLabel(status, start, end, now);
-          final active = label == 'Aktif';
-          return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.workspace_premium_outlined, color: AppTheme.lime, size: 28),
-              const SizedBox(width: 10),
-              Expanded(child: Text(p['name'] as String? ?? 'Üyelik paketi', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: active ? AppTheme.success.withValues(alpha:.12) : AppTheme.panelRaised, borderRadius: BorderRadius.circular(20)),
-                child: Text(label, style: TextStyle(color: active ? AppTheme.success : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w800))),
-            ]),
-            const Divider(height: 22),
-            _infoLine(Icons.play_circle_outline, 'Başlangıç', _dateLabel(m['starts_at'])),
-            const SizedBox(height: 8),
-            _infoLine(Icons.event_available_outlined, 'Bitiş', _dateLabel(m['ends_at'])),
-            const SizedBox(height: 8),
-            _infoLine(Icons.timelapse, 'Kalan süre', membershipCountdownLabel(status, start, end, now)),
-          ])));
-          });
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: MembershipSummaryCard(title: p['name']?.toString() ?? 'Üyelik paketi', status: status, start: start, end: end),
+          );
         }).toList());
       },
     ),
@@ -232,13 +216,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         ));
       },
     ),
-  ]);
-
-  Widget _infoLine(IconData icon, String label, String value) => Row(children: [
-    Icon(icon, size: 18, color: AppTheme.muted),
-    const SizedBox(width: 9),
-    Text('$label: ', style: const TextStyle(color: AppTheme.muted)),
-    Expanded(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700))),
   ]);
 
   String _dateLabel(dynamic value) {

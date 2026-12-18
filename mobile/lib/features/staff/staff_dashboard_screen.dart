@@ -2,6 +2,7 @@ import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/premium_widgets.dart';
 import '../../core/widgets/role_navigation_bar.dart';
 import 'pt_program_editor_screen.dart';
 import 'weekly_service_plan_screen.dart';
@@ -345,8 +346,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
             children: [
+          GymEditorialBanner(title: _isPt ? 'Antrenör paneli' : 'Diyetisyen paneli', subtitle: 'Danışanlar ve çalışma takvimi'),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(19),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -357,16 +360,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               border: Border.all(color: AppTheme.lime.withValues(alpha: .22)),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_isPt ? 'PT • ANTRENÖR PANELİ' : 'DİYETİSYEN • UZMAN PANELİ',
-                style: const TextStyle(color: AppTheme.lime, fontSize: 10,
-                  fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-              const SizedBox(height: 9),
-              Text(_isPt ? 'Antrenör çalışma alanı' : 'Diyetisyen çalışma alanı',
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 7),
-              Text(_isPt ? 'Danışanların, takvimin ve salon durumun tek yerde.' : 'Danışanların ve çalışma takvimin tek yerde.',
-                style: TextStyle(color: AppTheme.muted, height: 1.4)),
-              const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: _dashboardMetric('Aktif danışan', studentsReady ? '${students.length}' : '—', Icons.people_alt_outlined)),
                 const SizedBox(width: 10),
@@ -437,20 +430,18 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             )),
           ],
           const SizedBox(height: 20),
-          const Text('HIZLI ERİŞİM', style: TextStyle(
-            color: AppTheme.muted, fontSize: 10, fontWeight: FontWeight.w900,
-            letterSpacing: 1.4)),
+          const PremiumSectionTitle('Hızlı erişim'),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 10, runSpacing: 10, children: [
-            if (_isPt) SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
+            if (_isPt) SizedBox(width: constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(14) > 19 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2, child: _shortcut('Takvimim', 'Seans ve randevular', Icons.calendar_month_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())))),
-            if (_isPt) SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
+            if (_isPt) SizedBox(width: constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(14) > 19 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2, child: _shortcut('Mesajlar', 'Danışanlarınla iletişim', Icons.chat_bubble_outline,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen())))),
-            SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Müsaitlik', 'Çalışma saatlerini düzenle', Icons.schedule_outlined,
+            SizedBox(width: constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(14) > 19 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2, child: _shortcut('Müsaitlik', 'Çalışma saatlerini düzenle', Icons.schedule_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())))),
-            SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Etkinlikler', 'Salon etkinlikleri ve katılım', Icons.event_outlined,
+            SizedBox(width: constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(14) > 19 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2, child: _shortcut('Etkinlikler', 'Salon etkinlikleri ve katılım', Icons.event_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityHubScreen())))),
-            SizedBox(width: (constraints.maxWidth - 10) / 2, child: _shortcut('Bildirimler', 'Yeni duyuruları görüntüle', Icons.notifications_outlined,
+            SizedBox(width: constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(14) > 19 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2, child: _shortcut('Bildirimler', 'Yeni duyuruları görüntüle', Icons.notifications_outlined,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())))),
           ])),
           const SizedBox(height: 18),

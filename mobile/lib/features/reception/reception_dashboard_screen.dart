@@ -172,7 +172,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     final members = _filtered;
     return Scaffold(
       appBar: AppBar(
-        title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H RESEPSİYON', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]),
+        title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('Resepsiyon', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800)))]),
         actions: [
           const PhoneLinkButton(),
           
@@ -181,6 +181,10 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
         ],
       ),
       body: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 2), child: Row(children: [
+          Expanded(child: Text('Üye işlemleri', style: Theme.of(context).textTheme.headlineSmall)),
+          const Icon(Icons.badge_outlined, color: AppTheme.orange),
+        ])),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
           child: TextField(

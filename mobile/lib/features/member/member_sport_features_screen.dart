@@ -9,7 +9,8 @@ import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
 import 'pt_messaging_screen.dart';
 import 'health_activity_service.dart';
-import 'membership_countdown.dart';
+import 'membership_summary_card.dart';
+import '../../core/widgets/premium_widgets.dart';
 
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
@@ -407,29 +408,15 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
         final pack = membership?['membership_packages'] as Map? ?? {};
         final end = DateTime.tryParse(membership?['ends_at']?.toString() ?? '');
         final start = DateTime.tryParse(membership?['starts_at']?.toString() ?? '');
-        final date = end == null ? '—' : '${end.day.toString().padLeft(2, '0')}.${end.month.toString().padLeft(2, '0')}.${end.year}';
         return ListView(padding: const EdgeInsets.all(18), children: [
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppTheme.panelRaised, AppTheme.navy]),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: AppTheme.lime.withValues(alpha: .5)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H FITNESS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.1))]),
-              const SizedBox(height: 26),
-              Text(pack['name']?.toString() ?? 'Üyelik kartı', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              MembershipClock(builder: (context, now) => Text(membership == null ? 'Aktif üyelik bulunamadı' : '${membershipStatusLabel(membership['status']?.toString(), start, end, now)} • ${membershipCountdownLabel(membership['status']?.toString(), start, end, now)}\nBitiş: $date', style: const TextStyle(color: Colors.white70))),
-              const SizedBox(height: 20),
-              Row(children: [
-                const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
-                const SizedBox(width: 8),
-                Expanded(child: Text(membership == null ? 'Üyelik kaydı bulunamadı.' : 'Bu kart üyelik bilgilerini görüntüler. Salona giriş için ana sayfadaki “Salona Geldim” düğmesini kullan.', style: const TextStyle(color: Colors.white70, height: 1.4))),
-              ]),
-            ]),
+          MembershipSummaryCard(
+            title: pack['name']?.toString() ?? 'Üyelik kartı',
+            status: membership?['status']?.toString(), start: start, end: end,
           ),
+          if (start != null) Padding(padding: const EdgeInsets.only(top: 12),
+            child: Text('Başlangıç: ${start.toLocal().day.toString().padLeft(2,'0')}.${start.toLocal().month.toString().padLeft(2,'0')}.${start.toLocal().year}', style: Theme.of(context).textTheme.bodySmall)),
+          const SizedBox(height: 12),
+          const Text('Salona giriş ve çıkış işlemlerini ana sayfadan yapabilirsin.', style: TextStyle(color: AppTheme.muted)),
         ]);
       },
     ),
@@ -584,12 +571,14 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
  }
 
  Future<void> _addExercise(Map<String, dynamic> exercise) async {
-  final sets = TextEditingController(text: '3');
-  final reps = TextEditingController(text: '10');
+  if (_client.auth.currentUser == null || _saving) return;
+  final sets = TextEditingController();
+  final reps = TextEditingController();
   final weight = TextEditingController(text: '0');
   final form = GlobalKey<FormState>();
   final result = await showSettledDialog<bool>(context: context, builder: (ctx) => AlertDialog(
    title: Text('${exercise['name']} • Bugünkü antrenman'),
+   scrollable: true,
    content: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
     TextFormField(controller: sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set sayısı'), validator: (v) { final n = int.tryParse(v ?? ''); return n == null || n < 1 || n > 20 ? '1–20 arasında gir' : null; }),
     TextFormField(controller: reps, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Her sette tekrar'), validator: (v) { final n = int.tryParse(v ?? ''); return n == null || n < 0 || n > 500 ? 'Geçerli tekrar gir' : null; }),
@@ -633,80 +622,102 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
  @override
  void dispose() { _search.dispose(); super.dispose(); }
 
+ Future<void> _showExercise(Map<String, dynamic> exercise) async {
+  final name = exercise['name']?.toString() ?? 'Hareket';
+  final group = exercise['muscle_group']?.toString() ?? '';
+  final description = exercise['instructions']?.toString() ?? '';
+  final canRecord = _client.auth.currentUser != null && !_saving;
+  final add = await showModalBottomSheet<bool>(
+    context: context, isScrollControlled: true, useSafeArea: true,
+    builder: (ctx) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        GymEditorialBanner(title: name, subtitle: group, catalogue: true),
+        const SizedBox(height: 18),
+        Text('Hareket bilgisi', style: Theme.of(ctx).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(description.trim().isEmpty ? 'Bu hareket için açıklama henüz eklenmemiş.' : description, style: Theme.of(ctx).textTheme.bodyLarge),
+        if (canRecord) ...[
+          const SizedBox(height: 20),
+          FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.add_rounded), label: const Text('Antrenmana ekle')),
+        ],
+      ]),
+    ),
+  );
+  if (add == true && mounted && _client.auth.currentUser != null) await _addExercise(exercise);
+ }
+
+ Widget _logsPanel() => FutureBuilder<List<Map<String, dynamic>>>(future: _todayLogs, builder: (context, logs) {
+  if (logs.connectionState != ConnectionState.done) return const LinearProgressIndicator();
+  if (logs.hasError) return ListTile(title: const Text('Bugünkü kayıtlar yüklenemedi.'), trailing: IconButton(onPressed: () => setState(() => _todayLogs = _loadTodayLogs()), icon: const Icon(Icons.refresh)));
+  final entries = logs.data ?? [];
+  final grouped = <String, List<Map<String, dynamic>>>{};
+  for (final row in entries) {
+    final exercise = workoutExercise(row);
+    final name = exercise['name']?.toString() ?? 'Hareket';
+    grouped.putIfAbsent(name, () => []).add(row);
+  }
+  return Card(child: ExpansionTile(
+    leading: const Icon(Icons.history_rounded, color: AppTheme.orange),
+    title: const Text('Bugünkü antrenmanım'),
+    subtitle: Text('${grouped.length} hareket • ${entries.length} kayıt'),
+    children: [
+      if (entries.isEmpty) const Padding(padding: EdgeInsets.all(14), child: Text('Bugün henüz kayıt yok.')),
+      ...grouped.entries.map((entry) => ListTile(
+        leading: const Icon(Icons.check_circle_outline, color: AppTheme.success),
+        title: Text(entry.key),
+        subtitle: Text('${entry.value.length} set • ${entry.value.map((r) => r['reps']).join('/')} tekrar • ${entry.value.first['weight']} kg'),
+      )),
+    ],
+  ));
+ });
+
  @override
  Widget build(BuildContext context) => Scaffold(
-  appBar: AppBar(title: const Text('HAREKET KÜTÜPHANESİ'), actions: [
+  appBar: AppBar(title: const Text('Hareket kütüphanesi', maxLines: 1, overflow: TextOverflow.ellipsis), actions: [
    IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
   ]),
   body: FutureBuilder<List<Map<String, dynamic>>>(
    future: _exercises,
    builder: (context, snapshot) {
     if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-    if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Hareket listesi yüklenemedi. Yeniden dene.')));
+    if (snapshot.hasError) return Center(child: TextButton.icon(onPressed: () => setState(_load), icon: const Icon(Icons.refresh), label: const Text('Liste yüklenemedi. Tekrar dene')));
     final all = snapshot.data ?? [];
     final rows = _filtered(all);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
-     Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.panelRaised, AppTheme.navy]), borderRadius: BorderRadius.circular(20)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('BUGÜN NE ÇALIŞTIN?', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-      SizedBox(height: 7),
-      Text('Hareketini seç, antrenmanına ekle.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-      SizedBox(height: 5),
-      Text('Kütüphane tüm üyelere açıktır. Kişisel antrenman kayıtlarını sen, yetkili antrenörün ve işletme yöneticisi görebilir.', style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
-     ])),
-     const SizedBox(height: 16),
-     TextField(controller: _search, decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Hareket ara…', suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: _search.clear, icon: const Icon(Icons.close)))),
-     const SizedBox(height: 10),
-     Wrap(spacing: 7, runSpacing: 7, children: _categories.map((category) => FilterChip(
-      label: Text(category), selected: _category == category,
-      onSelected: (_) => setState(() => _category = category),
-     )).toList()),
-     const SizedBox(height: 14),
-     Row(children: [
-      const Expanded(child: Text('HAREKETLER', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
-      Text('${rows.length} hareket', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-     ]),
-     const SizedBox(height: 8),
-     if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Aramana uygun hareket bulunamadı.', textAlign: TextAlign.center))
-     else ...rows.map((exercise) => Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-       leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: AppTheme.accentSoft, borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.fitness_center, color: AppTheme.lime)),
-       title: Text(exercise['name']?.toString() ?? 'Hareket', style: const TextStyle(fontWeight: FontWeight.w800)),
-       subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(exercise['muscle_group']?.toString() ?? '', style: const TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w700)),
-        if ((exercise['instructions'] ?? '').toString().isNotEmpty) Text(exercise['instructions'].toString(), style: const TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.35)),
-       ])),
-       trailing: IconButton(onPressed: _saving ? null : () => _addExercise(exercise), icon: const Icon(Icons.add_circle_outline, color: AppTheme.lime), tooltip: 'Bugünkü antrenmana ekle'),
-      ),
+    final signedIn = _client.auth.currentUser != null;
+    return CustomScrollView(slivers: [
+     SliverPadding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+       GymEditorialBanner(title: 'Hareket arşivi', subtitle: '${all.length} hareket · kas gruplarına göre keşfet', catalogue: true),
+       const SizedBox(height: 14),
+       TextField(controller: _search, decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Hareket veya kas grubu ara', suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: _search.clear, icon: const Icon(Icons.close)))),
+       const SizedBox(height: 10),
+       SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: _categories.map((category) => Padding(
+         padding: const EdgeInsets.only(right: 7),
+         child: ChoiceChip(label: Text(category), selected: _category == category, onSelected: (_) => setState(() => _category = category)),
+       )).toList())),
+       if (signedIn) ...[const SizedBox(height: 10), _logsPanel()],
+       const SizedBox(height: 14),
+       PremiumSectionTitle(_category == 'Tümü' ? 'Tüm hareketler' : _category,
+         trailing: Text('${rows.length} hareket', style: Theme.of(context).textTheme.bodySmall)),
+     ]))),
+     if (rows.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24), child: Text('Aramana uygun hareket bulunamadı.', textAlign: TextAlign.center))),
+     SliverPadding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), sliver: SliverList.builder(
+       itemCount: rows.length,
+       itemBuilder: (context, index) {
+         final exercise = rows[index];
+         final group = exercise['muscle_group']?.toString() ?? '';
+         return ExerciseCatalogueTile(
+           name: exercise['name']?.toString() ?? 'Hareket', group: group,
+           icon: exerciseCategoryIcon(_categoryOf(group)),
+           onOpen: () => _showExercise(exercise),
+           onAdd: signedIn && !_saving ? () => _addExercise(exercise) : null,
+         );
+       },
      )),
-     const SizedBox(height: 18),
-     Row(children: [
-      const Expanded(child: Text('BUGÜNKÜ ANTRENMANIM', style: TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
-      TextButton(onPressed: () => setState(() => _todayLogs = _loadTodayLogs()), child: const Text('Yenile')),
-     ]),
-     FutureBuilder<List<Map<String, dynamic>>>(future: _todayLogs, builder: (context, logs) {
-      if (logs.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(14), child: LinearProgressIndicator());
-      if (logs.hasError) return const Text('Bugünkü kayıtlar yüklenemedi.', style: TextStyle(color: AppTheme.muted));
-      final entries = logs.data ?? [];
-      if (entries.isEmpty) return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Henüz bugüne hareket eklemedin.', style: TextStyle(color: AppTheme.muted)));
-      final grouped = <String, List<Map<String, dynamic>>>{};
-      for (final row in entries) {
-       final exercise = workoutExercise(row);
-       final name = exercise['name']?.toString() ?? 'Hareket';
-       grouped.putIfAbsent(name, () => []).add(row);
-      }
-      return Column(children: grouped.entries.map((entry) => Card(child: ListTile(
-       leading: const Icon(Icons.check_circle_outline, color: AppTheme.lime),
-       title: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w800)),
-       subtitle: Text('${entry.value.length} set • ${entry.value.map((r) => r['reps']).join('/')} tekrar • ${entry.value.first['weight']} kg'),
-      ))).toList());
-     }),
-     const Padding(padding: EdgeInsets.only(top: 12), child: Text('Yeni hareketleri ilk kez denerken salon eğitmeninden gösterim iste. Rahatsızlık hissedersen hareketi bırakıp eğitmenine danış.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4))),
     ]);
    },
   ),
-);
+ );
 }
 
 class DailyTipsScreen extends StatelessWidget {

@@ -15,6 +15,9 @@ class RoleNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NavigationBar(
     height: 68,
+    labelBehavior: destinations.length >= 5 && MediaQuery.sizeOf(context).width < 430
+      ? NavigationDestinationLabelBehavior.onlyShowSelected
+      : NavigationDestinationLabelBehavior.alwaysShow,
     selectedIndex: currentIndex,
     onDestinationSelected: onSelected,
     destinations: destinations,

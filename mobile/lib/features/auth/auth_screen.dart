@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/premium_widgets.dart';
 import 'auth_providers.dart';
 import 'phone_auth_screen.dart';
 import '../member/member_sport_features_screen.dart';
@@ -123,37 +124,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 84, height: 84,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF7F7F7),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFFFFFFF), width: 3),
-                        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, spreadRadius: 1, offset: Offset(0, 10))],
-                      ),
-                      child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text('H2H FITNESS', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                  const SizedBox(height: 7),
-                  const Text('Üye ve personel girişi', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 13)),
-                  const SizedBox(height: 20),
+                  Row(children: [
+                    Container(width: 46, height: 46, padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: AppTheme.white, borderRadius: BorderRadius.circular(12)),
+                      child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain)),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('H2H FITNESS', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: .5))),
+                  ]),
+                  const SizedBox(height: 16),
+                  const GymEditorialBanner(title: 'Üye ve personel girişi'),
+                  const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
                       color: AppTheme.panel.withValues(alpha: .96),
-                      borderRadius: BorderRadius.circular(26),
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: AppTheme.surfaceBorder),
                       boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 28, offset: Offset(0, 12))],
                     ),
                     child: Form(
                       key: _formKey,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text(_ownerApply ? 'Salon sahibi başvurusu' : _register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
+                        Text(_ownerApply ? 'Salon sahibi başvurusu' : _register ? 'Aramıza katıl' : 'Giriş yap',
                           style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Text(_ownerApply ? 'H2H FITNESS salonunun yönetimini üstlenmek için başvurunu gönder.' : _register ? 'Hesabını oluştur ve spor yolculuğuna başla.' : 'Hesap yetkin otomatik olarak doğrulanır.',

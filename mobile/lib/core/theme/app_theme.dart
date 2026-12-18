@@ -2,20 +2,20 @@ import 'package:flutter/material.dart';
 
 abstract final class AppTheme {
   // H2HFITNESS monochrome identity: premium black, white and graphite.
-  static const navy = Color(0xFF080808);
-  static const panel = Color(0xFF171717);
-  static const panelRaised = Color(0xFF242424);
+  static const navy = Color(0xFF101112);
+  static const panel = Color(0xFF1B1C1E);
+  static const panelRaised = Color(0xFF25272A);
   static const lime = Color(0xFFFFFFFF); // Compatibility alias.
-  static const orange = Color(0xFFFFFFFF); // Compatibility alias.
+  static const orange = Color(0xFFF5A36C);
   static const white = Color(0xFFF7F7F7);
   static const muted = Color(0xFFAAAAAA);
-  static const accentSoft = Color(0x26FFFFFF);
-  static const surfaceBorder = Color(0xFF3B3B3B);
-  static const success = Color(0xFFBDBDBD);
-  static const warning = Color(0xFF929292);
-  static const danger = Color(0xFFE0E0E0);
-  static const radiusCard = 22.0;
-  static const radiusControl = 16.0;
+  static const accentSoft = Color(0x25F5A36C);
+  static const surfaceBorder = Color(0xFF35373A);
+  static const success = Color(0xFF88D6AD);
+  static const warning = Color(0xFFF6BF75);
+  static const danger = Color(0xFFFFA49D);
+  static const radiusCard = 16.0;
+  static const radiusControl = 12.0;
   static const pagePadding = 18.0;
 
   static ThemeData get dark {
@@ -25,7 +25,7 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       primary: monochrome,
       onPrimary: navy,
-      secondary: const Color(0xFFBDBDBD),
+      secondary: orange,
       onSecondary: navy,
       surface: panel,
       onSurface: white,
@@ -69,7 +69,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
-          color: white, fontSize: 17, fontWeight: FontWeight.w900,
+          color: white, fontSize: 17, fontWeight: FontWeight.w800,
           letterSpacing: .5,
         ),
         iconTheme: IconThemeData(color: white),
@@ -109,10 +109,10 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
           fontSize: 11,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-          color: states.contains(WidgetState.selected) ? white : muted,
+          color: states.contains(WidgetState.selected) ? orange : muted,
         )),
         iconTheme: WidgetStateProperty.resolveWith((states) =>
-          IconThemeData(color: states.contains(WidgetState.selected) ? white : muted)),
+          IconThemeData(color: states.contains(WidgetState.selected) ? orange : muted)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -137,10 +137,24 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: white,
           foregroundColor: navy,
-          minimumSize: const Size(0, 54),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          minimumSize: const Size(0, 48),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusControl)),
         ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: white, side: const BorderSide(color: surfaceBorder),
+          minimumSize: const Size(0, 46),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusControl)),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: panel,
+        selectedColor: accentSoft,
+        side: const BorderSide(color: surfaceBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: const TextStyle(color: white, fontSize: 12),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(foregroundColor: white),
