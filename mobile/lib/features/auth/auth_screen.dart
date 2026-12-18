@@ -109,11 +109,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Widget build(BuildContext context) => _phoneFirst ? PhoneAuthScreen(onEmail: () => setState(() => _phoneFirst = false)) : Scaffold(
     body: DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF292929), AppTheme.navy, Color(0xFF000000)],
-        ),
+        color: AppTheme.navy,
       ),
       child: SafeArea(
         child: Center(
@@ -135,12 +131,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   const GymEditorialBanner(title: 'Üye ve personel girişi'),
                   const SizedBox(height: 18),
                   Container(
-                    padding: const EdgeInsets.all(22),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: AppTheme.panel.withValues(alpha: .96),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
                       border: Border.all(color: AppTheme.surfaceBorder),
-                      boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 28, offset: Offset(0, 12))],
                     ),
                     child: Form(
                       key: _formKey,

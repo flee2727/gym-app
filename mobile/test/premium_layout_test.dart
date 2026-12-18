@@ -46,6 +46,25 @@ void main() {
     });
   }
 
+  testWidgets('Quick action wraps large text and routes tap at 320dp', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var tapped = false;
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.dark,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(2)),
+        child: child!,
+      ),
+      home: Scaffold(body: ListView(children: [
+        PremiumQuickAction(icon: Icons.calendar_view_week, title: 'Haftalık programım',
+          subtitle: 'Randevu ve görüşmeler', onTap: () => tapped = true),
+      ])),
+    ));
+    await tester.tap(find.text('Haftalık programım'));
+    expect(tapped, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Expired membership has no progress indicator', (tester) async {
     final now = DateTime.now();
     await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: Scaffold(body: MembershipSummaryCard(

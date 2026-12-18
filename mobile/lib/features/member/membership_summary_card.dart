@@ -26,9 +26,7 @@ class MembershipSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.credit_card_rounded, size: 20, color: AppTheme.orange),
-          const SizedBox(width: 8),
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppTheme.muted))),
           if (onOpen != null) IconButton(
             onPressed: onOpen, tooltip: 'Üyelik kartı', visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.chevron_right_rounded),
@@ -36,10 +34,10 @@ class MembershipSummaryCard extends StatelessWidget {
         ]),
         const SizedBox(height: 5),
         Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (active || label == 'Süresi doldu') Text(remaining, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          if (active || label == 'Süresi doldu') Text(remaining, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 23, fontWeight: FontWeight.w700, letterSpacing: -.4)),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(color: tone.withValues(alpha: .12), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: tone.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
             child: Text(label, style: TextStyle(color: tone, fontWeight: FontWeight.w700, fontSize: 12)),
           ),
           if (end != null) Text('Bitiş: ${_date(end!)}', style: Theme.of(context).textTheme.bodySmall),
@@ -48,7 +46,7 @@ class MembershipSummaryCard extends StatelessWidget {
           const SizedBox(height: 10),
           Semantics(label: 'Üyelik süresi', value: '%${(fraction * 100).round()} kaldı',
             child: ClipRRect(borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: fraction, minHeight: 5, color: AppTheme.orange))),
+              child: LinearProgressIndicator(value: fraction, minHeight: 4, color: AppTheme.orange))),
         ],
       ]),
     ));

@@ -319,8 +319,13 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: mine ? AppTheme.accentSoft : AppTheme.panel,
-                          borderRadius: BorderRadius.circular(16),
+                          color: mine ? AppTheme.white : AppTheme.panel,
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(16),
+                            topRight: const Radius.circular(16),
+                            bottomLeft: Radius.circular(mine ? 16 : 4),
+                            bottomRight: Radius.circular(mine ? 4 : 16),
+                          ),
                           border: Border.all(color: AppTheme.surfaceBorder),
                         ),
                         child: Column(
@@ -328,17 +333,17 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                           children: [
                             Text(
                               row['message']?.toString() ?? '',
-                              style: const TextStyle(height: 1.4),
+                              style: TextStyle(color: mine ? AppTheme.navy : AppTheme.white, height: 1.4),
                             ),
                             const SizedBox(height: 4),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
                                   _time(row['created_at']),
-                                  style: const TextStyle(
-                                    color: AppTheme.muted,
-                                    fontSize: 10,
+                                  style: TextStyle(
+                                    color: mine ? const Color(0xFF505256) : AppTheme.muted,
+                                    fontSize: 11,
                                   ),
                                 ),
                                 if (mine && row['read_at'] != null) ...[
@@ -346,14 +351,14 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                                   const Icon(
                                     Icons.done_all,
                                     size: 13,
-                                    color: AppTheme.white,
+                                    color: AppTheme.navy,
                                   ),
                                   const SizedBox(width: 3),
                                   const Text(
                                     'Görüldü',
                                     style: TextStyle(
-                                      color: AppTheme.muted,
-                                      fontSize: 10,
+                                      color: Color(0xFF505256),
+                                      fontSize: 11,
                                     ),
                                   ),
                                 ],

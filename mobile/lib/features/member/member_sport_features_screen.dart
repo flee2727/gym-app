@@ -445,7 +445,7 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('H2H AI ASİSTAN')),body:Column(children:[
   Expanded(child:ListView(controller: _chatScroll, padding:const EdgeInsets.fromLTRB(18,14,18,18),children:[
-   if (_conversation.isEmpty) Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(22)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   if (_conversation.isEmpty) Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:AppTheme.panel,border:Border.all(color:AppTheme.surfaceBorder),borderRadius:BorderRadius.circular(AppTheme.radiusCard)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Icon(Icons.auto_awesome,color:AppTheme.lime,size:28),SizedBox(height:10),Text('Antrenman yolculuğunda akıllı yardımcın.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),SizedBox(height:6),
     Text('Programındaki hareketleri anlamana, ısınma ve dinlenme alışkanlıklarına, dengeli beslenme hakkında genel bilgi edinmene yardımcı olur.',style:TextStyle(color:Colors.white70,height:1.4,fontSize:12)),
    ])),
@@ -469,7 +469,7 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
              decoration: BoxDecoration(
-               color: mine ? AppTheme.accentSoft : AppTheme.panelRaised,
+               color: mine ? AppTheme.white : AppTheme.panelRaised,
                border: Border.all(color: AppTheme.surfaceBorder),
                borderRadius: BorderRadius.only(
                  topLeft: Radius.circular(mine ? 18 : 5), topRight: Radius.circular(mine ? 5 : 18),
@@ -477,9 +477,9 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
                ),
              ),
              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-               Text(mine ? 'Sen' : 'H2H Asistan', style: const TextStyle(color: AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+               Text(mine ? 'Sen' : 'H2H Asistan', style: TextStyle(color: mine ? const Color(0xFF505256) : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w700)),
                const SizedBox(height: 5),
-               SelectableText(m['text'] ?? '', style: const TextStyle(height: 1.55, fontSize: 15)),
+               SelectableText(m['text'] ?? '', style: TextStyle(color: mine ? AppTheme.navy : AppTheme.white, height: 1.55, fontSize: 15)),
              ]),
            )),
          ],
@@ -687,7 +687,7 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
     final signedIn = _client.auth.currentUser != null;
     return CustomScrollView(slivers: [
      SliverPadding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-       GymEditorialBanner(title: 'Hareket arşivi', subtitle: '${all.length} hareket · kas gruplarına göre keşfet', catalogue: true),
+       GymEditorialBanner(title: 'Hareket arşivi', subtitle: '${all.length} hareket', catalogue: true),
        const SizedBox(height: 14),
        TextField(controller: _search, decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Hareket veya kas grubu ara', suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: _search.clear, icon: const Icon(Icons.close)))),
        const SizedBox(height: 10),

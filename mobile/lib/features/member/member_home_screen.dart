@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -47,16 +48,25 @@ class MemberHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context,WidgetRef ref){
     final dashboard=ref.watch(memberDashboardProvider);
     return Scaffold(
-      appBar:AppBar(title:const Text('H2H FITNESS',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w800,letterSpacing:.4)),actions:[
+      appBar:AppBar(title: Row(children: [SvgPicture.asset('assets/branding/gym_logo.svg', width: 32, height: 32), const SizedBox(width: 8), const Expanded(child: Text('H2H FITNESS',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w800,letterSpacing:.4)))]),actions:[
         IconButton(tooltip:'Bildirimler',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const NotificationInboxScreen())),icon:const Icon(Icons.notifications_outlined)),
         IconButton(tooltip:'PT ile mesajlaşma',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const PtMessagingScreen())),icon:const Icon(Icons.chat_bubble_outline)),
-        IconButton(tooltip:'Yenile',onPressed:()=>ref.invalidate(memberDashboardProvider),icon:const Icon(Icons.refresh)),
-        IconButton(tooltip:'Çıkış yap',onPressed:()=>ref.read(authRepositoryProvider).signOut(),icon:const Icon(Icons.logout)),
+        PopupMenuButton<String>(
+          tooltip: 'Diğer işlemler',
+          onSelected: (action) {
+            if (action == 'refresh') ref.invalidate(memberDashboardProvider);
+            if (action == 'logout') ref.read(authRepositoryProvider).signOut();
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'refresh', child: Text('Yenile')),
+            PopupMenuItem(value: 'logout', child: Text('Çıkış yap')),
+          ],
+        ),
       ]),
       body:dashboard.when(
         loading:()=>const Center(child:CircularProgressIndicator()),
         error:(e,_)=>Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Ana sayfa yüklenemedi.'),TextButton(onPressed:()=>ref.invalidate(memberDashboardProvider),child:const Text('Tekrar dene'))])),
-        data:(data)=>RefreshIndicator(onRefresh:()async=>ref.invalidate(memberDashboardProvider),child:ListView(padding:const EdgeInsets.fromLTRB(20,12,20,34),children:[
+        data:(data)=>RefreshIndicator(onRefresh:()async=>ref.invalidate(memberDashboardProvider),child:ListView(padding:const EdgeInsets.fromLTRB(18,12,18,28),children:[
           GymEditorialBanner(title: 'Merhaba, ${data.name}', subtitle: 'Salonun ve programların'),
           const SizedBox(height: 12),
           MembershipSummaryCard(status: data.membershipStatus, start: data.membershipStart, end: data.membershipEnd,
@@ -64,7 +74,27 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           const MemberAttendanceAction(),
           const SizedBox(height:16),
-          _ExploreRow(icon:Icons.calendar_view_week,title:'Haftalık programım',subtitle:'Atanan salon randevuları ve görüşmeler',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const WeeklyServicePlanScreen()))),
+          const PremiumSectionTitle('Hızlı erişim'),
+          LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 300 || MediaQuery.textScalerOf(context).scale(14) > 20;
+            final width = stacked ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
+            return Wrap(spacing: 10, runSpacing: 10, children: [
+              SizedBox(width: width, child: PremiumQuickAction(icon: Icons.calendar_view_week,
+                title: 'Programım', subtitle: 'Haftalık takvim',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyServicePlanScreen())))),
+              SizedBox(width: width, child: PremiumQuickAction(icon: Icons.fitness_center_outlined,
+                title: 'Hareketler', subtitle: 'Kütüphane',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovementLibraryScreen())))),
+            ]);
+          }),
+          const SizedBox(height:20),const PremiumSectionTitle('Hızlı işlemler'),
+          const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:[
+            ActionChip(avatar:const Icon(Icons.fitness_center,size:17),label:const Text('Antrenmanım'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberWorkoutScreen()))),
+            ActionChip(avatar:const Icon(Icons.playlist_add,size:17),label:const Text('Hareket kaydet'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberExerciseLogScreen()))),
+            ActionChip(avatar:const Icon(Icons.insights_outlined,size:17),label:const Text('Aktivite'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyActivityScreen()))),
+            ActionChip(avatar:const Icon(Icons.flag_outlined,size:17),label:const Text('Hedefler'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberGrowthHubScreen()))),
+            ActionChip(avatar:const Icon(Icons.restaurant_outlined,size:17),label:const Text('Beslenme'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberNutritionScreen()))),
+          ]),
           const SizedBox(height:20),const PremiumSectionTitle('Keşfet'),
           GymEditorialBanner(title: 'Hareket kütüphanesi', subtitle: 'Hareketleri ve ayrıntılarını keşfet', catalogue: true,
             onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MovementLibraryScreen()))),
@@ -77,14 +107,6 @@ class MemberHomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height:20),const PremiumSectionTitle('Bugünün akışı'),
           const SizedBox(height:10),const _DailyInsight(),
-          const SizedBox(height:20),const PremiumSectionTitle('Hızlı işlemler'),
-          const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:[
-            ActionChip(avatar:const Icon(Icons.fitness_center,size:17),label:const Text('Antrenmanım'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberWorkoutScreen()))),
-            ActionChip(avatar:const Icon(Icons.playlist_add,size:17),label:const Text('Hareket kaydet'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberExerciseLogScreen()))),
-            ActionChip(avatar:const Icon(Icons.insights_outlined,size:17),label:const Text('Aktivite'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DailyActivityScreen()))),
-            ActionChip(avatar:const Icon(Icons.flag_outlined,size:17),label:const Text('Hedefler'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberGrowthHubScreen()))),
-            ActionChip(avatar:const Icon(Icons.restaurant_outlined,size:17),label:const Text('Beslenme'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MemberNutritionScreen()))),
-          ]),
           const SizedBox(height:20),
           const HomeUpdates(),
           Visibility(
@@ -112,7 +134,7 @@ class _ExploreRow extends StatelessWidget{
  const _ExploreRow({required this.icon,required this.title,required this.subtitle,required this.onTap});
  final IconData icon;final String title,subtitle;final VoidCallback onTap;
  @override Widget build(BuildContext context)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.symmetric(vertical:13),child:Row(children:[
-  Container(width:44,height:44,decoration:BoxDecoration(color:AppTheme.accentSoft,borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:AppTheme.lime)),
+  Container(width:44,height:44,decoration:BoxDecoration(color:AppTheme.panelRaised,borderRadius:BorderRadius.circular(AppTheme.radiusControl)),child:Icon(icon,color:AppTheme.lime)),
   const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:3),Text(subtitle,style:const TextStyle(color:AppTheme.muted,fontSize:12))])),
   const Icon(Icons.arrow_forward_ios,size:14,color:AppTheme.muted),
  ])));

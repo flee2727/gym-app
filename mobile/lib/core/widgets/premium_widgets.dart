@@ -11,11 +11,11 @@ class GymEditorialBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Container(
-      constraints: const BoxConstraints(minHeight: 124),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      constraints: const BoxConstraints(minHeight: 136),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       alignment: Alignment.centerLeft,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppTheme.white, fontWeight: FontWeight.w800, height: 1.12)),
+        Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppTheme.white, fontWeight: FontWeight.w700, height: 1.15)),
         if (subtitle != null) ...[
           const SizedBox(height: 7),
           Text(subtitle!, style: const TextStyle(color: AppTheme.white, height: 1.35, fontSize: 13)),
@@ -27,7 +27,7 @@ class GymEditorialBanner extends StatelessWidget {
       ]),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
       child: Stack(children: [
         Positioned.fill(child: Image.asset(
           catalogue ? 'assets/branding/catalogue.webp' : 'assets/branding/gym_editorial.webp',
@@ -36,7 +36,7 @@ class GymEditorialBanner extends StatelessWidget {
           excludeFromSemantics: true,
         )),
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [AppTheme.navy.withValues(alpha: .96), AppTheme.navy.withValues(alpha: .67), AppTheme.navy.withValues(alpha: .27)]),
+          gradient: LinearGradient(colors: [AppTheme.navy.withValues(alpha: .92), AppTheme.navy.withValues(alpha: .64), AppTheme.navy.withValues(alpha: .25)]),
         ))),
         Material(color: Colors.transparent, child: onTap == null ? content : InkWell(onTap: onTap, child: content)),
       ]),
@@ -75,8 +75,8 @@ class ExerciseCatalogueTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 13, 8, 13),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Container(width: 48, height: 48,
-            decoration: BoxDecoration(color: AppTheme.accentSoft, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: AppTheme.orange, size: 25)),
+            decoration: BoxDecoration(color: AppTheme.panelRaised, borderRadius: BorderRadius.circular(AppTheme.radiusControl), border: Border.all(color: AppTheme.surfaceBorder)),
+            child: Icon(icon, color: AppTheme.white, size: 23)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: Theme.of(context).textTheme.titleMedium),
@@ -98,4 +98,31 @@ IconData exerciseCategoryIcon(String category) {
   if (value.contains('karın') || value.contains('gövde')) return Icons.self_improvement_rounded;
   if (value.contains('sırt') || value.contains('omuz')) return Icons.accessibility_new_rounded;
   return Icons.fitness_center_rounded;
+}
+
+
+class PremiumQuickAction extends StatelessWidget {
+  const PremiumQuickAction({super.key, required this.icon, required this.title,
+    required this.subtitle, required this.onTap});
+  final IconData icon;
+  final String title, subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: AppTheme.orange, size: 22),
+          const SizedBox(height: 9),
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    ),
+  );
 }

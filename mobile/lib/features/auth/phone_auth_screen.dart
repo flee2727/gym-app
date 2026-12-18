@@ -104,7 +104,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
           ],
           if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           const SizedBox(height: 16),
-          FilledButton(onPressed: busy ? null : pending != null ? verify : seconds > 0 ? null : send, child: Text(busy ? 'Lütfen bekle…' : pending == null ? 'SMS KODU GÖNDER' : 'KODU DOĞRULA')),
+          FilledButton(onPressed: busy ? null : pending != null ? verify : seconds > 0 ? null : send, child: Text(busy ? 'Lütfen bekle…' : pending == null ? 'SMS kodu gönder' : 'Kodu doğrula')),
           if (pending != null) ...[
             TextButton(onPressed: busy || seconds > 0 ? null : send, child: Text(seconds > 0 ? 'Tekrar gönder: $seconds sn' : 'Yeni kod gönder')),
             TextButton(onPressed: busy ? null : () => setState(() { pending = null; error = null; code.clear(); }), child: const Text('Numarayı değiştir')),

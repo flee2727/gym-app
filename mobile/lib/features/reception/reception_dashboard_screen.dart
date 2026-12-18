@@ -195,9 +195,9 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               hintText: 'Üye adı veya telefonla ara',
               filled: true,
               fillColor: AppTheme.panel,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppTheme.surfaceBorder)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppTheme.lime)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl), borderSide: const BorderSide(color: AppTheme.surfaceBorder)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl), borderSide: const BorderSide(color: AppTheme.lime)),
             ),
           ),
         ),
@@ -218,7 +218,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
                 final member = members[index];
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: AppTheme.surfaceBorder)),
+                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(AppTheme.radiusCard), border: Border.all(color: AppTheme.surfaceBorder)),
                   child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
                   leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person_outline, color: AppTheme.lime)),

@@ -282,16 +282,16 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Widget _dashboardMetric(String label, String value, IconData icon) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .06),
+      color: AppTheme.panelRaised,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.white12),
+      border: Border.all(color: AppTheme.surfaceBorder),
     ),
     child: Row(children: [
       Icon(icon, color: AppTheme.lime, size: 19),
       const SizedBox(width: 8),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-        Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 10)),
+        Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
       ])),
     ]),
   );
@@ -308,7 +308,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         border: Border.all(color: AppTheme.surfaceBorder),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: AppTheme.lime, size: 23),
+        Icon(icon, color: AppTheme.orange, size: 23),
         const SizedBox(height: 12),
         Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
@@ -351,13 +351,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF292929), AppTheme.navy],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.lime.withValues(alpha: .22)),
+              color: AppTheme.panel,
+              borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+              border: Border.all(color: AppTheme.surfaceBorder),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
