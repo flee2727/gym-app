@@ -32,15 +32,17 @@ class MembershipSummaryCard extends StatelessWidget {
           Row(children: [
             const Icon(Icons.card_membership_outlined, size: 19, color: AppTheme.navy),
             const SizedBox(width: 7),
-            Expanded(child: Text(title, style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w700))),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.navy, fontWeight: FontWeight.w700))),
             if (onOpen != null) IconButton(
               onPressed: onOpen, tooltip: 'Üyelik kartı',
               icon: const Icon(Icons.chevron_right_rounded, color: AppTheme.navy),
             ),
           ]),
-          Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (active || label == 'Süresi doldu') Text(remaining,
-              style: const TextStyle(color: AppTheme.navy, fontSize: 24, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -.5)),
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            if (active || label == 'Süresi doldu') Expanded(child: Text(remaining, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.navy, fontSize: 19, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -.5))),
+            if (active || label == 'Süresi doldu') const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(color: tone.withValues(alpha: .10), borderRadius: BorderRadius.circular(20)),
