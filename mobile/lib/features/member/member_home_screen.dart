@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_providers.dart';
 import 'member_dashboard_provider.dart';
+import 'membership_countdown.dart';
+import 'member_attendance_action.dart';
 import 'member_notifications_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'member_workout_screen.dart';
@@ -59,15 +61,31 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height:5),const Text('Bugün kendin için iyi hissettiren bir adım seç.',style:TextStyle(color:AppTheme.muted)),
           const SizedBox(height:16),
           const SizedBox(height:22),
-          Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(25),border:Border.all(color:AppTheme.lime.withValues(alpha:.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Row(children:[const Icon(Icons.workspace_premium_outlined,color:AppTheme.lime),const SizedBox(width:8),const Expanded(child:Text('ÜYELİK DURUMU',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,fontSize:11,letterSpacing:1.3))),Text(data.remainingDays==null?'Kayıt yok':'Aktif',style:const TextStyle(color:Colors.white70,fontSize:11))]),
-            const SizedBox(height:12),Text(data.remainingDays==null?'Üyelik bilgini burada takip et':'${data.remainingDays} gün',style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),
-            Text(data.remainingDays==null?'Üyelik kaydı eklendiğinde otomatik görünür.':'üyeliğinin bitmesine kalan süre',style:const TextStyle(color:Colors.white70,fontSize:12)),
-            const SizedBox(height:14),Row(children:[
-              Expanded(child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const DigitalMembershipCardScreen())),icon:const Icon(Icons.badge_outlined),label:const Text('Üyelik kartım'))),
-              const SizedBox(width:10),const Expanded(child:_MemberAttendanceAction()),
-            ]),
-          ])),
+          MembershipClock(builder: (context, now) {
+            final status = membershipStatusLabel(data.membershipStatus, data.membershipStart, data.membershipEnd, now);
+            final countdown = membershipCountdownLabel(data.membershipStatus, data.membershipStart, data.membershipEnd, now);
+            return Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppTheme.panel, borderRadius: BorderRadius.circular(25),
+                border: Border.all(color: AppTheme.surfaceBorder),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.workspace_premium_outlined), const SizedBox(width: 8),
+                  const Expanded(child: Text('Üyelik durumu', style: TextStyle(fontWeight: FontWeight.w800))),
+                  Text(status, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                ]),
+                const SizedBox(height: 12),
+                Text(countdown, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                if (status == 'Aktif') const Text('Üyeliğinin bitmesine kalan süre', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+                const SizedBox(height: 12),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DigitalMembershipCardScreen())), icon: const Icon(Icons.badge_outlined), label: const Text('Üyelik kartım'))),
+              ]),
+            );
+          }),
+          const SizedBox(height: 12),
+          const MemberAttendanceAction(),
           const SizedBox(height:16),
           _ExploreRow(icon:Icons.calendar_view_week,title:'Haftalık programım',subtitle:'Atanan salon randevuları ve görüşmeler',onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const WeeklyServicePlanScreen()))),
           const SizedBox(height:24),const Text('KEŞFET',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:1.5)),
@@ -110,95 +128,6 @@ class MemberHomeScreen extends ConsumerWidget {
     );
   }
 
-}
-
-class _MemberAttendanceAction extends StatefulWidget {
-  const _MemberAttendanceAction();
-
-  @override
-  State<_MemberAttendanceAction> createState() => _MemberAttendanceActionState();
-}
-
-class _MemberAttendanceActionState extends State<_MemberAttendanceAction> {
-  late Future<Map<String, dynamic>?> _openCheckin;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _openCheckin = _loadOpenCheckin();
-  }
-
-  Future<Map<String, dynamic>?> _loadOpenCheckin() async {
-    final client = Supabase.instance.client;
-    final uid = client.auth.currentUser?.id;
-    if (uid == null) return null;
-    return client
-        .from('checkins')
-        .select('id,checked_in_at')
-        .eq('member_id', uid)
-        .isFilter('checked_out_at', null)
-        .order('checked_in_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
-  }
-
-  Future<void> _toggleAttendance(bool isInside) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final client = Supabase.instance.client;
-      if (isInside) {
-        await client.rpc('member_checkout');
-      } else {
-        await client.rpc('member_checkin');
-      }
-      final refreshed = _loadOpenCheckin();
-      if (!mounted) return;
-      setState(() => _openCheckin = refreshed);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(isInside
-            ? 'Salondan ayrılışın kaydedildi.'
-            : 'Salona girişin kaydedildi. İyi antrenmanlar!'),
-      ));
-    } catch (error) {
-      if (!mounted) return;
-      final message = error.toString().contains('No valid active membership')
-          ? 'Geçerli aktif üyeliğin bulunamadı. Resepsiyonla görüş.'
-          : 'İşlem kaydedilemedi. Bağlantını ve üyelik durumunu kontrol et.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: _openCheckin,
-      builder: (context, snapshot) {
-        final isInside = snapshot.data != null;
-        final loading = snapshot.connectionState == ConnectionState.waiting;
-        return FilledButton.icon(
-          onPressed: _busy || loading || snapshot.hasError
-              ? null
-              : () => _toggleAttendance(isInside),
-          icon: _busy || loading
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(isInside ? Icons.logout_rounded : Icons.how_to_reg_rounded),
-          label: Text(snapshot.hasError
-              ? 'Durum alınamadı'
-              : isInside
-                  ? 'Salondan Ayrıldım'
-                  : 'Buradayım'),
-        );
-      },
-    );
-  }
 }
 
 class _ExploreRow extends StatelessWidget{

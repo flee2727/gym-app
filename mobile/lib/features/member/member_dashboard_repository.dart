@@ -3,13 +3,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class MemberDashboard {
   const MemberDashboard({
     this.name = 'Üye',
-    this.remainingDays,
+    this.membershipStart,
+    this.membershipEnd,
+    this.membershipStatus,
     this.occupancyPercent,
     this.error,
   });
 
   final String name;
-  final int? remainingDays;
+  final DateTime? membershipStart;
+  final DateTime? membershipEnd;
+  final String? membershipStatus;
   final int? occupancyPercent;
   final String? error;
 }
@@ -25,7 +29,9 @@ class MemberDashboardRepository {
     }
 
     var name = 'Üye';
-    int? remaining;
+    DateTime? membershipStart;
+    DateTime? membershipEnd;
+    String? membershipStatus;
     int? occupancy;
     String? loadError;
 
@@ -45,19 +51,25 @@ class MemberDashboardRepository {
     try {
       final memberships = await _client
           .from('memberships')
-          .select('ends_at,status')
+          .select('starts_at,ends_at,status')
           .eq('member_id', user.id)
-          .eq('status', 'active')
           .order('ends_at', ascending: false)
-          .limit(1);
+          .limit(20);
 
-      if (memberships.isNotEmpty) {
-        final rawEnd = memberships.first['ends_at'];
-        if (rawEnd is String) {
-          final end = DateTime.parse(rawEnd).toLocal();
-          remaining = end.difference(DateTime.now()).inDays;
-          if (remaining < 0) remaining = 0;
-        }
+      final now = DateTime.now();
+      DateTime? date(Object? raw) => DateTime.tryParse(raw?.toString() ?? '');
+      final current = memberships.where((m) =>
+        m['status'] == 'active' &&
+        date(m['starts_at'])?.isAfter(now) == false &&
+        date(m['ends_at'])?.isAfter(now) == true);
+      final started = memberships.where((m) =>
+        date(m['starts_at'])?.isAfter(now) == false);
+      final row = current.isNotEmpty ? current.first :
+        started.isNotEmpty ? started.first : memberships.isNotEmpty ? memberships.first : null;
+      if (row != null) {
+        membershipStart = date(row['starts_at']);
+        membershipEnd = date(row['ends_at']);
+        membershipStatus = row['status']?.toString();
       }
     } catch (_) {
       loadError = 'Üyelik bilgisi şu anda yüklenemedi.';
@@ -71,7 +83,9 @@ class MemberDashboardRepository {
 
     return MemberDashboard(
       name: name,
-      remainingDays: remaining,
+      membershipStart: membershipStart,
+      membershipEnd: membershipEnd,
+      membershipStatus: membershipStatus,
       occupancyPercent: occupancy,
       error: loadError,
     );

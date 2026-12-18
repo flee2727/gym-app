@@ -9,6 +9,7 @@ import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
 import 'pt_messaging_screen.dart';
 import 'health_activity_service.dart';
+import 'membership_countdown.dart';
 
 final _client = Supabase.instance.client;
 String get _memberId => _client.auth.currentUser!.id;
@@ -396,14 +397,16 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('DİJİTAL ÜYELİK KARTI')),
+    appBar: AppBar(title: const Text('DİJİTAL ÜYELİK KARTI'), actions: [IconButton(tooltip: 'Yenile', onPressed: () => setState(() => _membership = _loadMembership()), icon: const Icon(Icons.refresh))]),
     body: FutureBuilder<Map<String, dynamic>?>(
       future: _membership,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() => _membership = _loadMembership()), child: const Text('Üyelik yüklenemedi. Tekrar dene')));
         final membership = snapshot.data;
         final pack = membership?['membership_packages'] as Map? ?? {};
-        final end = DateTime.tryParse(membership?['ends_at']?.toString() ?? '')?.toLocal();
+        final end = DateTime.tryParse(membership?['ends_at']?.toString() ?? '');
+        final start = DateTime.tryParse(membership?['starts_at']?.toString() ?? '');
         final date = end == null ? '—' : '${end.day.toString().padLeft(2, '0')}.${end.month.toString().padLeft(2, '0')}.${end.year}';
         return ListView(padding: const EdgeInsets.all(18), children: [
           Container(
@@ -418,12 +421,12 @@ class _DigitalMembershipCardScreenState extends State<DigitalMembershipCardScree
               const SizedBox(height: 26),
               Text(pack['name']?.toString() ?? 'Üyelik kartı', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
-              Text(membership == null ? 'Aktif üyelik bulunamadı' : 'Aktif üyelik • Son gün: $date', style: const TextStyle(color: Colors.white70)),
+              MembershipClock(builder: (context, now) => Text(membership == null ? 'Aktif üyelik bulunamadı' : '${membershipStatusLabel(membership['status']?.toString(), start, end, now)} • ${membershipCountdownLabel(membership['status']?.toString(), start, end, now)}\nBitiş: $date', style: const TextStyle(color: Colors.white70))),
               const SizedBox(height: 20),
               Row(children: [
                 const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
                 const SizedBox(width: 8),
-                Expanded(child: Text(membership == null ? 'Üyelik kaydı bulunamadı.' : 'Bu kart üyelik bilgilerini görüntüler. Salona giriş için ana sayfadaki “Buradayım” düğmesini kullan.', style: const TextStyle(color: Colors.white70, height: 1.4))),
+                Expanded(child: Text(membership == null ? 'Üyelik kaydı bulunamadı.' : 'Bu kart üyelik bilgilerini görüntüler. Salona giriş için ana sayfadaki “Salona Geldim” düğmesini kullan.', style: const TextStyle(color: Colors.white70, height: 1.4))),
               ]),
             ]),
           ),

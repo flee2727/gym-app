@@ -3,6 +3,7 @@ import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'member_profile_insights.dart';
+import 'membership_countdown.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -188,7 +189,11 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         return Column(children: rows.map((m) {
           final p = m['membership_packages'] as Map? ?? {};
           final status = (m['status'] ?? '').toString();
-          final active = status == 'active';
+          final start = DateTime.tryParse(m['starts_at']?.toString() ?? '');
+          final end = DateTime.tryParse(m['ends_at']?.toString() ?? '');
+          return MembershipClock(builder: (context, now) {
+          final label = membershipStatusLabel(status, start, end, now);
+          final active = label == 'Aktif';
           return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               const Icon(Icons.workspace_premium_outlined, color: AppTheme.lime, size: 28),
@@ -196,13 +201,16 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
               Expanded(child: Text(p['name'] as String? ?? 'Üyelik paketi', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
               Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: active ? AppTheme.success.withValues(alpha:.12) : AppTheme.panelRaised, borderRadius: BorderRadius.circular(20)),
-                child: Text(active ? 'Aktif' : status, style: TextStyle(color: active ? AppTheme.success : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w800))),
+                child: Text(label, style: TextStyle(color: active ? AppTheme.success : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w800))),
             ]),
             const Divider(height: 22),
             _infoLine(Icons.play_circle_outline, 'Başlangıç', _dateLabel(m['starts_at'])),
             const SizedBox(height: 8),
             _infoLine(Icons.event_available_outlined, 'Bitiş', _dateLabel(m['ends_at'])),
+            const SizedBox(height: 8),
+            _infoLine(Icons.timelapse, 'Kalan süre', membershipCountdownLabel(status, start, end, now)),
           ])));
+          });
         }).toList());
       },
     ),

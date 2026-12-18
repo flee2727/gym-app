@@ -83,7 +83,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Future<Map<String, dynamic>?> _loadPresence() async {
     if (!_isPt) return null;
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) return null;
+    if (userId == null) throw StateError('Oturum bulunamadı');
     return Supabase.instance.client.from('staff_presence')
         .select('id,checked_in_at')
         .eq('staff_id', userId)
@@ -92,6 +92,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   Future<void> _togglePresence(bool currentlyPresent) async {
+    if (_presenceBusy) return;
     setState(() { _presenceBusy = true; _presenceMessage = null; });
     try {
       final action = widget.presenceAction;
@@ -101,9 +102,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         await Supabase.instance.client.rpc(currentlyPresent ? 'pt_check_out' : 'pt_check_in').timeout(_requestTimeout);
       }
       if (mounted) {
-        final request = _presenceRequest();
+        // The server just confirmed the action; use its result instead of blocking
+        // the button behind a second network request.
+        final result = currentlyPresent ? null : <String, dynamic>{};
         setState(() {
-          _presence = request;
+          _presence = Future.value(result);
           _presenceMessage = currentlyPresent ? 'Salondan ayrılışın kaydedildi.' : 'Salon durumun yöneticiye bildirildi.';
         });
       }
