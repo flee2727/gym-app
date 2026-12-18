@@ -533,7 +533,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         memberName: student['full_name'] as String? ?? 'Danışan',
                       ),
                     ));
-                    if (changed == true && mounted) setState(() { _students = _studentsRequest(); _programs = _programsRequest(); });
+                    if (changed == true && mounted) {
+                      setState(() { _students = _studentsRequest(); _programs = _programsRequest(); });
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program danışana atandı.')));
+                    }
                   },
                 )),
               ]),

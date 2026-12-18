@@ -2,84 +2,79 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PtProgramEditorScreen extends StatefulWidget {
-  const PtProgramEditorScreen({super.key, required this.memberId, required this.memberName});
+  const PtProgramEditorScreen({
+    super.key, required this.memberId, required this.memberName,
+    this.exercisesLoader, this.saveProgram,
+  });
   final String memberId;
   final String memberName;
+  final Future<List<Map<String, dynamic>>> Function()? exercisesLoader;
+  final Future<void> Function(Map<String, dynamic>)? saveProgram;
   @override
   State<PtProgramEditorScreen> createState() => _PtProgramEditorScreenState();
 }
 
 class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
-  final _client = Supabase.instance.client;
+  SupabaseClient get _client => Supabase.instance.client;
   final _name = TextEditingController();
   final _notes = TextEditingController();
   late Future<List<Map<String, dynamic>>> _exercises;
   final List<_TrainingDayDraft> _days = [_TrainingDayDraft('Pazartesi')];
   bool _saving = false;
+  final _retiredDays = <_TrainingDayDraft>{};
 
   @override
   void initState() {
     super.initState();
-    _exercises = _client.from('exercises').select('id,name,muscle_group').order('name')
-      .then((rows) => List<Map<String, dynamic>>.from(rows));
+    _exercises = Future<List<Map<String, dynamic>>>.sync(
+      widget.exercisesLoader ?? () async => List<Map<String, dynamic>>.from(
+        await _client.from('exercises').select('id,name,muscle_group').order('name'),
+      ),
+    ).timeout(const Duration(seconds: 15));
   }
 
   @override
   void dispose() {
     _name.dispose();
     _notes.dispose();
-    for (final day in _days) { day.dispose(); }
+    for (final day in [..._days, ..._retiredDays]) { day.dispose(); }
+    _retiredDays.clear();
     super.dispose();
   }
 
+  void _removeDay(int index) {
+    final day = _days[index];
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _days.removeAt(index);
+      _retiredDays.add(day);
+    });
+    // The TextField must be detached before its controller is disposed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_retiredDays.remove(day)) day.dispose();
+    });
+  }
+
   Future<void> _addExercise(_TrainingDayDraft day, List<Map<String, dynamic>> exercises) async {
-    if (exercises.isEmpty) return;
-    String? selected = exercises.first['id'] as String;
-    final sets = TextEditingController(text: '3');
-    final reps = TextEditingController(text: '10-12');
-    final weight = TextEditingController();
-    final rest = TextEditingController(text: '90');
-    final notes = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      title: const Text('Egzersiz ekle'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<String>(
-          value: selected, isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Egzersiz'),
-          items: exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
-          onChanged: (v) => refresh(() => selected = v),
-        ),
-        TextField(controller: sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set sayısı')),
-        TextField(controller: reps, decoration: const InputDecoration(labelText: 'Tekrar (örn. 10-12)')),
-        TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Hedef ağırlık (kg, isteğe bağlı)')),
-        TextField(controller: rest, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Dinlenme (saniye)')),
-        TextField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Teknik notu')),
-      ])),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Güne ekle')),
-      ],
-    )));
-    if (ok == true && selected != null && (int.tryParse(sets.text) ?? 0) > 0 && reps.text.trim().isNotEmpty) {
-      setState(() => day.items.add({
-        'exercise_id': selected,
-        'exercise_name': exercises.firstWhere((e) => e['id'] == selected)['name'],
-        'target_sets': int.parse(sets.text),
-        'target_reps': reps.text.trim(),
-        'target_weight': double.tryParse(weight.text.replaceAll(',', '.')),
-        'rest_seconds': int.tryParse(rest.text) ?? 90,
-        'notes': notes.text.trim(),
-      }));
-    }
-    sets.dispose(); reps.dispose(); weight.dispose(); rest.dispose(); notes.dispose();
+    if (exercises.isEmpty || _saving) return;
+    final item = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _ExerciseEditorDialog(exercises: exercises),
+    );
+    if (!mounted || item == null || !_days.contains(day)) return;
+    setState(() { day.items.add(item); });
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     if (_name.text.trim().isEmpty || _days.isEmpty || _days.any((d) => d.title.text.trim().isEmpty || d.items.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program adı, her günün adı ve en az bir egzersiz gerekli.')));
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
+    final route = ModalRoute.of(context);
     setState(() => _saving = true);
+    var saved = false;
     try {
       final payload = _days.asMap().entries.map((entry) {
         final day = entry.value;
@@ -97,20 +92,26 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
         };
       }).toList();
 
-      await _client.rpc('create_individual_workout_program', params: {
+      final params = <String, dynamic>{
         'target_member': widget.memberId,
         'program_name': _name.text.trim(),
         'program_start': DateTime.now().toIso8601String().substring(0, 10),
         'program_days': payload,
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Program yalnızca ${widget.memberName} için oluşturuldu ve hesabına atandı.')));
+      };
+      final save = widget.saveProgram;
+      if (save != null) {
+        await save(params);
+      } else {
+        await _client.rpc('create_individual_workout_program', params: params);
+      }
+      if (mounted && route?.isCurrent == true) {
+        saved = true;
         Navigator.pop(context, true);
       }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program kaydedilemedi. PT danışan atamasını ve migration durumunu kontrol et.')));
+      if (mounted && route?.isCurrent == true) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program kaydedilemedi. PT danışan atamasını ve migration durumunu kontrol et.')));
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && !saved && route?.isCurrent == true) setState(() => _saving = false);
     }
   }
 
@@ -134,23 +135,23 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
           ..._days.asMap().entries.map((entry) {
             final index = entry.key;
             final day = entry.value;
-            return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            return Card(key: ObjectKey(day), child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: TextField(controller: day.title, decoration: InputDecoration(labelText: 'Gün ${index + 1} adı'))),
-                if (_days.length > 1) IconButton(onPressed: () => setState(() { _days.removeAt(index).dispose(); }), icon: const Icon(Icons.delete_outline)),
+                if (_days.length > 1) IconButton(onPressed: _saving ? null : () => _removeDay(index), icon: const Icon(Icons.delete_outline)),
               ]),
               ...day.items.asMap().entries.map((item) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.fitness_center),
                 title: Text(item.value['exercise_name'] as String),
                 subtitle: Text('${item.value['target_sets']} set • ${item.value['target_reps']} tekrar • Dinlenme ${item.value['rest_seconds']} sn'),
-                trailing: IconButton(onPressed: () => setState(() => day.items.removeAt(item.key)), icon: const Icon(Icons.close)),
+                trailing: IconButton(onPressed: _saving ? null : () => setState(() { day.items.removeAt(item.key); }), icon: const Icon(Icons.close)),
               )),
-              OutlinedButton.icon(onPressed: exercises.isEmpty ? null : () => _addExercise(day, exercises), icon: const Icon(Icons.add), label: const Text('Bu güne egzersiz ekle')),
+              OutlinedButton.icon(onPressed: exercises.isEmpty || _saving ? null : () => _addExercise(day, exercises), icon: const Icon(Icons.add), label: const Text('Bu güne egzersiz ekle')),
             ])));
           }),
           OutlinedButton.icon(
-            onPressed: _days.length >= 7 ? null : () => setState(() => _days.add(_TrainingDayDraft('Gün ${_days.length + 1}'))),
+            onPressed: _saving || _days.length >= 7 ? null : () => setState(() => _days.add(_TrainingDayDraft('Gün ${_days.length + 1}'))),
             icon: const Icon(Icons.calendar_view_week), label: const Text('Yeni antrenman günü ekle (en fazla 7)'),
           ),
           const SizedBox(height: 12),
@@ -158,6 +159,69 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
         ]);
       },
     ),
+  );
+}
+
+class _ExerciseEditorDialog extends StatefulWidget {
+  const _ExerciseEditorDialog({required this.exercises});
+  final List<Map<String, dynamic>> exercises;
+  @override
+  State<_ExerciseEditorDialog> createState() => _ExerciseEditorDialogState();
+}
+
+class _ExerciseEditorDialogState extends State<_ExerciseEditorDialog> {
+  late String? selected = widget.exercises.first['id'] as String;
+  final sets = TextEditingController(text: '3');
+  final reps = TextEditingController(text: '10-12');
+  final weight = TextEditingController();
+  final rest = TextEditingController(text: '90');
+  final notes = TextEditingController();
+
+  @override
+  void dispose() {
+    sets.dispose();
+    reps.dispose();
+    weight.dispose();
+    rest.dispose();
+    notes.dispose();
+    super.dispose();
+  }
+
+  void _finish() {
+    if (selected == null || (int.tryParse(sets.text) ?? 0) <= 0 || reps.text.trim().isEmpty) return;
+    final item = <String, dynamic>{
+      'exercise_id': selected,
+      'exercise_name': widget.exercises.firstWhere((e) => e['id'] == selected)['name'],
+      'target_sets': int.parse(sets.text),
+      'target_reps': reps.text.trim(),
+      'target_weight': double.tryParse(weight.text.replaceAll(',', '.')),
+      'rest_seconds': int.tryParse(rest.text) ?? 90,
+      'notes': notes.text.trim(),
+    };
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.pop(context, item);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+      title: const Text('Egzersiz ekle'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          value: selected, isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Egzersiz'),
+          items: widget.exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
+          onChanged: (v) => setState(() { selected = v; }),
+        ),
+        TextField(controller: sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set sayısı')),
+        TextField(controller: reps, decoration: const InputDecoration(labelText: 'Tekrar (örn. 10-12)')),
+        TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Hedef ağırlık (kg, isteğe bağlı)')),
+        TextField(controller: rest, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Dinlenme (saniye)')),
+        TextField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Teknik notu')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: _finish, child: const Text('Güne ekle')),
+      ],
   );
 }
 
