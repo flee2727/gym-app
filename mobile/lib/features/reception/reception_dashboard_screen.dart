@@ -1,3 +1,4 @@
+import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
@@ -173,6 +174,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
       appBar: AppBar(
         title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H RESEPSİYON', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]),
         actions: [
+          const PhoneLinkButton(),
           
           IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
           IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),

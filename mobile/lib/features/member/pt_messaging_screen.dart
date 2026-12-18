@@ -61,7 +61,7 @@ class _PtMessagingScreenState extends State<PtMessagingScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Mesajlaşma yüklenemedi: ${snapshot.error}',
+                    'Mesajlaşma yüklenemedi. Tekrar dene.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -260,7 +260,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Mesaj gönderilemedi: $error',
+                    'Mesaj gönderilemedi. Tekrar dene.',
                     style: const TextStyle(color: Color(0xFFF0D8CF)),
                   ),
                 ),

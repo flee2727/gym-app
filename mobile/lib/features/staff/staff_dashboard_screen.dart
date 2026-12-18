@@ -1,3 +1,4 @@
+import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
@@ -320,6 +321,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     appBar: AppBar(
       title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Expanded(child: Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)))]),
       actions: [
+          const PhoneLinkButton(),
         if (_isPt) IconButton(
           tooltip: 'Üye mesajları',
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtMessagingScreen())),

@@ -947,3 +947,15 @@ begin
   end if;
 end;
 $$;
+
+-- Persistent AI budget is inaccessible to all mobile clients.
+do $$
+begin
+  if has_table_privilege('anon','public.ai_request_budget','SELECT') or
+     has_table_privilege('authenticated','public.ai_request_budget','SELECT') or
+     has_function_privilege('anon','public.reserve_ai_request(uuid)','EXECUTE') or
+     has_function_privilege('authenticated','public.reserve_ai_request(uuid)','EXECUTE') or
+     not has_function_privilege('service_role','public.reserve_ai_request(uuid)','EXECUTE') then
+    raise exception 'AI usage budget permissions are unsafe';
+  end if;
+end $$;

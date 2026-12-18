@@ -1,3 +1,4 @@
+import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -102,6 +103,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     appBar: AppBar(
       title: const Text('PLATFORM YÖNETİMİ', style: TextStyle(fontWeight: FontWeight.w900)),
       actions: [
+          const PhoneLinkButton(),
         IconButton(onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
         IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış'),
       ],

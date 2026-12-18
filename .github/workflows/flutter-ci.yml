@@ -22,6 +22,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan reachable Git history for known private credential patterns
+        run: |
+          pattern='sb_secret_[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{30,}'
+          hits=$(git log --all --format=%H -G "$pattern" -- .)
+          if [ -n "$hits" ]; then
+            echo 'Private credential pattern found in reachable history. Rotate affected credentials and inspect privately.'
+            exit 1
+          fi
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
@@ -196,7 +207,7 @@ jobs:
 
       - name: Reject privileged Supabase keys in mobile source
         run: |
-          if grep -R -n -E 'sb_secret_[A-Za-z0-9_-]{20,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
+          if grep -R -q -E 'sb_secret_[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{30,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
             echo "Privileged Supabase credential detected in mobile client source/config. Use only SUPABASE_PUBLISHABLE_KEY."
             exit 1
           fi

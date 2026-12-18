@@ -43,8 +43,23 @@ Deno.serve(async (request) => {
     return reply({ error: "An active membership is required to use AI features." }, 403);
   }
 
+  const maxBytes = 16 * 1024;
+  if (Number(request.headers.get('content-length') || 0) > maxBytes) return reply({ error: 'Request too large' }, 413);
   let body: { meal_id?: string } = {};
-  try { body = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return reply({ error: "Invalid JSON" }, 400);
+    let size = 0; const decoder = new TextDecoder(); let raw = "";
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); return reply({ error: "Request too large" }, 413); }
+      raw += decoder.decode(part.value, { stream: true });
+    }
+    body = JSON.parse(raw + decoder.decode());
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Invalid JSON" }, 400);
+  } catch { return reply({ error: "Invalid JSON" }, 400); }
   if (!body.meal_id || !/^[0-9a-f-]{36}$/i.test(body.meal_id)) return reply({ error: "Valid meal_id required" }, 400);
   const { data: meal, error: mealError } = await userClient.from("meals")
     .select("id,meal_type,description").eq("id", body.meal_id).single();
@@ -57,6 +72,11 @@ Deno.serve(async (request) => {
     "Description: " + meal.description,
   ].join("\n");
   let analysis: { calories: number; protein_g: number; carbs_g: number; fat_g: number; ai_comment: string };
+  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
+  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
+  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
+  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
+
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",

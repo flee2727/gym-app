@@ -222,7 +222,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
       final summary = await HealthActivityService.instance.readToday();
       if (mounted) setState(() { _healthConnected = true; _healthSummary = summary; });
     } catch (error) {
-      if (mounted) setState(() => _healthError = 'Sağlık bağlantısı kurulamadı: $error');
+      if (mounted) setState(() => _healthError = 'Sağlık bağlantısı kurulamadı. Cihaz izinlerini kontrol et.');
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
@@ -234,7 +234,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> {
       final summary = await HealthActivityService.instance.readToday();
       if (mounted) setState(() => _healthSummary = summary);
     } catch (error) {
-      if (mounted) setState(() { _healthConnected = false; _healthSummary = null; _healthError = 'Sağlık verileri yenilenemedi: $error'; });
+      if (mounted) setState(() { _healthConnected = false; _healthSummary = null; _healthError = 'Sağlık verileri yenilenemedi. Cihaz izinlerini kontrol et.'; });
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
@@ -642,7 +642,7 @@ class _MovementLibraryScreenState extends State<MovementLibraryScreen> {
    future: _exercises,
    builder: (context, snapshot) {
     if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-    if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Hareket listesi yüklenemedi: ${snapshot.error}')));
+    if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Hareket listesi yüklenemedi. Yeniden dene.')));
     final all = snapshot.data ?? [];
     final rows = _filtered(all);
     return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [

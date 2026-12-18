@@ -12,6 +12,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(ProviderScope(child: MaterialApp(theme: AppTheme.dark, home: const AuthScreen())));
     await tester.pumpAndSettle();
+    expect(find.text('Telefon numarasıyla giriş'), findsOneWidget);
+    await tester.ensureVisible(find.text('E-posta ile giriş / diğer seçenekler'));
+    await tester.tap(find.text('E-posta ile giriş / diğer seçenekler'));
+    await tester.pumpAndSettle();
     expect(find.text('Üye ve personel girişi'), findsOneWidget);
     expect(find.text('E-posta'), findsOneWidget);
     expect(find.text('Şifre'), findsOneWidget);

@@ -43,6 +43,10 @@ void main() {
     await tapText(tester, 'Bu güne egzersiz ekle');
     await tester.tap(firstField);
     await tester.pump();
+    await tester.ensureVisible(find.widgetWithText(TextField, 'Set sayısı'));
+    await tester.enterText(find.widgetWithText(TextField, 'Set sayısı'), '1');
+    await tester.ensureVisible(find.widgetWithText(TextField, 'Tekrar'));
+    await tester.enterText(find.widgetWithText(TextField, 'Tekrar'), '1');
     await tapText(tester, 'Güne ekle');
     expect(find.text('Test hareketi'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
@@ -81,6 +85,10 @@ void main() {
     await tapText(tester, 'Editörü aç');
     await tester.enterText(find.widgetWithText(TextField, 'Program adı'), 'Test programı');
     await tapText(tester, 'Bu güne egzersiz ekle');
+    await tester.ensureVisible(find.widgetWithText(TextField, 'Set sayısı'));
+    await tester.enterText(find.widgetWithText(TextField, 'Set sayısı'), '1');
+    await tester.ensureVisible(find.widgetWithText(TextField, 'Tekrar'));
+    await tester.enterText(find.widgetWithText(TextField, 'Tekrar'), '1');
     await tapText(tester, 'Güne ekle');
     await tapText(tester, 'Programı danışana gönder');
     expect(payloads.length, 1);

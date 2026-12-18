@@ -27,6 +27,10 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCatalogue();
+  }
+
+  void _loadCatalogue() {
     _exercises = Future<List<Map<String, dynamic>>>.sync(
       widget.exercisesLoader ?? () async => List<Map<String, dynamic>>.from(
         await _client.from('exercises').select('id,name,muscle_group').order('name'),
@@ -140,7 +144,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
       future: _exercises,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Egzersiz kataloğu yüklenemedi.'));
+        if (snapshot.hasError) return Center(child: FilledButton(onPressed: () => setState(_loadCatalogue), child: const Text('Kataloğu yeniden yükle')));
         final exercises = snapshot.data ?? [];
         return ListView(padding: const EdgeInsets.all(16), children: [
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -158,11 +162,15 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
               const SizedBox(height: 6),
               const Text('Programı dolduracağın günleri seç. Boş günler programa eklenmez.'),
               const SizedBox(height: 8),
-              for (final weekday in weekDayLabels) Row(children: [
-                Expanded(child: Text(weekday)),
-                if (_days.any((day) => day.title.text == weekday))
-                  const Padding(padding: EdgeInsets.all(10), child: Text('Seçili'))
-                else TextButton(onPressed: _saving ? null : () => _addDay(weekday), child: const Text('Ekle')),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final weekday in weekDayLabels) FilterChip(
+                  label: Text(weekday),
+                  selected: _days.any((day) => day.title.text == weekday),
+                  onSelected: _saving ? null : (selected) {
+                    if (selected) { _addDay(weekday); }
+                    else if (_days.length > 1) { _removeDay(_days.indexWhere((day) => day.title.text == weekday)); }
+                  },
+                ),
               ]),
             ],
           ))),
@@ -205,15 +213,19 @@ class _ExerciseEditorDialog extends StatefulWidget {
 }
 
 class _ExerciseEditorDialogState extends State<_ExerciseEditorDialog> {
-  late String? selected = widget.exercises.first['id'] as String;
-  final sets = TextEditingController(text: '3');
-  final reps = TextEditingController(text: '10-12');
+  late String? selected = widget.exercises.length == 1 ? widget.exercises.first['id'] as String : null;
+  final search = TextEditingController();
+  String group = 'Tümü';
+  String? validation;
+  final sets = TextEditingController();
+  final reps = TextEditingController();
   final weight = TextEditingController();
-  final rest = TextEditingController(text: '90');
+  final rest = TextEditingController();
   final notes = TextEditingController();
 
   @override
   void dispose() {
+    search.dispose();
     sets.dispose();
     reps.dispose();
     weight.dispose();
@@ -223,41 +235,77 @@ class _ExerciseEditorDialogState extends State<_ExerciseEditorDialog> {
   }
 
   void _finish() {
-    if (selected == null || (int.tryParse(sets.text) ?? 0) <= 0 || reps.text.trim().isEmpty) return;
+    final setCount = int.tryParse(sets.text);
+    final restCount = int.tryParse(rest.text);
+    final kg = double.tryParse(weight.text.replaceAll(',', '.'));
+    if (selected == null || setCount == null || setCount < 1 || setCount > 20 || reps.text.trim().isEmpty || reps.text.length > 40 || (rest.text.isNotEmpty && (restCount == null || restCount < 0 || restCount > 3600)) || (weight.text.isNotEmpty && (kg == null || !kg.isFinite || kg < 0))) {
+      setState(() => validation = 'Hareket seç ve geçerli kayıt bilgilerini gir.');
+      return;
+    }
     final item = <String, dynamic>{
       'exercise_id': selected,
       'exercise_name': widget.exercises.firstWhere((e) => e['id'] == selected)['name'],
       'target_sets': int.parse(sets.text),
       'target_reps': reps.text.trim(),
       'target_weight': double.tryParse(weight.text.replaceAll(',', '.')),
-      'rest_seconds': int.tryParse(rest.text) ?? 90,
+      'rest_seconds': restCount ?? 0,
       'notes': notes.text.trim(),
     };
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.pop(context, item);
   }
 
+  static const categories = ['Tümü','Göğüs','Sırt','Omuz','Ön kol','Arka kol','Bacak','Kalça','Kardiyo','Karın'];
+  bool inGroup(Map<String, dynamic> item) {
+    final raw = (item['muscle_group'] ?? '').toString().toLowerCase();
+    if (group == 'Tümü') return true;
+    if (group == 'Bacak') return raw.contains('bacak') || raw.contains('baldır');
+    if (group == 'Karın') return raw.contains('karın') || raw.contains('gövde');
+    return raw.contains(group.toLowerCase());
+  }
   @override
-  Widget build(BuildContext context) => AlertDialog(
-      title: const Text('Egzersiz ekle'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<String>(
-          value: selected, isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Egzersiz'),
-          items: widget.exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
-          onChanged: (v) => setState(() { selected = v; }),
-        ),
+  Widget build(BuildContext context) {
+    final term = search.text.trim().toLowerCase();
+    final visible = widget.exercises.where((e) => inGroup(e) && '${e['name']} ${e['muscle_group']}'.toLowerCase().contains(term)).toList();
+    return AlertDialog(
+      title: const Text('Egzersiz seç'),
+      content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: search, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Hareket ara', prefixIcon: Icon(Icons.search))),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 4, children: categories.map((c) => ChoiceChip(label: Text(c), selected: group == c, onSelected: (_) => setState(() => group = c))).toList()),
+        const SizedBox(height: 8),
+        SizedBox(height: 165, child: visible.isEmpty ? const Center(child: Text('Hareket bulunamadı')) : ListView.builder(
+          itemCount: visible.length,
+          itemBuilder: (context, i) {
+            final e = visible[i];
+            return ListTile(
+              dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              leading: Icon(selected == e['id'] ? Icons.check_circle : Icons.radio_button_unchecked),
+              title: Text(e['name'].toString()), subtitle: Text(e['muscle_group'].toString()),
+              selected: selected == e['id'], onTap: () => setState(() { selected = e['id'] as String; validation = null; }),
+            );
+          },
+        )),
+        if (selected != null) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Seçili: ${widget.exercises.firstWhere((e) => e['id'] == selected)['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+        const Divider(),
         TextField(controller: sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set sayısı')),
-        TextField(controller: reps, decoration: const InputDecoration(labelText: 'Tekrar (örn. 10-12)')),
-        TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Hedef ağırlık (kg, isteğe bağlı)')),
-        TextField(controller: rest, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Dinlenme (saniye)')),
+        const SizedBox(height: 8),
+        TextField(controller: reps, decoration: const InputDecoration(labelText: 'Tekrar')),
+        const SizedBox(height: 8),
+        TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Ağırlık (kg, isteğe bağlı)')),
+        const SizedBox(height: 8),
+        TextField(controller: rest, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Dinlenme (saniye, isteğe bağlı)')),
+        const SizedBox(height: 8),
         TextField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Teknik notu')),
-      ])),
+        if (validation != null) Text(validation!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
         FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: _finish, child: const Text('Güne ekle')),
       ],
-  );
+    );
+  }
+
 }
 
 class _TrainingDayDraft {
