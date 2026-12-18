@@ -23,4 +23,7 @@ jwt_expiry = 3600
 otp_expiry = 3600
 
 [auth.rate_limit]
-sign_in_sign_ups = 30
+# Keep local and CI authentication smoke tests deterministic while still
+# allowing normal development sign-ins. Hosted projects must mirror this
+# protection in their Auth rate-limit settings.
+sign_in_sign_ups = 5
