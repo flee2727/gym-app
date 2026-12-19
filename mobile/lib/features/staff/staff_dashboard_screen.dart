@@ -1,4 +1,6 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
 import 'member_shared_activity_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
@@ -330,7 +332,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         ),
         IconButton(
         tooltip: 'Çıkış yap',
-        onPressed: () => Supabase.instance.client.auth.signOut(),
+        onPressed: () => signOutWithPush(Supabase.instance.client),
         icon: const Icon(Icons.logout),
       )],
     ),
@@ -515,7 +517,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 const SizedBox(height: 12),
                 ...students.map((student) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
+                  leading: ProfileAvatar(userId: student['id'].toString()),
                   title: Text(student['full_name'] as String? ?? 'Danışan'),
                   subtitle: const Text('Kişiye özel program oluştur'),
                   trailing: const Icon(Icons.chevron_right),
@@ -538,7 +540,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           ],
           ...students.map((student) => Card(
             child: ExpansionTile(
-              leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
+              leading: ProfileAvatar(userId: student['id'].toString()),
               title: Text(student['full_name'] as String? ?? 'Üye'),
               subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
               onExpansionChanged: (expanded) => setState(() {

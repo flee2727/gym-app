@@ -1,4 +1,6 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/adaptive_role_scaffold.dart';
@@ -178,7 +180,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
         actions: [
           
           IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-          IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
+          IconButton(onPressed: () => signOutWithPush(_client), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
         ],
       ),
       body: Column(children: [
@@ -222,7 +224,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
                   decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(AppTheme.radiusCard), border: Border.all(color: AppTheme.surfaceBorder)),
                   child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-                  leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person_outline, color: AppTheme.lime)),
+                  leading: ProfileAvatar(userId: member['id'].toString()),
                   title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                   subtitle: Text(member['phone'] as String? ?? 'Telefon yok'),
                   trailing: const Icon(Icons.chevron_right),

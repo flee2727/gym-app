@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/notifications/push_service.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_screen.dart';
@@ -79,6 +80,7 @@ class _SessionGateState extends State<_SessionGate> {
   void initState() {
     super.initState();
     _profile = _loadProfile();
+    PushService.instance.restore(widget.userId);
   }
 
   Future<Map<String, dynamic>?> _loadProfile() async =>
@@ -144,7 +146,7 @@ class _GateStatus extends StatelessWidget {
         if (retry == null) const CircularProgressIndicator()
         else ...[
           FilledButton(onPressed: retry, child: const Text('Yeniden dene')),
-          TextButton(onPressed: () => Supabase.instance.client.auth.signOut(), child: const Text('Giriş ekranına dön')),
+          TextButton(onPressed: () => signOutWithPush(Supabase.instance.client), child: const Text('Giriş ekranına dön')),
         ],
       ]),
     )),

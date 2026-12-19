@@ -250,6 +250,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
     final selected = await service.selectedReadings(accountId: _memberId);
     if (!mounted) return;
     final draft = Set<ActivityReading>.of(selected);
+    if (draft.isEmpty) draft.add(ActivityReading.steps);
     final chosen = await showDialog<Set<ActivityReading>>(context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
         title: const Text('Sağlık verisi izinleri'),
@@ -332,6 +333,12 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
                   icon: const Icon(Icons.tune),
                   label: const Text('Okuma izinlerini düzenle'),
                 ),
+                TextButton(onPressed:_connecting?null:() async {
+                  final account=_memberId;
+                  await HealthActivityService.instance.disconnect(accountId:account);
+                  if(mounted) setState((){_healthConnected=false;_healthSummary=null;_healthError=null;});
+                },child:const Text('Bağlantıyı kes')),
+
               ],
               if (_healthError != null) Padding(
                 padding: const EdgeInsets.only(top: 10),

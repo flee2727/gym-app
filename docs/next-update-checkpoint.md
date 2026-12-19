@@ -90,3 +90,9 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 ## Monthly program terminology and service-plan month view
 - The member, trainer and owner program entry points now say monthly. Workout period remains one calendar month from assignment, with the existing weekday editor.
 - Service appointments use a calendar-month view backed by existing weekly service-plan rows. Monthly template saves all previously unplanned overlapping weeks in one insert, clipping days to the selected calendar month. Existing rows (including cross-month weeks) are not overwritten; each existing week can be edited individually. No migration or permission changes. 
+
+## Private avatar sync, push preparation and health connection
+- Added private Storage avatar migration and optional authorized staff sharing, member upload/remove controls and staff-list avatars. Hosted bucket/anonymous denial checked; real photo upload/download and consent roundtrip pending.
+- Added device-scoped FCM opt-in, token rotation, sign-out cleanup, sender-only delivery queue with retry lease, generic push sender and public build configuration inputs. No Firebase account credentials or trusted scheduler available; real delivery remains inactive until configured and tested. Android only; iOS APNs pending.
+- Health per-account default now requests explicit selection, Android partial permission results rechecked, added disconnect and parallel metric reads. Real Health Connect/HealthKit testing pending.
+- Web deployment preflight is still blocked; no privacy gates removed. See push-and-avatar-configuration.md.

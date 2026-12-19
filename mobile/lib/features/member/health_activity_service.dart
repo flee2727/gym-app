@@ -45,7 +45,7 @@ class HealthActivityService {
     final prefs = await SharedPreferences.getInstance();
     final selection = prefs.getStringList(_selectionKey(accountId));
     if (selection != null) return ActivityReading.values.where((r) => selection.contains(r.name)).toSet();
-    return {ActivityReading.steps, if (prefs.getBool(_extraKey(accountId)) == true) ...[
+    return {if (prefs.getBool(_setupKey(accountId)) == true || prefs.getBool(_extraKey(accountId)) == true) ActivityReading.steps, if (prefs.getBool(_extraKey(accountId)) == true) ...[
       ActivityReading.distance, ActivityReading.restingPulse,
     ]};
   }
@@ -97,13 +97,28 @@ class HealthActivityService {
     // Save only the explicitly chosen read categories, never health values.
     await prefs.setStringList(_selectionKey(accountId), selected.map((r) => r.name).toList());
     final types = selected.map(_type).toList();
-    final authorized = await _health.requestAuthorization(types,
-      permissions: List.filled(types.length, HealthDataAccess.READ));
+    bool authorized = false;
+    try {
+      authorized = await _health.requestAuthorization(types,
+        permissions: List.filled(types.length, HealthDataAccess.READ));
+    } catch (_) {
+      // Android may grant only part of a request; recheck actual permissions.
+      if (isAppleHealth) rethrow;
+    }
     if (isAppleHealth) {
       if (authorized) await prefs.setBool(_setupKey(accountId), true);
       return authorized;
     }
-    return (await _granted(selected)).isNotEmpty;
+    final any = (await _granted(selected)).isNotEmpty;
+    if (any) await prefs.setBool(_setupKey(accountId),true);
+    return any;
+  }
+
+  Future<void> disconnect({required String accountId}) async {
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setStringList(_selectionKey(accountId),[]);
+    await prefs.remove(_setupKey(accountId));
+    await prefs.remove(_extraKey(accountId));
   }
 
   Future<List<HealthDataPoint>> _read(ActivityReading reading, Set<ActivityReading> granted,
@@ -140,9 +155,12 @@ class HealthActivityService {
     if (granted.contains(ActivityReading.steps)) {
       try { steps = await _health.getTotalStepsInInterval(start, now); } catch (_) {}
     }
-    final distance = await _latestValue(ActivityReading.distance, granted, start, now);
-    final resting = await _latestValue(ActivityReading.restingPulse, granted, start, now);
-    final pulse = await _latestValue(ActivityReading.pulse, granted, start, now);
+    final readings=await Future.wait([
+      _latestValue(ActivityReading.distance, granted, start, now),
+      _latestValue(ActivityReading.restingPulse, granted, start, now),
+      _latestValue(ActivityReading.pulse, granted, start, now),
+    ]);
+    final distance=readings[0], resting=readings[1], pulse=readings[2];
     // A sleep interval may cross midnight. Report the latest record, not a
     // misleading daily sum of overlapping device records.
     final sleep = await _read(ActivityReading.sleep, granted, now.subtract(const Duration(hours: 24)), now);

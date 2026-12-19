@@ -1,9 +1,9 @@
-import 'dart:convert';
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/profile_avatar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'member_profile_insights.dart';
@@ -25,47 +25,47 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   final _name=TextEditingController(); final _phone=TextEditingController();
   bool _saving=false, _editing=false, _choosingPhoto=false;
   Uint8List? _photo;
-  String get _photoKey => 'h2h_profile_photo_v1_$_uid';
+  bool _photoShared=false;
+  bool _photoReady=false;
+  ProfilePhotoStore get _photoStore=>ProfilePhotoStore(Supabase.instance.client);
   bool get _photoSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   Future<void> _loadPhoto() async {
-    final account = _uid;
+    final account=_uid;
     try {
-      final stored = (await SharedPreferences.getInstance()).getString(_photoKey);
-      if (!mounted || Supabase.instance.client.auth.currentUser?.id != account) return;
-      if (stored != null && stored.length < 350000) {
-        final bytes = base64Decode(stored);
-        if (bytes.length <= 256 * 1024) setState(() => _photo = bytes);
-      }
-    } catch (_) { /* Initials remain available. */ }
+      final photo=await _photoStore.read(account);
+      final shared=await _photoStore.shared();
+      if(mounted&&Supabase.instance.client.auth.currentUser?.id==account) setState((){_photo=photo;_photoShared=shared;_photoReady=true;});
+    }catch(_){if(mounted)setState(()=>_photoReady=false);}
   }
   Future<void> _choosePhoto() async {
-    if (_choosingPhoto || !_photoSupported) return;
-    final account = _uid;
-    final key = _photoKey;
-    setState(() => _choosingPhoto = true);
-    try {
-      final bytes = await const MethodChannel('h2hfitness/profile_photo')
-          .invokeMethod<Uint8List>('pickPhoto');
-      if (!mounted || Supabase.instance.client.auth.currentUser?.id != account || bytes == null) return;
-      if (bytes.isEmpty || bytes.length > 256 * 1024) throw StateError('Invalid image');
-      final saved = await (await SharedPreferences.getInstance()).setString(key, base64Encode(bytes));
-      if (!saved) throw StateError('Could not save photo');
-      if (mounted && Supabase.instance.client.auth.currentUser?.id == account) setState(() => _photo = bytes);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Fotoğraf açılamadı.')));
-    } finally {
-      if (mounted) setState(() => _choosingPhoto = false);
-    }
+    if(_choosingPhoto||!_photoSupported)return;
+    final account=_uid;
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Profil fotoğrafı'),
+      content:const Text('Fotoğraf hesabına yüklenir ve diğer cihazlarında görünür. Yetkili personelle paylaşmak tamamen isteğe bağlıdır.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Fotoğraf seç'))],
+    ));
+    if(accepted!=true||!mounted)return;
+    setState(()=>_choosingPhoto=true);
+    try{
+      final bytes=await const MethodChannel('h2hfitness/profile_photo').invokeMethod<Uint8List>('pickPhoto');
+      if(!mounted||Supabase.instance.client.auth.currentUser?.id!=account||bytes==null)return;
+      await _photoStore.upload(bytes);
+      if(mounted&&Supabase.instance.client.auth.currentUser?.id==account) await _loadPhoto();
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Fotoğraf yüklenemedi. Tekrar dene.')));}
+    finally{if(mounted)setState(()=>_choosingPhoto=false);}
+  }
+  Future<void> _setPhotoShared(bool enabled) async {
+    setState(()=>_choosingPhoto=true);
+    try{await _photoStore.setShared(enabled);if(mounted)setState(()=>_photoShared=enabled);}
+    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Görünürlük güncellenemedi.')));}
+    finally{if(mounted)setState(()=>_choosingPhoto=false);}
   }
   Future<void> _removePhoto() async {
-    final account = _uid;
-    try {
-      final removed = await (await SharedPreferences.getInstance()).remove(_photoKey);
-      if (!removed) throw StateError('Could not remove photo');
-      if (mounted && Supabase.instance.client.auth.currentUser?.id == account) setState(() => _photo = null);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Fotoğraf kaldırılamadı.')));
-    }
+    setState(()=>_choosingPhoto=true);
+    try{await _photoStore.remove();if(mounted)setState((){_photo=null;_photoShared=false;});}
+    catch(_){if(mounted){await _loadPhoto();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Fotoğraf kaldırılamadı.')));}}
+    finally{if(mounted)setState(()=>_choosingPhoto=false);}
   }
 
   String get _uid=>Supabase.instance.client.auth.currentUser!.id;
@@ -140,7 +140,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Hesabım'), actions: [
-      IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
+      IconButton(tooltip: 'Yenile', onPressed: () {setState(_load);_loadPhoto();}, icon: const Icon(Icons.refresh)),
     ]),
     body: _personalTab(),
   );
@@ -165,13 +165,14 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
           photo: _photo,
           onEdit: () => setState(() => _editing = !_editing),
           onPhoto: _photoSupported && !_choosingPhoto ? _choosePhoto : null,
-          onRemovePhoto: _removePhoto,
+          onRemovePhoto: _choosingPhoto ? null : _removePhoto,
         ),
-        if (_photoSupported) const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Text('Profil fotoğrafı yalnızca bu cihazda saklanır.',
-            textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted, fontSize: 11)),
-        ),
+        if (_photoReady && _photo != null) SwitchListTile(
+          title:const Text('Yetkili personelle paylaş'),
+          subtitle:const Text('Yönetici, resepsiyon ve sana atanmış uzmanlarla.'),
+          value:_photoShared,onChanged:_choosingPhoto?null:_setPhotoShared),
+        if (!_photoReady) TextButton(onPressed:_loadPhoto,child:const Text('Fotoğrafı yeniden yükle')),
+
         const SizedBox(height: 16),
         FutureBuilder<List<Map<String,dynamic>>>(
           future: _memberships,
@@ -234,7 +235,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
               actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
                 FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Çıkış yap'))],
             ));
-            if (accepted == true && mounted) await Supabase.instance.client.auth.signOut();
+            if (accepted == true && mounted) await signOutWithPush(Supabase.instance.client);
           },
         )),
       ]);

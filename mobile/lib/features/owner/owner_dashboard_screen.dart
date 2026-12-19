@@ -1,4 +1,6 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
@@ -311,7 +313,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       actions: [
         const NotificationBell(),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-        IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
+        IconButton(onPressed: () => signOutWithPush(Supabase.instance.client),
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
       ],
     ),
@@ -402,7 +404,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       (start != null && start.isAfter(now) ? 'Başlangıç bekliyor' :
                         (end == null || end.isBefore(now) ? 'Süresi dolmuş' : '$remaining gün kaldı')));
                   return ListTile(
-                    leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .14), child: const Icon(Icons.person, color: AppTheme.lime)),
+                    leading: ProfileAvatar(userId: member['id'].toString()),
                     title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                     subtitle: Text('${member['phone'] ?? 'Telefon yok'} • $status'),
                     trailing: const Icon(Icons.chevron_right),

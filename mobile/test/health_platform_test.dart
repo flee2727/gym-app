@@ -14,7 +14,9 @@ void main() {
     final service = HealthActivityService.instance;
     expect(await service.selectedReadings(accountId: 'a'), {ActivityReading.pulse, ActivityReading.sleep});
     expect(await service.selectedReadings(accountId: 'b'), isEmpty);
-    expect(await service.selectedReadings(accountId: 'c'), {ActivityReading.steps});
+    expect(await service.selectedReadings(accountId: 'c'), isEmpty);
+    await service.disconnect(accountId:'a');
+    expect(await service.selectedReadings(accountId:'a'),isEmpty);
     expect(await service.selectedReadings(accountId: 'legacy'),
       {ActivityReading.steps, ActivityReading.distance, ActivityReading.restingPulse});
   });

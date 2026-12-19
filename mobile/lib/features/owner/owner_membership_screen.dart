@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -293,7 +294,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
           final rows = snapshot.data ?? [];
           return Column(children: rows.map((m) => ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
+            leading: ProfileAvatar(userId: m['id'].toString()),
             title: Text(m['full_name'] as String? ?? 'Üye'),
             subtitle: Text(m['phone'] as String? ?? 'Telefon yok'),
           )).toList());
