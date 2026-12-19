@@ -65,6 +65,13 @@ jobs:
           otp = f'{secrets.randbelow(1000000):06d}'
           with Path('supabase/config.toml').open('a') as f:
               f.write(f'\n[auth.sms]\nenabled = true\nenable_confirmations = true\nmax_frequency = "60s"\n[auth.sms.test_otp]\n"12025550123" = "{otp}"\n')
+              # The CLI disables phone Auth without an enabled provider. These
+              # synthetic, nonfunctional values exist only in the runner.
+              # The reserved number above uses the test OTP and sends no SMS.
+              f.write('\n[auth.sms.twilio]\nenabled = true\n')
+              f.write('account_sid = "AC' + '0' * 32 + '"\n')
+              f.write('message_service_sid = "MG' + '0' * 32 + '"\n')
+              f.write('auth_token = "local-test-only-invalid-token"\n')
           with Path(os.environ['GITHUB_ENV']).open('a') as f:
               f.write(f'SUPABASE_TEST_SMS_OTP={otp}\n')
           PY

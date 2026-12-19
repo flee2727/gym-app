@@ -41,7 +41,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 7. Revocable step sharing implemented; other optional device metrics not included, no calorie tracking. Device/CI pending.
 8. Meal/water journal date filters and correction controls implemented; device/CI pending.
 9. Profile and workout grouping improved, time filters implemented; visual acceptance pending.
-10. Phone/e-mail flow exists, local OTP smoke prepared; hosted SMS provider, limits, account linking and phone-first release flag pending. No paid service started.
+10. Phone/e-mail flow exists. CI initially failed because the CLI disabled phone login when no provider was enabled. The next CI run uses nonfunctional provider identifiers and an ephemeral reserved test-number OTP in the local runner only; test result pending. Hosted SMS provider, limits, account linking and phone-first release flag remain pending. No paid service started.
 11. Android restores OS grants, Apple restores per-account setup only; physical-device permission revoke/re-auth tests pending.
 12. Responsive owner/reception dashboards implemented; web build check added, hosted deployment and desktop acceptance pending.
 13. Owner audit UI and immutable client boundary implemented; coverage review and testing pending.
