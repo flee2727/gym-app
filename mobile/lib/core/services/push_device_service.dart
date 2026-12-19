@@ -17,6 +17,15 @@ class PushDeviceService with WidgetsBindingObserver {
   bool _signingOut = false;
   String? _sessionUser;
   bool _rotateToken = false;
+  Timer? _retry;
+  int _failures = 0;
+
+  void _scheduleRetry() {
+    if (_signingOut || _client?.auth.currentUser == null || _retry?.isActive == true) return;
+    final seconds = [5, 15, 30, 60, 120, 300][_failures.clamp(0, 5).toInt()];
+    _failures++;
+    _retry = Timer(Duration(seconds: seconds), () { _retry = null; sync(); });
+  }
 
   void start(SupabaseClient client) {
     if (_client != null || !FirebaseStartup.isReady) return;
@@ -31,6 +40,9 @@ class PushDeviceService with WidgetsBindingObserver {
       }
       _sessionUser = nextUser;
       if (state.session == null) {
+        _retry?.cancel();
+        _retry = null;
+        _failures = 0;
         _registeredToken = null;
         _registeredUser = null;
         return;
@@ -61,14 +73,14 @@ class PushDeviceService with WidgetsBindingObserver {
       if (settings.authorizationStatus != AuthorizationStatus.authorized &&
           settings.authorizationStatus != AuthorizationStatus.provisional) return;
       final ios = defaultTargetPlatform == TargetPlatform.iOS;
-      if (ios && await messaging.getAPNSToken() == null) return;
+      if (ios && await messaging.getAPNSToken() == null) { _scheduleRetry(); return; }
       if (_rotateToken) {
         await messaging.deleteToken();
         _rotateToken = false;
       }
       final token = await messaging.getToken();
-      if (token == null || token.length < 20 || token.length > 4096 ||
-          _signingOut || client.auth.currentUser?.id != uid) return;
+      if (_signingOut || client.auth.currentUser?.id != uid) return;
+      if (token == null || token.length < 20 || token.length > 4096) { _scheduleRetry(); return; }
       await client.from('push_devices').upsert({
         'user_id': uid,
         'token': token,
@@ -82,14 +94,20 @@ class PushDeviceService with WidgetsBindingObserver {
       }
       _registeredToken = token;
       _registeredUser = uid;
+      _retry?.cancel();
+      _retry = null;
+      _failures = 0;
     } catch (error) {
       debugPrint('Push device registration failed: ${error.runtimeType}');
+      _scheduleRetry();
     }
   }
 
   Future<void> unregisterBeforeSignOut() async {
     if (_client == null || !FirebaseStartup.isReady) return;
     _signingOut = true;
+    _retry?.cancel();
+    _retry = null;
     await _queue;
     try {
       final client = _client!;
