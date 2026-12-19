@@ -20,11 +20,12 @@ class _OwnerStaffCalendarScreenState extends State<OwnerStaffCalendarScreen> {
   late Future<List<Map<String,dynamic>>> _events;
   String _filter = 'Tümü', _staff = '', _mode = 'Hafta';
   Future<List<Map<String,dynamic>>>? _presence;
+  String _ptFilter = 'Tümü';
   DateTime get _week => mondayOf(_day);
   DateTime _today() { final d=DateTime.now().toUtc().add(const Duration(hours:3)); return DateTime(d.year,d.month,d.day); }
   String _date(DateTime date) => date.toIso8601String().substring(0,10);
   @override
-  void initState() { super.initState(); _day = _today(); _events = _load(); if(widget.ownerControls) _presence = _loadPresence(); }
+  void initState() { super.initState(); _day = _today(); if(widget.ownerControls) _mode = 'Gün'; _events = _load(); if(widget.ownerControls) _presence = _loadPresence(); }
 
   Future<List<Map<String,dynamic>>> _load() async {
     final start = _mode=='Ay'?DateTime(_day.year,_day.month):_week;
@@ -88,12 +89,9 @@ class _OwnerStaffCalendarScreenState extends State<OwnerStaffCalendarScreen> {
         ]),
         if(widget.ownerControls) FutureBuilder<List<Map<String,dynamic>>>(future:_presence,builder:(context,s){
           if(s.connectionState!=ConnectionState.done)return const SizedBox.shrink();
-          return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            const Text('PT salon durumu',style:TextStyle(fontWeight:FontWeight.bold)),
-            if(s.hasError)const Text('Yoklama bilgisi alınamadı.')
-            else if((s.data??[]).isEmpty)const Text('Kayıtlı PT yok.')
-            else Wrap(spacing:8,runSpacing:6,children:[for(final r in s.data!) Chip(avatar:Icon(Icons.circle,size:10,color:r['present']==true?AppTheme.success:AppTheme.muted),label:Text('${r['full_name']??'PT'} · ${r['present']==true?'Salonda':'Aktif giriş yok'}'))]),
-          ])));
+          if(s.hasError) return Card(child:ListTile(title:const Text('Yoklama bilgisi alınamadı.'),trailing:TextButton(onPressed:_reload,child:const Text('Tekrar dene'))));
+          if(snapshot.connectionState!=ConnectionState.done || snapshot.hasError) return const SizedBox.shrink();
+          return _ptOverview(s.data??[],all);
         }),
         const SizedBox(height:12),
         Row(children:[
@@ -124,6 +122,50 @@ class _OwnerStaffCalendarScreenState extends State<OwnerStaffCalendarScreen> {
         ],
       ]);
     }),
+  );
+  Widget _ptOverview(List<Map<String,dynamic>> staff,List<Map<String,dynamic>> events) {
+    final utc=DateTime.now().toUtc().add(const Duration(hours:3));
+    final now=DateTime(utc.year,utc.month,utc.day,utc.hour,utc.minute);
+    final today=_date(now)==_date(_day);
+    final cards=<Map<String,dynamic>>[];
+    for(final person in staff) {
+      final name=person['full_name']?.toString()??'PT';
+      final lessons=calendarEventsOn(_day,events.where((e)=>
+        (e['staff_id']!=null?e['staff_id']==person['id']:e['staff_name']==name) &&
+        (e['category']=='Randevu'||e['category']=='Grup dersi') && e['status']=='confirmed').toList());
+      final current=today?lessons.where((e)=>!(e['begins'] as DateTime).isAfter(now)&&(e['finishes'] as DateTime).isAfter(now)).firstOrNull:null;
+      final next=lessons.where((e)=>!today||(e['begins'] as DateTime).isAfter(now)).firstOrNull;
+      final status=!today?'Plan':current!=null?'Planlı ders':person['present']==true?'Salonda':'Aktif giriş yok';
+      cards.add({'name':name,'status':status,'current':current,'next':next,'lessons':lessons,'present':person['present']==true});
+    }
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('Antrenör programları',style:Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height:8),
+      if(today) Wrap(spacing:8,runSpacing:8,children:[
+        _stat('Salonda',cards.where((c)=>c['present']==true).length,AppTheme.success),
+        _stat('Planlı ders',cards.where((c)=>c['current']!=null).length,AppTheme.orange),
+        _stat('Ders planı yok',cards.where((c)=>c['present']==true&&c['current']==null).length,AppTheme.muted),
+      ]),
+      const SizedBox(height:8),
+      if(today) Wrap(spacing:6,children:[for(final f in ['Tümü','Planlı ders','Salonda','Aktif giriş yok']) ChoiceChip(label:Text(f),selected:_ptFilter==f,onSelected:(_)=>setState(()=>_ptFilter=f))]),
+      if(cards.isEmpty) const Text('Kayıtlı PT yok.'),
+      for(final card in cards.where((c)=>!today||_ptFilter=='Tümü'||c['status']==_ptFilter))
+        Card(child:ExpansionTile(
+          leading:CircleAvatar(child:Text((card['name'] as String).isEmpty?'PT':(card['name'] as String).substring(0,1))),
+          title:Text(card['name'] as String,style:const TextStyle(fontWeight:FontWeight.bold)),
+          subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(card['status'] as String,style:TextStyle(color:card['current']!=null?AppTheme.orange:card['present']==true?AppTheme.success:AppTheme.muted)),
+            if(card['current']!=null) _lessonLine('Şu an planlı',card['current'] as Map<String,dynamic>),
+            if(card['next']!=null) _lessonLine('Sonraki',card['next'] as Map<String,dynamic>)
+            else const Text('Sonraki onaylı ders yok'),
+          ]),
+          children:[for(final e in card['lessons'] as List<Map<String,dynamic>>) StaffCalendarEventCard(row:e)],
+        )),
+    ]);
+  }
+  Widget _lessonLine(String label,Map<String,dynamic> e)=>Padding(
+    padding:const EdgeInsets.only(top:6),
+    child:Text('$label: ${calendarTime(e['begins'] as DateTime)} – ${calendarTime(e['finishes'] as DateTime)} · ${e['title']??e['category']}'),
   );
   Widget _summary(List<Map<String,dynamic>> rows)=>Wrap(spacing:8,runSpacing:8,children:[
     _stat('Onaylı ders',rows.where((r)=>r['category']=='Randevu'&&r['status']=='confirmed').length,AppTheme.success),
