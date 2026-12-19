@@ -10,7 +10,6 @@ import 'member_profile_insights.dart';
 import 'membership_summary_card.dart';
 import 'member_profile_header.dart';
 import 'member_notifications_screen.dart';
-import '../staff/staff_application_screen.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -71,7 +70,8 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
 
   String get _uid=>Supabase.instance.client.auth.currentUser!.id;
   @override void initState(){super.initState();_load();_loadPhoto();}
-  @override void dispose(){_name.dispose();_phone.dispose();super.dispose();}
+  final _pageRevision = ValueNotifier<int>(0);
+  @override void dispose(){_pageRevision.dispose();_name.dispose();_phone.dispose();super.dispose();}
   void _load(){
     final client=Supabase.instance.client;
     _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){if(mounted){_name.text=row['full_name']??'';_phone.text=row['phone']??'';}return Map<String,dynamic>.from(row);});
@@ -79,6 +79,10 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     _memberships=client.from('memberships').select('starts_at,ends_at,status,membership_packages(name)').eq('member_id',_uid).order('ends_at',ascending:false).limit(5).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
     _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
+    for (final future in <Future<dynamic>>[_profile,_freezes,_memberships,_gym,_announcements]) {
+      future.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    }
+    _pageRevision.value++;
   }
   Future<void> _callGym(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
@@ -134,43 +138,20 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   );
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 7,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Row(children: [
-          Icon(Icons.bolt, color: AppTheme.lime),
-          SizedBox(width: 8),
-          Expanded(child: Text('Hesabım', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800))),
-        ]),
-        actions: [
-          IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
-        ],
-        bottom: const TabBar(
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: [
-            Tab(icon: Icon(Icons.person_outline), text: 'Kişisel'),
-            Tab(icon: Icon(Icons.card_membership), text: 'Üyelik'),
-            Tab(icon: Icon(Icons.fitness_center), text: 'Antrenman'),
-            Tab(icon: Icon(Icons.straighten), text: 'Ölçümler'),
-            Tab(icon: Icon(Icons.health_and_safety_outlined), text: 'Sağlık'),
-            Tab(icon: Icon(Icons.support_agent), text: 'Destek'),
-            Tab(icon: Icon(Icons.campaign_outlined), text: 'Duyurular'),
-          ],
-        ),
-      ),
-      body: TabBarView(children: [
-        _personalTab(),
-        _membershipTab(),
-        const MemberWorkoutHistoryTab(),
-        const MemberMeasurementsTab(),
-        const MemberHealthSummaryTab(),
-        _supportTab(),
-        _announcementsTab(),
-      ]),
-    ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Hesabım'), actions: [
+      IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
+    ]),
+    body: _personalTab(),
   );
+
+  void _openProfilePage(BuildContext context, String title, Widget Function() body) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
+      appBar: AppBar(title: Text(title)), body: ValueListenableBuilder<int>(
+        valueListenable: _pageRevision, builder: (_, __, ___) => body(),
+      ),
+    )));
+  }
 
   Widget _personalTab() => FutureBuilder<Map<String,dynamic>>(
     future: _profile,
@@ -212,7 +193,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
               status: (m['status'] ?? '').toString(),
               start: DateTime.tryParse(m['starts_at']?.toString() ?? ''),
               end: DateTime.tryParse(m['ends_at']?.toString() ?? ''),
-              onOpen: () => DefaultTabController.of(context).animateTo(1),
+              onOpen: () => _openProfilePage(context, 'Üyelik', _membershipTab),
             );
           },
         ),
@@ -236,17 +217,13 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         const Text('Hesabım', style: TextStyle(color: AppTheme.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         Card(child: Column(children: [
-          _profileMenu(context, Icons.history, 'Antrenman geçmişi', 2),
-          _profileMenu(context, Icons.health_and_safety_outlined, 'Sağlık bilgileri', 4),
+          _profileMenu(context, Icons.history, 'Antrenman geçmişi', () => const MemberWorkoutHistoryTab()),
+          _profileMenu(context, Icons.health_and_safety_outlined, 'Sağlık bilgileri', () => const MemberHealthSummaryTab()),
+          _profileMenu(context, Icons.straighten, 'Ölçümler', () => const MemberMeasurementsTab()),
+          _profileMenu(context, Icons.campaign_outlined, 'Duyurular', _announcementsTab),
           ListTile(leading: const Icon(Icons.notifications_none), title: const Text('Bildirimler'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
-          _profileMenu(context, Icons.support_agent, 'Destek', 5),
+          _profileMenu(context, Icons.support_agent, 'Destek', _supportTab),
         ])),
-        const SizedBox(height: 12),
-        Card(child: ExpansionTile(
-          leading: const Icon(Icons.shield_outlined, color: AppTheme.lime),
-          title: const Text('Hesap ve güvenlik'),
-          children: [ListTile(title: const Text('Personel başvurusu'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())))],
-        )),
         const SizedBox(height: 12),
         Card(child: ListTile(
           leading: const Icon(Icons.logout, color: AppTheme.danger),
@@ -264,9 +241,9 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     },
   );
 
-  Widget _profileMenu(BuildContext context, IconData icon, String label, int tab) =>
+  Widget _profileMenu(BuildContext context, IconData icon, String label, Widget Function() page) =>
     ListTile(leading: Icon(icon), title: Text(label), trailing: const Icon(Icons.chevron_right),
-      onTap: () => DefaultTabController.of(context).animateTo(tab));
+      onTap: () => _openProfilePage(context, label, page));
 
   Widget _membershipTab() => ListView(padding: const EdgeInsets.all(18), children: [
     _sectionTitle('Üyelik bilgilerim', 'Paketlerini ve üyelik sürecini takip et.', Icons.card_membership),

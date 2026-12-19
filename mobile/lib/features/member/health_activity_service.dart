@@ -3,176 +3,158 @@ import 'package:health/health.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class HealthActivitySummary {
-  const HealthActivitySummary({
-    required this.steps,
-    required this.measuredAt,
-    this.distanceMeters,
-    this.restingHeartRate,
-    this.extraEnabled = false,
-  });
+enum ActivityReading {
+  steps('Adım'), distance('Mesafe'), restingPulse('Dinlenik nabız'),
+  pulse('Son nabız'), sleep('Uyku kaydı'), workout('Antrenman kaydı');
+  const ActivityReading(this.label);
+  final String label;
+}
 
+class HealthActivitySummary {
+  const HealthActivitySummary({required this.steps, required this.measuredAt,
+    this.distanceMeters, this.restingHeartRate, this.heartRate,
+    this.sleepMinutes, this.workoutAt, this.extraEnabled = false});
   final int? steps;
   final DateTime measuredAt;
-  final double? distanceMeters;
-  final double? restingHeartRate;
+  final double? distanceMeters, restingHeartRate, heartRate;
+  final int? sleepMinutes;
+  final DateTime? workoutAt;
   final bool extraEnabled;
 }
 
 class HealthActivityService {
   HealthActivityService._();
-
   static final HealthActivityService instance = HealthActivityService._();
   late final Health _health = Health();
 
   bool get isSupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   bool get isAppleHealth => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-  String _setupKey(String accountId) => 'healthkit_setup_$accountId';
+  String _setupKey(String id) => 'healthkit_setup_$id';
+  String _selectionKey(String id) => 'health_read_selection_v2_$id';
+  String _extraKey(String id) => 'health_extra_read_$id';
+  HealthDataType _type(ActivityReading reading) => switch (reading) {
+    ActivityReading.steps => HealthDataType.STEPS,
+    ActivityReading.distance => isAppleHealth ? HealthDataType.DISTANCE_WALKING_RUNNING : HealthDataType.DISTANCE_DELTA,
+    ActivityReading.restingPulse => HealthDataType.RESTING_HEART_RATE,
+    ActivityReading.pulse => HealthDataType.HEART_RATE,
+    ActivityReading.sleep => isAppleHealth ? HealthDataType.SLEEP_ASLEEP : HealthDataType.SLEEP_SESSION,
+    ActivityReading.workout => HealthDataType.WORKOUT,
+  };
 
-  String _extraKey(String accountId) => 'health_extra_read_$accountId';
-  HealthDataType get _distanceType => isAppleHealth
-      ? HealthDataType.DISTANCE_WALKING_RUNNING
-      : HealthDataType.DISTANCE_DELTA;
-  List<HealthDataType> get _extraTypes => [
-    _distanceType, HealthDataType.RESTING_HEART_RATE,
-  ];
-
-  Future<bool> requestExtraAccess({required String accountId}) async {
-    if (!isSupported) return false;
-    await configure();
-    final types = _extraTypes;
-    final granted = await _health.requestAuthorization(types,
-        permissions: List.filled(types.length, HealthDataAccess.READ));
-    // Android allows partial permissions. Apple does not expose read grants.
-    bool accepted = granted;
-    if (!isAppleHealth) {
-      accepted = false;
-      for (final type in types) {
-        if (await _health.hasPermissions([type]) == true) accepted = true;
-      }
-    }
-    await (await SharedPreferences.getInstance()).setBool(_extraKey(accountId), accepted);
-    return accepted;
+  Future<Set<ActivityReading>> selectedReadings({required String accountId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final selection = prefs.getStringList(_selectionKey(accountId));
+    if (selection != null) return ActivityReading.values.where((r) => selection.contains(r.name)).toSet();
+    return {ActivityReading.steps, if (prefs.getBool(_extraKey(accountId)) == true) ...[
+      ActivityReading.distance, ActivityReading.restingPulse,
+    ]};
   }
-
-  Future<bool> extraReadEnabled({required String accountId}) async =>
-      (await SharedPreferences.getInstance()).getBool(_extraKey(accountId)) == true;
-
-  Future<void> disableExtraAccess({required String accountId}) async {
-    await (await SharedPreferences.getInstance()).remove(_extraKey(accountId));
-  }
-
-  Future<double?> _latestValue(HealthDataType type, DateTime start, DateTime end) async {
-    try {
-      if (!isAppleHealth && await _health.hasPermissions([type]) != true) return null;
-      final readings = (await _health.getHealthDataFromTypes(
-        types: [type], startTime: start, endTime: end,
-      )).toList();
-      readings.sort((a, b) => b.dateTo.compareTo(a.dateTo));
-      for (final reading in readings) {
-        final value = reading.value;
-        if (value is NumericHealthValue) {
-          final number = value.numericValue.toDouble();
-          if (number.isFinite && number >= 0) return number;
-        }
-      }
-    } catch (_) {
-      // An optional type may be unavailable or its permission may be revoked.
-      // Keep the existing step connection usable.
-    }
-    return null;
-  }
-
-  static const _types = <HealthDataType>[
-    HealthDataType.STEPS,
-  ];
 
   Future<void> configure() => _health.configure();
 
-  /// Android grants survive app restarts; never prompt just to inspect them.
-  Future<bool?> hasReadAccess({required String accountId}) async {
-    if (!isSupported) return false;
-    if (isAppleHealth) {
-      // Apple hides read authorization. Restore the fact that setup was
-      // completed for this account, not an assertion of granted access.
-      return (await SharedPreferences.getInstance()).getBool(_setupKey(accountId)) == true ? null : false;
-    }
-    await configure();
-    if (await _health.getHealthConnectSdkStatus() != HealthConnectSdkStatus.sdkAvailable) return false;
-    return (await _grantedReadTypes()).contains(HealthDataType.STEPS);
-  }
-
-  Future<List<HealthDataType>> _grantedReadTypes() async {
-    if (isAppleHealth) {
-      // HealthKit intentionally does not disclose read authorization state.
-      return _types;
-    }
-
-    final granted = <HealthDataType>[];
-    for (final type in _types) {
-      if (await _health.hasPermissions([type]) == true) {
-        granted.add(type);
-      }
+  Future<Set<ActivityReading>> _granted(Set<ActivityReading> selected) async {
+    if (isAppleHealth) return selected; // iOS deliberately hides read authorization.
+    final granted = <ActivityReading>{};
+    for (final reading in selected) {
+      try {
+        if (await _health.hasPermissions([_type(reading)]) == true) granted.add(reading);
+      } catch (_) { /* Unavailable data type is not read. */ }
     }
     return granted;
   }
 
-  Future<bool> requestReadAccess({required String accountId}) async {
+  Future<bool?> hasReadAccess({required String accountId}) async {
     if (!isSupported) return false;
+    final selected = await selectedReadings(accountId: accountId);
+    if (selected.isEmpty) return false;
+    if (isAppleHealth) {
+      return (await SharedPreferences.getInstance()).getBool(_setupKey(accountId)) == true ? null : false;
+    }
+    await configure();
+    if (await _health.getHealthConnectSdkStatus() != HealthConnectSdkStatus.sdkAvailable) return false;
+    return (await _granted(selected)).isNotEmpty;
+  }
+
+  Future<bool> requestReadAccess({required String accountId, Set<ActivityReading>? readings}) async {
+    if (!isSupported) return false;
+    final selected = readings ?? await selectedReadings(accountId: accountId);
+    final prefs = await SharedPreferences.getInstance();
+    if (selected.isEmpty) {
+      await prefs.setStringList(_selectionKey(accountId), []);
+      await prefs.remove(_setupKey(accountId));
+      return false;
+    }
     await configure();
     if (!isAppleHealth) {
-      final sdkStatus = await _health.getHealthConnectSdkStatus();
-      if (sdkStatus == HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
+      final status = await _health.getHealthConnectSdkStatus();
+      if (status == HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
         await _health.installHealthConnect();
-        throw StateError('Health Connect yükleme veya güncelleme işlemini tamamlayıp tekrar bağlan.');
+        throw StateError('Health Connect güncellemesi gerekiyor.');
       }
-      if (sdkStatus != HealthConnectSdkStatus.sdkAvailable) {
-        throw StateError('Bu cihazda Health Connect kullanılamıyor.');
-      }
-
-      // Health Connect read access is separate from device sensor access.
-      if ((await _grantedReadTypes()).contains(HealthDataType.STEPS)) return true;
-      await Permission.activityRecognition.request();
+      if (status != HealthConnectSdkStatus.sdkAvailable) throw StateError('Health Connect kullanılamıyor.');
+      if (selected.contains(ActivityReading.steps)) await Permission.activityRecognition.request();
     }
-
-    // The plugin can return false when the permission sheet is already open or
-    // cannot be displayed. Verify the actual per-type grants afterwards so
-    // previously granted permissions are not incorrectly reported as failed.
-    final authorized = await _health.requestAuthorization(_types,
-      permissions: [HealthDataAccess.READ]);
+    // Save only the explicitly chosen read categories, never health values.
+    await prefs.setStringList(_selectionKey(accountId), selected.map((r) => r.name).toList());
+    final types = selected.map(_type).toList();
+    final authorized = await _health.requestAuthorization(types,
+      permissions: List.filled(types.length, HealthDataAccess.READ));
     if (isAppleHealth) {
-      if (authorized) await (await SharedPreferences.getInstance()).setBool(_setupKey(accountId), true);
+      if (authorized) await prefs.setBool(_setupKey(accountId), true);
       return authorized;
     }
-    return (await _grantedReadTypes()).contains(HealthDataType.STEPS);
+    return (await _granted(selected)).isNotEmpty;
+  }
+
+  Future<List<HealthDataPoint>> _read(ActivityReading reading, Set<ActivityReading> granted,
+      DateTime start, DateTime end) async {
+    if (!granted.contains(reading)) return [];
+    try {
+      final rows = (await _health.getHealthDataFromTypes(
+        types: [_type(reading)], startTime: start, endTime: end)).toList();
+      rows.sort((a,b)=>b.dateTo.compareTo(a.dateTo));
+      return rows;
+    } catch (_) { return []; }
+  }
+
+  Future<double?> _latestValue(ActivityReading reading, Set<ActivityReading> granted,
+      DateTime start, DateTime end) async {
+    for (final row in await _read(reading, granted, start, end)) {
+      final value = row.value;
+      if (value is NumericHealthValue) {
+        final n = value.numericValue.toDouble();
+        if (n.isFinite && n >= 0) return n;
+      }
+    }
+    return null;
   }
 
   Future<HealthActivitySummary> readToday({required String accountId}) async {
-    if (!isSupported) throw UnsupportedError('Health data is unavailable on this device');
+    if (!isSupported) throw UnsupportedError('Health data unavailable');
     await configure();
-    final grantedTypes = await _grantedReadTypes();
-    if (grantedTypes.isEmpty) {
-      throw StateError('Health Connect için gerekli okuma izinleri bulunamadı. Uygulama izinlerini kontrol et.');
-    }
-
+    final selected = await selectedReadings(accountId: accountId);
+    final granted = await _granted(selected);
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
-    final end = now;
-
-    final hasSteps = grantedTypes.contains(HealthDataType.STEPS);
-    final steps = hasSteps
-        ? await _health.getTotalStepsInInterval(start, end)
-        : null;
-
-    final extraEnabled = await extraReadEnabled(accountId: accountId);
-    final additional = extraEnabled
-        ? await Future.wait([
-            _latestValue(_distanceType, start, end),
-            _latestValue(HealthDataType.RESTING_HEART_RATE, start, end),
-          ])
-        : <double?>[null, null];
-    return HealthActivitySummary(steps: steps, measuredAt: now,
-        extraEnabled: extraEnabled, distanceMeters: additional[0],
-        restingHeartRate: additional[1]);
+    int? steps;
+    if (granted.contains(ActivityReading.steps)) {
+      try { steps = await _health.getTotalStepsInInterval(start, now); } catch (_) {}
+    }
+    final distance = await _latestValue(ActivityReading.distance, granted, start, now);
+    final resting = await _latestValue(ActivityReading.restingPulse, granted, start, now);
+    final pulse = await _latestValue(ActivityReading.pulse, granted, start, now);
+    // A sleep interval may cross midnight. Report the latest record, not a
+    // misleading daily sum of overlapping device records.
+    final sleep = await _read(ActivityReading.sleep, granted, now.subtract(const Duration(hours: 24)), now);
+    final workout = await _read(ActivityReading.workout, granted, start, now);
+    int? sleepMinutes;
+    if (sleep.isNotEmpty) {
+      final minutes = sleep.first.dateTo.difference(sleep.first.dateFrom).inMinutes;
+      if (minutes >= 0) sleepMinutes = minutes;
+    }
+    return HealthActivitySummary(steps: steps, measuredAt: now, distanceMeters: distance,
+      restingHeartRate: resting, heartRate: pulse, sleepMinutes: sleepMinutes,
+      workoutAt: workout.isEmpty ? null : workout.first.dateTo,
+      extraEnabled: selected.any((r) => r != ActivityReading.steps));
   }
 }

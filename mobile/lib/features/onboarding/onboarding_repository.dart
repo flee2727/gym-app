@@ -36,11 +36,13 @@ class OnboardingRepository {
     final contractVersion = settings.first['membership_contract_version'] as String?;
     if (notice == null || notice.trim().length < 100 || noticeVersion == null ||
         contractText == null || contractText.trim().length < 200 || contractVersion == null) return false;
-    final consents = await _client.from('consents').select('id')
-        .eq('member_id', user.id).eq('consent_kind', 'kvkk')
-        .eq('version', noticeVersion).eq('accepted', true).limit(1);
-    final contract = await _client.from('contracts').select('id').eq('member_id', user.id).eq('contract_version', contractVersion).limit(1);
-    final health = await _client.from('health_forms').select('id,answers').eq('member_id', user.id).limit(1);
+    final rows = await Future.wait([
+      _client.from('consents').select('id').eq('member_id', user.id).eq('consent_kind', 'kvkk')
+        .eq('version', noticeVersion).eq('accepted', true).limit(1),
+      _client.from('contracts').select('id').eq('member_id', user.id).eq('contract_version', contractVersion).limit(1),
+      _client.from('health_forms').select('id,answers').eq('member_id', user.id).limit(1),
+    ]);
+    final consents = rows[0], contract = rows[1], health = rows[2];
     // Health-data consent is optional; declining it must not block gym access.
     final healthRows = health as List;
     final intakeVersion = healthRows.isEmpty ? 0 : ((healthRows.first['answers'] as Map?)?['intake_version'] as num?)?.toInt() ?? 0;

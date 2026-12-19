@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 
 import '../member/membership_access_gate.dart';
-import '../staff/staff_application_screen.dart';
 import 'onboarding_repository.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -192,7 +191,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
       children: [
-        OutlinedButton.icon(onPressed: _busy ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())), icon: const Icon(Icons.badge_outlined), label: const Text('Personel olarak başvur')),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(20),

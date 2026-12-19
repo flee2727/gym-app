@@ -5,6 +5,7 @@ import '../../core/widgets/adaptive_role_scaffold.dart';
 import '../staff/group_attendance_screen.dart';
 import '../staff/pt_member_progress_screen.dart';
 import '../owner/operations_reports_screen.dart';
+import '../owner/owner_staff_calendar_screen.dart';
 
 class ReceptionDashboardScreen extends StatefulWidget {
   const ReceptionDashboardScreen({super.key});
@@ -235,11 +236,12 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
           NavigationDestination(icon: Icon(Icons.people), selectedIcon: Icon(Icons.people), label: 'Üyeler'),
           NavigationDestination(icon: Icon(Icons.fact_check), selectedIcon: Icon(Icons.fact_check), label: 'Dersler'),
           NavigationDestination(icon: Icon(Icons.analytics), selectedIcon: Icon(Icons.analytics), label: 'Raporlar'),
+          NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Takvim'),
         ],
         onSelected: (index) {
           final page = index == 1 ? const GroupAttendanceScreen()
             : index == 2 ? const OperationsReportsScreen()
-            : null;
+            : index == 3 ? const OwnerStaffCalendarScreen(ownerControls: false) : null;
           if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
         },
     );

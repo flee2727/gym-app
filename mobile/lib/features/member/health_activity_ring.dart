@@ -11,6 +11,9 @@ class HealthActivityRing extends StatelessWidget {
     required this.steps,
     this.distanceMeters,
     this.restingHeartRate,
+    this.heartRate,
+    this.sleepMinutes,
+    this.workoutAt,
     this.measuredAt,
     this.refreshing = false,
   });
@@ -18,14 +21,18 @@ class HealthActivityRing extends StatelessWidget {
   final int? steps;
   final double? distanceMeters;
   final double? restingHeartRate;
+  final double? heartRate;
+  final int? sleepMinutes;
+  final DateTime? workoutAt;
   final DateTime? measuredAt;
   final bool refreshing;
 
   static const _colors = [
     Color(0xFFFF345D), Color(0xFF00D8F2), Color(0xFFCCFA00),
+    Color(0xFFFFA36C), Color(0xFFB2A0FF), Color(0xFF76DCAF),
   ];
 
-  static const _labels = ['Bugünkü adımlar', 'Son mesafe kaydı', 'Dinlenik nabız'];
+  static const _labels = ['Bugünkü adımlar', 'Son mesafe kaydı', 'Dinlenik nabız', 'Son nabız', 'Son uyku kaydı', 'Son antrenman kaydı'];
   static const _numberStyle = TextStyle(
     fontWeight: FontWeight.w700,
     fontFeatures: [FontFeature.tabularFigures()],
@@ -56,7 +63,12 @@ class HealthActivityRing extends StatelessWidget {
       value,
       distance == null ? '—' : '${(distance / 1000).toStringAsFixed(2).replaceAll('.', ',')} km',
       pulse == null ? '—' : '${pulse.round()} atım/dk',
+      heartRate == null ? '—' : '${heartRate!.round()} atım/dk',
+      sleepMinutes == null ? '—' : '${sleepMinutes! ~/ 60} sa ${sleepMinutes! % 60} dk',
+      workoutAt == null ? '—' : MaterialLocalizations.of(context)
+          .formatTimeOfDay(TimeOfDay.fromDateTime(workoutAt!.toLocal())),
     ];
+    final available = [valid, distance != null, pulse != null, heartRate != null, sleepMinutes != null, workoutAt != null];
     final content = Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(height: 16),
       LayoutBuilder(builder: (context, constraints) {
@@ -67,9 +79,9 @@ class HealthActivityRing extends StatelessWidget {
             child: SizedBox.square(
               dimension: diameter,
               child: CustomPaint(
-                painter: _HealthArcs(_colors, [valid, distance != null, pulse != null]),
+                painter: _HealthArcs(_colors, available),
                 child: Padding(
-                  padding: EdgeInsets.all(diameter * 0.30),
+                  padding: EdgeInsets.all(diameter * 0.35),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -129,7 +141,7 @@ class HealthActivityRing extends StatelessWidget {
         ),
       const SizedBox(height: 8),
       Text(refreshing ? 'Veriler yenileniyor…'
-          : !valid ? 'Adım verisi şu anda yok'
+          : !available.any((v) => v) ? 'Adım verisi şu anda yok'
           : timeLabel == null ? 'Cihazından okunan veri' : 'Son okuma: $timeLabel',
           textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted)),
       const SizedBox(height: 10),
@@ -151,15 +163,15 @@ class _HealthArcs extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final stroke = size.shortestSide * 0.057;
+    final stroke = size.shortestSide * 0.035;
     if (stroke <= 0) return;
     for (var i = 0; i < colors.length; i++) {
-      final radius = size.shortestSide * (0.45 - i * 0.085);
+      final radius = size.shortestSide * (0.46 - i * 0.045);
       final paint = Paint()..style = PaintingStyle.stroke
         ..strokeWidth = stroke..strokeCap = StrokeCap.round;
       canvas.drawCircle(center, radius, paint..color = AppTheme.surfaceBorder);
       if (available[i]) {
-        // Fixed, staggered gaps identify the three metrics. Arc length is not
+        // Fixed, staggered gaps identify the readings. Arc length is not
         // scaled by a target, calorie budget, or exercise amount.
         canvas.drawArc(Rect.fromCircle(center: center, radius: radius),
           -math.pi / 2 + i * 0.52, math.pi * 1.64, false,

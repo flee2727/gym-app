@@ -32,11 +32,10 @@ class MemberDashboardRepository {
     DateTime? membershipStart;
     DateTime? membershipEnd;
     String? membershipStatus;
-    int? occupancy;
     String? loadError;
 
-    // Load each dashboard section independently. A failure in the optional
-    // occupancy RPC must not hide the member's own membership information.
+    // Fetch independent dashboard sections concurrently, preserving failures separately.
+    await Future.wait([() async {
     try {
       final profile = await _client
           .from('profiles')
@@ -47,7 +46,7 @@ class MemberDashboardRepository {
     } catch (_) {
       loadError = 'Profil adı şu anda yüklenemedi.';
     }
-
+    }(), () async {
     try {
       final memberships = await _client
           .from('memberships')
@@ -75,18 +74,12 @@ class MemberDashboardRepository {
       loadError = 'Üyelik bilgisi şu anda yüklenemedi.';
     }
 
-    try {
-      occupancy = await _client.rpc('get_gym_occupancy') as int?;
-    } catch (_) {
-      // Occupancy is supplemental; keep the rest of the dashboard usable.
-    }
-
+    }()]);
     return MemberDashboard(
       name: name,
       membershipStart: membershipStart,
       membershipEnd: membershipEnd,
       membershipStatus: membershipStatus,
-      occupancyPercent: occupancy,
       error: loadError,
     );
   }

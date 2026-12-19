@@ -30,7 +30,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
   Future<List<Map<String, dynamic>>> _loadPrograms() async {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser!.id;
-    final programs = await client.from('workout_programs').select('id,name,starts_on,ends_on,active,created_at,workout_days(id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,sort_order,exercises(name,muscle_group)))')
+    final programs = await client.from('workout_programs').select('id,name,starts_on,active,created_at,workout_days(id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,sort_order,exercises(name,muscle_group)))')
       .eq('member_id', uid).order('active', ascending: false).order('created_at', ascending: false).limit(30).timeout(const Duration(seconds: 20));
     final result = <Map<String, dynamic>>[];
     for (final p in programs) {
@@ -72,7 +72,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
     appBar: AppBar(title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('ANTRENMANIM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]), actions: [IconButton(onPressed: () => setState(() { _programs = _loadPrograms(); }), icon: const Icon(Icons.refresh))]),
     body: FutureBuilder<List<Map<String,dynamic>>>(future:_programs,builder:(context,s){
       if(s.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
-      if(s.hasError) return const Center(child:Text('Programlar yüklenemedi.'));
+      if(s.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Text('Programlar yüklenemedi.'), TextButton(onPressed: () => setState(() => _programs = _loadPrograms()), child: const Text('Tekrar dene'))]));
       final allPrograms=s.data??[];
       final programs=allPrograms.where((p) => _showArchive ? programPeriodStatus(p) == 'Arşiv' : programPeriodStatus(p) != 'Arşiv').toList();
       return ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[

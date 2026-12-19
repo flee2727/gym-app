@@ -7,12 +7,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/startup_splash.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 
 // Kept for the app lifetime so the auth deep-link listener stays subscribed.
 // ignore: unused_element
 StreamSubscription<Uri>? _deepLinkSubscription;
+final _handledAuthLinks = <int>{};
 
 bool _isPasswordRecoveryLink(Uri uri) {
   final parameters = <String, String>{...uri.queryParameters};
@@ -28,6 +30,7 @@ bool _isPasswordRecoveryLink(Uri uri) {
 
 Future<void> _handleAuthLink(Uri uri) async {
   if (uri.scheme != 'h2hfitness' || uri.host != 'login-callback') return;
+  if (!_handledAuthLinks.add(uri.toString().hashCode)) return;
   final isRecovery = _isPasswordRecoveryLink(uri);
   if (isRecovery) AuthRepository.passwordRecoveryPending = true;
   try {
@@ -42,19 +45,23 @@ Future<void> _handleAuthLink(Uri uri) async {
 }
 
 Future<void> _initializeApp() async {
+  // Start the native link lookup alongside Supabase initialization.
+  final appLinks = AppConfig.isConfigured ? AppLinks() : null;
+  final initial = appLinks?.getInitialLink().then<Uri?>((value) => value,
+    onError: (Object _, StackTrace __) => null);
   await AppConfig.initializeSupabase();
-
-  if (AppConfig.isConfigured) {
-    final appLinks = AppLinks();
-    _deepLinkSubscription = appLinks.uriLinkStream.listen(_handleAuthLink);
-    try {
-      final initialLink = await appLinks.getInitialLink().timeout(const Duration(seconds: 3), onTimeout: () => null);
-      if (initialLink != null) await _handleAuthLink(initialLink);
-    } catch (_) {
-      // A missing initial link is normal when the app is opened directly.
+  if (appLinks != null) {
+    _deepLinkSubscription ??= appLinks.uriLinkStream.listen(_handleAuthLink);
+    if (initial != null) {
+      final link = await initial.timeout(const Duration(milliseconds: 750), onTimeout: () => null);
+      if (link != null) {
+        await _handleAuthLink(link);
+      } else {
+        // If the platform responds late, still process a recovery link.
+        unawaited(initial.then((uri) async { if (uri != null) await _handleAuthLink(uri); }));
+      }
     }
   }
-
 }
 
 void main() {
@@ -79,22 +86,10 @@ class _BootstrapState extends State<_Bootstrap> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
-        home: Scaffold(body: Center(child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.bolt, size: 44),
-            const SizedBox(height: 12),
-            const Text('H2H FITNESS', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 20),
-            if (snapshot.hasError)
-              const Text('Başlatılamadı. Bağlantıyı kontrol edip uygulamayı yeniden aç.', textAlign: TextAlign.center)
-            else ...[
-              const CircularProgressIndicator(),
-              const SizedBox(height: 12),
-              const Text('Bağlantı hazırlanıyor…'),
-            ],
-          ]),
-        ))),
+        home: StartupSplash(
+          message: snapshot.hasError ? 'Başlatılamadı. Bağlantını kontrol et.' : 'Bağlantı hazırlanıyor…',
+          failed: snapshot.hasError,
+        ),
       );
     },
   );

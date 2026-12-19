@@ -7,6 +7,7 @@ import '../../core/widgets/role_navigation_bar.dart';
 import 'pt_program_editor_screen.dart';
 import 'weekly_service_plan_screen.dart';
 import 'pt_appointments_screen.dart';
+import '../owner/owner_staff_calendar_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
 import 'dietitian_plan_history_screen.dart';
 import 'pt_member_progress_screen.dart';
@@ -691,7 +692,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       ],
       onSelected: (index) {
         final page = index == 1
-          ? (_isPt ? const PtAppointmentsScreen() : const StaffAvailabilityManageScreen())
+          ? OwnerStaffCalendarScreen(ownerControls: false, ptControls: _isPt, availabilityControls: true)
           : index == 2 ? const NotificationInboxScreen() : null;
         if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },

@@ -69,3 +69,15 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 
 ## Authorized test APK
 - User approved a debug APK after tests. The feature branch may now trigger a single requested build by an explicit commit marker; Supabase checks, Flutter analysis/tests, web compilation, and build-key validation must succeed first. No production release or hosted web deployment is triggered.
+
+## Expanded device activity permissions
+- User-selectable, account-scoped read categories: steps, latest distance, resting heart rate, latest heart rate, latest sleep record, and latest workout record. No calorie, weight, location, or medical-record permissions. OS permission status checked per type on Android; iOS read status is intentionally unavailable. No data targets or comparisons, no additional server sharing.
+- Circular availability tracks for six readings, missing values shown as dashes, sleep record labeled separately from nightly total, workout shows latest recorded time. Grants and data availability still require real-device verification; Android permissions/notice updated, iOS native runner not built here.
+- Remaining earlier requested work: PT booking and program loading investigation, role-based staff calendar visibility, profile simplification, removal of member density / applications, original splash, participation-only community redesign. Not yet implemented by this checkpoint.
+
+## Booking, profiles and startup follow-up
+- Program load no longer requests the missing hosted workout_programs.ends_on column. Inclusive calendar-month period calculated to match the generated SQL column; home program filter uses the same calculation.
+- Member PT requests select 60-minute candidate slots from published availability and assignment dates; backend remains authoritative. Human-readable errors, note limit, Türkiye timezone.
+- Role-only team weekly calendar RPC applied to hosted project; explicit anonymous deny verified. PT can plan own assigned member only; staff other than responsible PT/owner/reception receive anonymized busy appointment labels and no private notes. Additional SQL and widget tests pending.
+- Removed member profile top tab bar and member-side staff application entry points; existing profile sections linked as individual pages. Removed member occupancy UI and its redundant RPC. Parallelized onboarding reads and dashboard requests; splash animation overlaps startup, no artificial delay. Exact slogan: EN İYİSİNİN BİR İYİSİ.
+- Live and real-device end-to-end tests, startup timing and remaining community/league redesign not yet verified/implemented.

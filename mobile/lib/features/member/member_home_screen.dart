@@ -12,6 +12,7 @@ import 'member_attendance_action.dart';
 import 'member_notifications_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'member_workout_screen.dart';
+import 'program_period.dart';
 import '../staff/weekly_service_plan_screen.dart';
 import 'member_exercise_log_screen.dart';
 import 'member_nutrition_screen.dart';
@@ -113,13 +114,6 @@ class MemberHomeScreen extends ConsumerWidget {
           const SizedBox(height:20),
           const HomeUpdates(),
           Visibility(
-            visible: data.occupancyPercent != null,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text('Salon doluluğu %${data.occupancyPercent}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-            ),
-          ),
-          Visibility(
             visible: data.error != null,
             child: Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -166,8 +160,7 @@ class _HomeUpdatesState extends State<HomeUpdates>{
  @override void initState(){super.initState();_load();}
  void _load(){
   final client=Supabase.instance.client;final uid=client.auth.currentUser!.id;
-  final today=DateTime.now().toIso8601String().substring(0,10);
-  _programs=client.from('workout_programs').select('id,name,starts_on').eq('member_id',uid).eq('active',true).gte('ends_on',today).order('starts_on').limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
+  _programs=client.from('workout_programs').select('id,name,starts_on,active').eq('member_id',uid).eq('active',true).order('starts_on',ascending:false).limit(30).then((r)=>List<Map<String,dynamic>>.from(r).where((p)=>programPeriodStatus(p)!='Arşiv').take(3).toList());
   _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
  }
  String _date(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');return d==null?'Tarih bekleniyor':'${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year}';}

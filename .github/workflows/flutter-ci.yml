@@ -75,6 +75,7 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_isolation_integration.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/notification_delivery_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_calendar_smoke.sql
 
       - name: Verify one-time recovery and cross-account access locally
         run: |
@@ -151,6 +152,9 @@ jobs:
               '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
               '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
               '    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
+              '    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />',
+              '    <uses-permission android:name="android.permission.health.READ_SLEEP" />',
+              '    <uses-permission android:name="android.permission.health.READ_EXERCISE" />',
           ]
           for permission in permissions:
               name = permission.split('name="')[1].split('"')[0]

@@ -21,11 +21,13 @@ void main() {
 
   testWidgets('Optional readings appear separately without goals', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: HealthActivityRing(steps: 1200, distanceMeters: 750, restingHeartRate: 71),
+      body: HealthActivityRing(steps: 1200, distanceMeters: 750, restingHeartRate: 71, heartRate: 82, sleepMinutes: 440),
     )));
     expect(find.text('0,75 km'), findsOneWidget);
     expect(find.text('71 atım/dk'), findsOneWidget);
     expect(find.text('Son mesafe kaydı'), findsOneWidget);
+    expect(find.text('82 atım/dk'), findsOneWidget);
+    expect(find.text('7 sa 20 dk'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -41,7 +43,7 @@ void main() {
       home: const Scaffold(
         body: Padding(
           padding: EdgeInsets.all(36),
-          child: HealthActivityRing(steps: 1234, distanceMeters: 12000, restingHeartRate: 71, refreshing: true),
+          child: HealthActivityRing(steps: 1234, distanceMeters: 12000, restingHeartRate: 71, heartRate: 82, sleepMinutes: 440, refreshing: true),
         ),
       ),
     ));

@@ -3,6 +3,7 @@ import '../../core/widgets/settled_dialog.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'staff_availability_screen.dart';
+import 'appointment_slots.dart';
 
 class MemberCalendarScreen extends StatefulWidget {
   const MemberCalendarScreen({super.key});
@@ -33,7 +34,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
     }
   }
   String _date(dynamic value){
-    final d=DateTime.tryParse(value?.toString()??'')?.toLocal();
+    final d=DateTime.tryParse(value?.toString()??'')?.toUtc().add(const Duration(hours:3));
     if(d==null)return 'Tarih belirtilmedi';
     return '${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year} • ${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
   }
@@ -43,22 +44,39 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser!.id;
     try {
-      final assignments = await client.from('pt_assignments').select('staff_id')
+      final assignments = await client.from('pt_assignments').select('staff_id,starts_on,ends_on')
         .eq('member_id', uid).eq('staff_role', 'pt').eq('active', true);
       final ids = assignments.map((r) => r['staff_id'] as String).toList();
       if (ids.isEmpty) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Henüz sana atanmış PT bulunmuyor.')));
         return;
       }
-      final trainers = await client.from('profiles').select('id,full_name').inFilter('id', ids);
+      final availability = await client.from('staff_availability')
+        .select('staff_id,weekday,starts_at,ends_at,profiles(full_name)')
+        .inFilter('staff_id', ids).eq('active', true);
       if (!mounted) return;
-      if (trainers.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Atanmış PT henüz çalışma saatlerini yayınlamadı. Önce Eğitmen çalışma saatleri ekranını kontrol et.')));
+      final slots = <String,List<DateTime>>{};
+      final trainers = <String,String>{};
+      for (final id in ids.toSet()) {
+        final hours = availability.where((a) => a['staff_id'] == id).toList();
+        if (hours.isEmpty) continue;
+        final candidates = publishedAppointmentSlots(hours, now: DateTime.now())
+            .where((slot) {
+              final day = slot.add(const Duration(hours: 3)).toIso8601String().substring(0,10);
+              return assignments.any((a) => a['staff_id'] == id &&
+                (a['starts_on'] == null || a['starts_on'].toString().compareTo(day) <= 0) &&
+                (a['ends_on'] == null || a['ends_on'].toString().compareTo(day) >= 0));
+            }).toList();
+        if (candidates.isEmpty) continue;
+        slots[id] = candidates;
+        trainers[id] = (hours.first['profiles'] as Map?)?['full_name']?.toString() ?? 'PT';
+      }
+      if (slots.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Önümüzdeki 14 gün için yayınlanmış uygun PT saati yok.')));
         return;
       }
-      String? ptId = trainers.first['id'] as String;
-      DateTime starts = DateTime.now().add(const Duration(days: 1));
-      starts = DateTime(starts.year, starts.month, starts.day, 17);
+      String? ptId = slots.keys.first;
+      DateTime starts = slots[ptId]!.first;
       final note = TextEditingController();
       try {
       final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
@@ -67,22 +85,19 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
           DropdownButtonFormField<String>(
             value: ptId, isExpanded: true,
             decoration: const InputDecoration(labelText: 'PT eğitmenin'),
-            items: trainers.map((t) => DropdownMenuItem(value: t['id'] as String, child: Text(t['full_name'] as String? ?? 'PT'))).toList(),
-            onChanged: (v) => refresh(() => ptId = v),
+            items: trainers.entries.map((t) => DropdownMenuItem(value: t.key, child: Text(t.value))).toList(),
+            onChanged: (v) => refresh(() { if (v != null) { ptId = v; starts = slots[v]!.first; } }),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Tarih ve saat'),
-            subtitle: Text(_date(starts.toIso8601String())),
-            onTap: () async {
-              final d = await showDatePicker(context: ctx, initialDate: starts, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 90)));
-              if (d != null && ctx.mounted) {
-                final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(starts));
-                if (t != null && ctx.mounted) refresh(() => starts = DateTime(d.year, d.month, d.day, t.hour, t.minute));
-              }
-            },
+          const SizedBox(height: 12),
+          DropdownButtonFormField<DateTime>(
+            key: ValueKey(ptId), initialValue: starts, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Yayımlanan saat (Türkiye)'),
+            items: (slots[ptId] ?? []).map((slot) => DropdownMenuItem(
+              value: slot, child: Text(_date(slot.toIso8601String())))).toList(),
+            onChanged: (slot) => refresh(() { if (slot != null) starts = slot; }),
           ),
-          TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Not (isteğe bağlı)')),
+          const Text('Saat, PT onayı ve sunucu kontrolünden sonra kesinleşir.'),
+          TextField(controller: note, maxLength: 500, maxLines: 2, decoration: const InputDecoration(labelText: 'Not (isteğe bağlı)')),
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
@@ -105,8 +120,10 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
         }
       }
       } finally { note.dispose(); }
+    } on PostgrestException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(appointmentFailureMessage(error.code, error.message))));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PT randevusu talebi gönderilemedi.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PT randevusu talebi gönderilemedi. Tekrar dene.')));
     } finally { if (mounted) setState(() => _busy = false); }
   }
   Future<void> _book(String classId) async{
