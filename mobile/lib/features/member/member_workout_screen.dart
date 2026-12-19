@@ -24,6 +24,7 @@ class MemberWorkoutScreen extends StatefulWidget {
 class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
   late Future<List<Map<String, dynamic>>> _programs;
   bool _saving = false;
+  Map<String, int> _todaySets = {};
   bool _showArchive = false;
   @override
   void initState() { super.initState(); _programs = _loadPrograms(); }
@@ -32,6 +33,18 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
     final uid = client.auth.currentUser!.id;
     final programs = await client.from('workout_programs').select('id,name,starts_on,active,created_at,workout_days(id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,sort_order,exercises(name,muscle_group)))')
       .eq('member_id', uid).order('active', ascending: false).order('created_at', ascending: false).limit(30).timeout(const Duration(seconds: 20));
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    final end = DateTime(now.year, now.month, now.day + 1);
+    final logs = await client.from('workout_logs').select('workout_item_id')
+      .eq('member_id', uid).gte('performed_at', start.toUtc().toIso8601String())
+      .lt('performed_at', end.toUtc().toIso8601String());
+    final counts = <String, int>{};
+    for (final log in logs) {
+      final id = log['workout_item_id'] as String?;
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    _todaySets = counts;
     final result = <Map<String, dynamic>>[];
     for (final p in programs) {
       final days = List<Map<String, dynamic>>.from(p['workout_days'] as List)
@@ -61,7 +74,13 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
           .eq('member_id',uid).eq('workout_item_id',item['id']).order('set_number',ascending:false).limit(1);
         final next = existing.isEmpty ? 1 : (existing.first['set_number'] as int)+1;
         await client.from('workout_logs').insert({'member_id':uid,'workout_item_id':item['id'],'exercise_id':item['exercise_id'],'set_number':next,'reps':int.parse(reps.text),'weight':double.parse(weight.text.replaceAll(',','.'))});
-        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Set kaydedildi.')));
+        if (mounted) {
+          setState(() {
+            final id = item['id'] as String;
+            _todaySets[id] = (_todaySets[id] ?? 0) + 1;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Set kaydedildi.')));
+        }
       } catch (_) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kayıt yapılamadı. Program ve bağlantıyı kontrol et.'))); }
       finally { if(mounted) setState(() => _saving=false); }
     }
@@ -100,7 +119,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                   leading: const Icon(Icons.fitness_center),
                   title: Text((item['exercises'] as Map?)?['name'] as String? ?? 'Egzersiz'),
                   subtitle: Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),
-                  trailing: programPeriodStatus(p) != 'Aktif' ? null : IconButton(onPressed: _saving ? null : () => _logSet(item), icon: const Icon(Icons.add_task, color: AppTheme.lime), tooltip: 'Set kaydet'),
+                  trailing: programPeriodStatus(p) != 'Aktif' ? null : IconButton(onPressed: _saving ? null : () => _logSet(item), icon: Icon((_todaySets[item['id']] ?? 0) >= ((item['target_sets'] as num?)?.toInt() ?? 1) ? Icons.check_circle : Icons.add_task, color: (_todaySets[item['id']] ?? 0) >= ((item['target_sets'] as num?)?.toInt() ?? 1) ? Colors.greenAccent : AppTheme.lime), tooltip: 'Set kaydet'),
                 ),
               ],
             ],
