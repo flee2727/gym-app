@@ -31,26 +31,75 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> with 
   Timer? _debounce;
   String? _recipient;
   bool _foreground = true;
-  bool _pushEnabled=false,_pushBusy=false;
+  bool _pushEnabled = false, _pushBusy = false, _pushLoaded = false;
+  bool? _pushRegistered;
+
   Future<void> _loadPush() async {
-    final uid=_recipient;
-    if(uid==null)return;
-    final enabled=await PushService.instance.enabled(uid);
-    if(mounted)setState(()=>_pushEnabled=enabled);
-  }
-  Future<void> _togglePush() async {
-    if(_pushBusy)return;
-    setState(()=>_pushBusy=true);
-    try{
-      if(_pushEnabled){await PushService.instance.disable();}
-      else if(!await PushService.instance.enable()){
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bildirim izni verilmedi.')));
-      }
-      await _loadPush();
-    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cihaz bildirimi ayarlanamadı.')));}
-    finally{if(mounted)setState(()=>_pushBusy=false);}
+    final uid = _recipient;
+    if (uid == null) return;
+    final enabled = await PushService.instance.enabled(uid);
+    final registered = enabled ? await PushService.instance.registered(uid) : false;
+    if (mounted && _client.auth.currentUser?.id == uid) {
+      setState(() {
+        _pushEnabled = enabled;
+        _pushRegistered = registered;
+        _pushLoaded = true;
+      });
+    }
   }
 
+  Future<void> _togglePush({bool retry = false}) async {
+    if (_pushBusy) return;
+    setState(() => _pushBusy = true);
+    try {
+      if (_pushEnabled && !retry) {
+        await PushService.instance.disable();
+      } else if (!await PushService.instance.enable()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bildirim kaydı tamamlanamadı. Telefon iznini ve bağlantıyı kontrol edin.')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cihaz bildirimi ayarlanamadı. Tekrar deneyin.')));
+    } finally {
+      try {
+        await _loadPush();
+      } finally {
+        if (mounted) setState(() => _pushBusy = false);
+      }
+    }
+  }
+
+  Widget _pushSettings() {
+    final configured = PushService.instance.configured;
+    final status = !configured
+        ? 'Bu uygulama sürümünde cihaz bildirimi kullanılamıyor.'
+        : !_pushLoaded
+            ? 'Cihaz durumu kontrol ediliyor…'
+            : !_pushEnabled
+                ? 'Bu cihazda bildirimleri açın. Telefon izni tek başına yeterli değildir.'
+                : _pushRegistered == true
+                    ? 'Bu cihaz sunucuya kayıtlı.'
+                    : _pushRegistered == false
+                        ? 'Cihaz kaydı eksik. Yeniden bağlanın.'
+                        : 'Cihaz kaydı doğrulanamadı. Yeniden deneyin.';
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SwitchListTile(
+          title: const Text('Kilit ekranı bildirimleri'),
+          subtitle: Text(status),
+          value: _pushEnabled,
+          onChanged: !configured || !_pushLoaded || _pushBusy ? null : (_) => _togglePush(),
+        ),
+        if (configured && _pushLoaded && _pushEnabled && _pushRegistered != true)
+          TextButton(
+            onPressed: _pushBusy ? null : () => _togglePush(retry: true),
+            child: const Text('Cihazı yeniden bağla'),
+          ),
+      ]),
+    );
+  }
 
   void _refresh() {
     if (!mounted || !_foreground || _client.auth.currentUser?.id != _recipient) return;
@@ -69,7 +118,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> with 
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     _startPolling();
-    if (_foreground) _refresh();
+    if (_foreground) { _refresh(); if (!_pushBusy) unawaited(_loadPush()); }
   }
 
   @override
@@ -151,7 +200,9 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> with 
         ),
       ],
     ),
-    body: FutureBuilder<List<Map<String, dynamic>>>(
+    body: Column(children: [
+      if (_client.auth.currentUser?.id == _recipient && _recipient != null) _pushSettings(),
+      Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
       future: _notifications,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
@@ -176,7 +227,6 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> with 
               if (index == 0) return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('$unread okunmamış bildirim', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                if(PushService.instance.configured) SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Kilit ekranı bildirimleri'),subtitle:const Text('Bildirim içeriği kilit ekranında gösterilmez.'),value:_pushEnabled,onChanged:_pushBusy?null:(_)=>_togglePush()),
                 FilterChip(label: const Text('Sadece okunmamış'), selected: _unreadOnly, onSelected: (value) => setState(() => _unreadOnly = value)),
                 Wrap(spacing: 6, runSpacing: 4, children: [for (final category in ['Tümü', 'Üyelik', 'Randevular', 'Programlar', 'Mesajlar', 'Duyurular', 'Diğer']) ChoiceChip(label: Text(category), selected: _category == category, onSelected: (_) => setState(() => _category = category))]),
               ]));
@@ -208,7 +258,8 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> with 
           ),
         );
       },
-    ),
+    )),
+    ]),
   );
 }
 
@@ -224,26 +275,6 @@ class _NotificationBellState extends State<NotificationBell> with WidgetsBinding
   RealtimeChannel? _channel;
   int _unread = 0;
   bool _foreground = true;
-  bool _pushEnabled=false,_pushBusy=false;
-  Future<void> _loadPush() async {
-    final uid=_recipient;
-    if(uid==null)return;
-    final enabled=await PushService.instance.enabled(uid);
-    if(mounted)setState(()=>_pushEnabled=enabled);
-  }
-  Future<void> _togglePush() async {
-    if(_pushBusy)return;
-    setState(()=>_pushBusy=true);
-    try{
-      if(_pushEnabled){await PushService.instance.disable();}
-      else if(!await PushService.instance.enable()){
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bildirim izni verilmedi.')));
-      }
-      await _loadPush();
-    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cihaz bildirimi ayarlanamadı.')));}
-    finally{if(mounted)setState(()=>_pushBusy=false);}
-  }
-
   String? _recipient;
   Timer? _timer;
   int _request = 0;
