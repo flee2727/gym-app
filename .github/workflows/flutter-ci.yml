@@ -155,6 +155,8 @@ jobs:
           permissions = [
               '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
               '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
+              '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
+              '    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
           ]
           for permission in permissions:
               name = permission.split('name="')[1].split('"')[0]

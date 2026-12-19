@@ -11,8 +11,8 @@ class HealthPrivacyActivity : Activity() {
         notice.textSize = 17f
         notice.setPadding(48, 48, 48, 48)
         notice.text = "H2HFİTNESS — Sağlık verisi izinleri\n\n" +
-            "Health Connect bağlantısı isteğe bağlıdır. Adım bilgisi yalnızca izin verdiğinizde cihazdan okunur ve günlük aktivite ekranında gösterilir. " +
-            "Bu bağlantı üzerinden okunan bilgiler sunucuya gönderilmez veya başka kişilerle paylaşılmaz. " +
+            "Health Connect bağlantısı isteğe bağlıdır. Adım bilgisi ve ayrıca izin verirseniz mesafe ile dinlenik nabız bilgileri cihazdan okunur ve günlük aktivite ekranında gösterilir. " +
+            "Mesafe ve nabız bilgileri sunucuya gönderilmez. Adım bilgisi yalnızca ayrı paylaşım izninizle aktarılabilir. " +
             "İzinleri Health Connect ayarlarında dilediğiniz zaman kaldırabilirsiniz."
         page.addView(notice)
         setContentView(page)

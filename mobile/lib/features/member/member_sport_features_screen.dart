@@ -184,6 +184,7 @@ class DailyActivityScreen extends StatefulWidget {
 class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsBindingObserver {
   late Future<Map<String, int>> _activity;
   bool _healthConnected = false;
+  bool _extraHealthEnabled = false;
   bool _connecting = false;
   HealthActivitySummary? _healthSummary;
   String? _healthError;
@@ -212,11 +213,13 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
     setState(() => _connecting = true);
     try {
       final service = HealthActivityService.instance;
+      final extraEnabled = await service.extraReadEnabled(accountId: _memberId);
+      if (mounted) setState(() => _extraHealthEnabled = extraEnabled);
       final granted = await service.hasReadAccess(accountId: _memberId);
       if (!mounted) return;
       if (granted == true || (granted == null && service.isAppleHealth)) {
         setState(() { _healthConnected = true; _healthError = null; });
-        final summary = await service.readToday();
+        final summary = await service.readToday(accountId: _memberId);
         if (mounted) setState(() => _healthSummary = summary);
       } else if (granted == false) {
         setState(() { _healthConnected = false; _healthSummary = null; _healthError = null; });
@@ -253,7 +256,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
         return;
       }
       if (mounted) setState(() => _healthConnected = true);
-      final summary = await HealthActivityService.instance.readToday();
+      final summary = await HealthActivityService.instance.readToday(accountId: _memberId);
       if (mounted) setState(() { _healthConnected = true; _healthSummary = summary; });
     } catch (error) {
       if (mounted) setState(() => _healthError = 'Sağlık bağlantısı kurulamadı. Cihaz izinlerini kontrol et.');
@@ -263,6 +266,35 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
   }
 
   Future<void> _refreshHealth() => _restoreHealth();
+
+  Future<void> _toggleExtraHealth() async {
+    if (_connecting) return;
+    setState(() { _connecting = true; _healthError = null; });
+    try {
+      final service = HealthActivityService.instance;
+      if (_extraHealthEnabled) {
+        await service.disableExtraAccess(accountId: _memberId);
+        // Clear optional readings immediately, before refreshing the device.
+        if (mounted) setState(() { _healthSummary = null; _extraHealthEnabled = false; });
+      } else {
+        final accepted = await service.requestExtraAccess(accountId: _memberId);
+        if (mounted) setState(() => _extraHealthEnabled = accepted);
+        if (!accepted && mounted) {
+          setState(() => _healthError = 'Ek veri izni verilmedi.');
+        }
+      }
+      final summary = await service.readToday(accountId: _memberId);
+      if (mounted) setState(() => _healthSummary = summary);
+    } catch (_) {
+      if (mounted) setState(() {
+        _healthSummary = null;
+        _healthError = 'Ek veriler yenilenemedi.';
+      });
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -292,7 +324,19 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
                 ),
               ] else ...[
                 if (HealthActivityService.instance.isAppleHealth) const Text('Apple Sağlık kurulumu tamamlandı. Okuma izinlerini cihazındaki Sağlık ayarlarından yönetebilirsin.'),
-                HealthActivityRing(steps: _healthSummary?.steps, measuredAt: _healthSummary?.measuredAt, refreshing: _connecting),
+                HealthActivityRing(
+                  steps: _healthSummary?.steps,
+                  distanceMeters: _healthSummary?.distanceMeters,
+                  restingHeartRate: _healthSummary?.restingHeartRate,
+                  measuredAt: _healthSummary?.measuredAt,
+                  refreshing: _connecting,
+                ),
+                OutlinedButton.icon(
+                  onPressed: _connecting ? null : _toggleExtraHealth,
+                  icon: const Icon(Icons.tune),
+                  label: Text(_extraHealthEnabled
+                      ? 'Ek veri okumayı kapat' : 'Mesafe ve dinlenik nabzı bağla'),
+                ),
               ],
               if (_healthError != null) Padding(
                 padding: const EdgeInsets.only(top: 10),

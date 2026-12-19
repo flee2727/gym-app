@@ -20,10 +20,10 @@ The member activity screen can read today's step count, active energy and walkin
 - Android: Health Connect (Google Fit's legacy API is not used).
 - iOS: Apple HealthKit.
 
-The app requests read-only access only after the member taps 'Sağlık uygulamasını bağla'. Health values are read on-device and are not uploaded to Supabase. If permission is denied or later revoked, the app continues to work without device activity data.
+The app requests read-only access only after the member taps 'Sağlık uygulamasını bağla'. Optional distance and resting-heart-rate access is requested separately. These values stay on-device; only steps may be explicitly shared through the separate member-controlled sharing feature. If permission is denied or later revoked, the app continues to work without device activity data.
 
 ### Android
-The Android runner needs ACTIVITY_RECOGNITION, READ_STEPS, READ_ACTIVE_CALORIES_BURNED and READ_DISTANCE permissions, the Health Connect permission-rationale intent filter, and a FlutterFragmentActivity MainActivity. The CI workflow applies these changes to its generated Android runner. When generating a local runner, apply the same entries to android/app/src/main/AndroidManifest.xml and change MainActivity to extend FlutterFragmentActivity.
+The Android runner needs ACTIVITY_RECOGNITION, READ_STEPS, READ_DISTANCE and READ_RESTING_HEART_RATE permissions, the Health Connect permission-rationale intent filter, and a FlutterFragmentActivity MainActivity. The CI workflow applies these changes to its generated Android runner. When generating a local runner, apply the same entries to android/app/src/main/AndroidManifest.xml and change MainActivity to extend FlutterFragmentActivity.
 
 Android 14+ includes Health Connect in the system. On Android 13 and earlier, the member may need to install/update Health Connect. The app should handle unavailable devices and denied permissions without blocking other features.
 

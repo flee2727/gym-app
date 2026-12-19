@@ -7,10 +7,16 @@ class HealthActivitySummary {
   const HealthActivitySummary({
     required this.steps,
     required this.measuredAt,
+    this.distanceMeters,
+    this.restingHeartRate,
+    this.extraEnabled = false,
   });
 
   final int? steps;
   final DateTime measuredAt;
+  final double? distanceMeters;
+  final double? restingHeartRate;
+  final bool extraEnabled;
 }
 
 class HealthActivityService {
@@ -22,6 +28,60 @@ class HealthActivityService {
   bool get isSupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   bool get isAppleHealth => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   String _setupKey(String accountId) => 'healthkit_setup_$accountId';
+
+  String _extraKey(String accountId) => 'health_extra_read_$accountId';
+  HealthDataType get _distanceType => isAppleHealth
+      ? HealthDataType.DISTANCE_WALKING_RUNNING
+      : HealthDataType.DISTANCE_DELTA;
+  List<HealthDataType> get _extraTypes => [
+    _distanceType, HealthDataType.RESTING_HEART_RATE,
+  ];
+
+  Future<bool> requestExtraAccess({required String accountId}) async {
+    if (!isSupported) return false;
+    await configure();
+    final types = _extraTypes;
+    final granted = await _health.requestAuthorization(types,
+        permissions: List.filled(types.length, HealthDataAccess.READ));
+    // Android allows partial permissions. Apple does not expose read grants.
+    bool accepted = granted;
+    if (!isAppleHealth) {
+      accepted = false;
+      for (final type in types) {
+        if (await _health.hasPermissions([type]) == true) accepted = true;
+      }
+    }
+    await (await SharedPreferences.getInstance()).setBool(_extraKey(accountId), accepted);
+    return accepted;
+  }
+
+  Future<bool> extraReadEnabled({required String accountId}) async =>
+      (await SharedPreferences.getInstance()).getBool(_extraKey(accountId)) == true;
+
+  Future<void> disableExtraAccess({required String accountId}) async {
+    await (await SharedPreferences.getInstance()).remove(_extraKey(accountId));
+  }
+
+  Future<double?> _latestValue(HealthDataType type, DateTime start, DateTime end) async {
+    try {
+      if (!isAppleHealth && await _health.hasPermissions([type]) != true) return null;
+      final readings = (await _health.getHealthDataFromTypes(
+        types: [type], startTime: start, endTime: end,
+      )).toList();
+      readings.sort((a, b) => b.dateTo.compareTo(a.dateTo));
+      for (final reading in readings) {
+        final value = reading.value;
+        if (value is NumericHealthValue) {
+          final number = value.numericValue.toDouble();
+          if (number.isFinite && number >= 0) return number;
+        }
+      }
+    } catch (_) {
+      // An optional type may be unavailable or its permission may be revoked.
+      // Keep the existing step connection usable.
+    }
+    return null;
+  }
 
   static const _types = <HealthDataType>[
     HealthDataType.STEPS,
@@ -87,7 +147,7 @@ class HealthActivityService {
     return (await _grantedReadTypes()).contains(HealthDataType.STEPS);
   }
 
-  Future<HealthActivitySummary> readToday() async {
+  Future<HealthActivitySummary> readToday({required String accountId}) async {
     if (!isSupported) throw UnsupportedError('Health data is unavailable on this device');
     await configure();
     final grantedTypes = await _grantedReadTypes();
@@ -104,6 +164,15 @@ class HealthActivityService {
         ? await _health.getTotalStepsInInterval(start, end)
         : null;
 
-    return HealthActivitySummary(steps: steps, measuredAt: now);
+    final extraEnabled = await extraReadEnabled(accountId: accountId);
+    final additional = extraEnabled
+        ? await Future.wait([
+            _latestValue(_distanceType, start, end),
+            _latestValue(HealthDataType.RESTING_HEART_RATE, start, end),
+          ])
+        : <double?>[null, null];
+    return HealthActivitySummary(steps: steps, measuredAt: now,
+        extraEnabled: extraEnabled, distanceMeters: additional[0],
+        restingHeartRate: additional[1]);
   }
 }
