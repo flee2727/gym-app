@@ -1,93 +1,178 @@
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'push_configuration.dart';
 
 /// No Firebase project secrets are embedded in the application. Only public
 /// client configuration is supplied at build time, and opt-in is per account.
 class PushService {
   PushService._();
-  static final instance=PushService._();
-  static const _apiKey=String.fromEnvironment('FCM_API_KEY');
-  static const _appId=String.fromEnvironment('FCM_APP_ID');
-  static const _sender=String.fromEnvironment('FCM_SENDER_ID');
-  static const _project=String.fromEnvironment('FCM_PROJECT_ID');
-  bool get configured=>!kIsWeb&&defaultTargetPlatform==TargetPlatform.android&&
-    [_apiKey,_appId,_sender,_project].every((v)=>v.isNotEmpty);
+  static final instance = PushService._();
+  PushClientConfiguration? get _configuration => PushClientConfiguration.current;
+  bool get configured => _configuration != null;
   Future<FirebaseApp>? _initializing;
   StreamSubscription<String>? _refresh;
   String? _activeUser;
   String? _token;
-  String _key(String uid)=>'push_opt_in_$uid';
-  Future<FirebaseApp> _init()=>_initializing??=Firebase.initializeApp(options:const FirebaseOptions(
-    apiKey:_apiKey,appId:_appId,messagingSenderId:_sender,projectId:_project));
-  Future<bool> enabled(String uid) async => (await SharedPreferences.getInstance()).getBool(_key(uid))??false;
+  String _key(String uid) => 'push_opt_in_$uid';
+  String _registeredKey(String uid) => 'push_registered_token_$uid';
+
+  Future<FirebaseApp> _init() async {
+    final c = _configuration;
+    if (c == null) throw StateError('Device notification configuration missing');
+    try {
+      return await (_initializing ??= Firebase.initializeApp(options: FirebaseOptions(
+        apiKey: c.apiKey, appId: c.appId, messagingSenderId: c.senderId,
+        projectId: c.projectId, iosBundleId: c.iosBundleId,
+      )));
+    } catch (_) {
+      _initializing = null; // Allow a later retry after a transient failure.
+      rethrow;
+    }
+  }
+
+  Future<bool> enabled(String uid) async =>
+      (await SharedPreferences.getInstance()).getBool(_key(uid)) ?? false;
+
+  bool _permitted(NotificationSettings settings) =>
+      settings.authorizationStatus == AuthorizationStatus.authorized ||
+      settings.authorizationStatus == AuthorizationStatus.provisional;
+
+  /// APNs registration is asynchronous; do not request an FCM token before
+  /// Apple's token is present. Bound the wait and cancel if the account changes.
+  Future<bool> _ready(FirebaseMessaging messaging, String uid) async {
+    final db = Supabase.instance.client;
+    if (_configuration?.platform != 'ios') return db.auth.currentUser?.id == uid;
+    for (var i = 0; i < 20; i++) {
+      if (db.auth.currentUser?.id != uid) return false;
+      if (await messaging.getAPNSToken() != null) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    return false;
+  }
+
   Future<bool> enable() async {
-    if(!configured)return false;
-    final db=Supabase.instance.client;
-    final uid=db.auth.currentUser?.id;
-    if(uid==null)return false;
+    if (!configured) return false;
+    final db = Supabase.instance.client;
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) return false;
     await _init();
-    final m=FirebaseMessaging.instance;
-    final permission=await m.requestPermission();
-    if(permission.authorizationStatus!=AuthorizationStatus.authorized&&permission.authorizationStatus!=AuthorizationStatus.provisional)return false;
-    if(db.auth.currentUser?.id!=uid)return false;
+    final m = FirebaseMessaging.instance;
+    final permission = await m.requestPermission(alert: true, badge: true, sound: true);
+    if (!_permitted(permission) || db.auth.currentUser?.id != uid) return false;
+    if (!await _ready(m, uid)) {
+      throw StateError('Device notification token not ready');
+    }
     await m.setAutoInitEnabled(true);
-    final token=await m.getToken();
-    if(token==null||db.auth.currentUser?.id!=uid)return false;
-    await _register(uid,token);
-    await (await SharedPreferences.getInstance()).setBool(_key(uid),true);
+    final token = await m.getToken();
+    if (token == null || db.auth.currentUser?.id != uid) return false;
+    await _register(uid, token);
+    await (await SharedPreferences.getInstance()).setBool(_key(uid), true);
     _listen(uid);
     return true;
   }
-  Future<void> _register(String uid,String token) async {
-    final db=Supabase.instance.client;
-    if(db.auth.currentUser?.id!=uid)throw StateError('Account changed');
-    if(_token!=null&&_token!=token){
-      await db.from('push_devices').delete().eq('user_id',uid).eq('token',_token!);
+
+  Future<void> _register(String uid, String token) async {
+    final db = Supabase.instance.client;
+    final c = _configuration;
+    if (c == null || db.auth.currentUser?.id != uid) {
+      throw StateError('Account changed');
     }
-    await db.from('push_devices').upsert({'user_id':uid,'token':token,'platform':'android','updated_at':DateTime.now().toUtc().toIso8601String()});
-    _token=token;_activeUser=uid;
+    final prefs = await SharedPreferences.getInstance();
+    final old = prefs.getString(_registeredKey(uid)) ??
+        (_activeUser == uid ? _token : null);
+    if (old != null && old != token) {
+      await db.from('push_devices').delete().eq('user_id', uid).eq('token', old);
+    }
+    if (db.auth.currentUser?.id != uid) throw StateError('Account changed');
+    await db.from('push_devices').upsert({
+      'user_id': uid, 'token': token, 'platform': c.platform,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await prefs.setString(_registeredKey(uid), token);
+    _token = token;
+    _activeUser = uid;
   }
-  void _listen(String uid){
+
+  void _listen(String uid) {
     unawaited(_refresh?.cancel());
-    _refresh=FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-      if(_activeUser!=uid||Supabase.instance.client.auth.currentUser?.id!=uid)return;
-      try{await _register(uid,token);}catch(_){}
+    _refresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+      if (_activeUser != uid || Supabase.instance.client.auth.currentUser?.id != uid) return;
+      try { await _register(uid, token); } catch (_) {}
     });
   }
+
   Future<void> restore(String uid) async {
-    if(!configured||!await enabled(uid))return;
-    try{
+    if (!configured) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!(prefs.getBool(_key(uid)) ?? false)) {
+        if (prefs.getString(_registeredKey(uid)) != null &&
+            Supabase.instance.client.auth.currentUser?.id == uid) {
+          await disable(); // Retry removal if an earlier opt-out was offline.
+        }
+        return;
+      }
       await _init();
-      if(Supabase.instance.client.auth.currentUser?.id!=uid)return;
-      final m=FirebaseMessaging.instance;
-      final permission=await m.getNotificationSettings();
-      if(permission.authorizationStatus!=AuthorizationStatus.authorized&&permission.authorizationStatus!=AuthorizationStatus.provisional){await disable();return;}
-      final token=await m.getToken();
-      if(token!=null){await _register(uid,token);_listen(uid);}
-    }catch(_){}
+      if (Supabase.instance.client.auth.currentUser?.id != uid) return;
+      final m = FirebaseMessaging.instance;
+      if (!_permitted(await m.getNotificationSettings())) {
+        await disable();
+        return;
+      }
+      if (!await _ready(m, uid)) return;
+      await m.setAutoInitEnabled(true);
+      final token = await m.getToken();
+      if (token != null && Supabase.instance.client.auth.currentUser?.id == uid) {
+        await _register(uid, token);
+        _listen(uid);
+      }
+    } catch (_) {}
   }
+
   Future<void> disable() async {
-    final db=Supabase.instance.client;
-    final uid=db.auth.currentUser?.id;
-    _activeUser=null;
-    await _refresh?.cancel();_refresh=null;
-    final wasEnabled=uid!=null&&await enabled(uid);
-    if(uid!=null)await (await SharedPreferences.getInstance()).setBool(_key(uid),false);
-    if(!configured||(!wasEnabled&&_initializing==null))return;
-    await _init();
-    final m=FirebaseMessaging.instance;
-    final token=_token??await m.getToken();
-    _token=null;
-    try{if(uid!=null&&token!=null)await db.from('push_devices').delete().eq('user_id',uid).eq('token',token).timeout(const Duration(seconds:5));}
-    finally{await m.setAutoInitEnabled(false);await m.deleteToken();}
+    final db = Supabase.instance.client;
+    final uid = db.auth.currentUser?.id;
+    final previousToken = _activeUser == uid ? _token : null;
+    _activeUser = null;
+    _token = null;
+    await _refresh?.cancel();
+    _refresh = null;
+    final prefs = await SharedPreferences.getInstance();
+    final wasEnabled = uid != null && (prefs.getBool(_key(uid)) ?? false);
+    final cached = uid == null ? null : prefs.getString(_registeredKey(uid));
+    if (uid != null) await prefs.setBool(_key(uid), false);
+    if (!configured || (!wasEnabled && cached == null && _initializing == null)) return;
+
+    // Delete the known registration even if Apple has not yet returned a
+    // fresh APNs token. Keep its cache until the server confirms removal.
+    var token = cached ?? previousToken;
+    try {
+      if (uid != null && token == null) {
+        await _init();
+        final m = FirebaseMessaging.instance;
+        if (_configuration?.platform != 'ios' || await m.getAPNSToken() != null) {
+          token = await m.getToken();
+        }
+      }
+      if (uid != null && token != null && db.auth.currentUser?.id == uid) {
+        await db.from('push_devices').delete().eq('user_id', uid)
+            .eq('token', token).timeout(const Duration(seconds: 5));
+        await prefs.remove(_registeredKey(uid));
+      }
+    } finally {
+      await _init();
+      final m = FirebaseMessaging.instance;
+      await m.setAutoInitEnabled(false);
+      try { await m.deleteToken(); } catch (_) {}
+    }
   }
 }
 
 Future<void> signOutWithPush(SupabaseClient client) async {
-  try{await PushService.instance.disable().timeout(const Duration(seconds:8));}catch(_){}
+  try { await PushService.instance.disable().timeout(const Duration(seconds: 8)); }
+  catch (_) {}
   await client.auth.signOut();
 }
