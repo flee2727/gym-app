@@ -198,14 +198,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: /tmp/h2hfitness
-        run: |
-          if [ "$REFRESH_LOCK" = "true" ]; then
-            flutter pub get
-          else
-            flutter pub get --enforce-lockfile
-          fi
-        env:
-          REFRESH_LOCK: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[refresh-lock]') }}
+        run: flutter pub get --enforce-lockfile
 
       - name: Verify resolved Dart dependencies against OSV
         working-directory: /tmp/h2hfitness
