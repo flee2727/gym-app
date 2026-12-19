@@ -1,3 +1,4 @@
+// H2HFITNESS admin panel: deploy static assets from the repository root.
 {
   "name": "h2hfitness",
   "compatibility_date": "2026-12-19",
