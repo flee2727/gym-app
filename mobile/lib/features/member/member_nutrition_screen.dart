@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'program_period.dart';
+import '../staff/weekly_service_plan_screen.dart' show weekDayLabels;
 
 class MemberNutritionScreen extends StatefulWidget {
   const MemberNutritionScreen({super.key});
@@ -28,7 +29,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   }
   Future<List<Map<String,dynamic>>> _loadPlans() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,active,version_number,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,sort_order)').eq('member_id',uid).order('active',ascending:false).order('starts_on',ascending:false).limit(30);
+    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,active,version_number,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,sort_order,weekday)').eq('member_id',uid).order('active',ascending:false).order('starts_on',ascending:false).limit(30);
     return List<Map<String,dynamic>>.from(rows);
   }
   Future<List<Map<String,dynamic>>> _loadMeals() async {
@@ -113,10 +114,10 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
             leading:const Icon(Icons.assignment_turned_in),
             title:Text(plan['name'] as String),
             subtitle:Text('${programPeriodStatus(plan)} • ${programPeriodLabel(plan) ?? 'Tarih belirtilmedi'}'),
-            children:[if ((plan['notes'] as String? ?? '').isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(plan['notes'] as String)), ...items.map((item){
+            children:[if ((plan['notes'] as String? ?? '').isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(plan['notes'] as String)), for(final day in <int?>[null,1,2,3,4,5,6,7]) if(items.any((item)=>item['weekday']==day)) ...[Padding(padding:const EdgeInsets.all(12),child:Align(alignment:Alignment.centerLeft,child:Text(day==null?'Her gün':weekDayLabels[day-1],style:const TextStyle(fontWeight:FontWeight.bold)))),...items.where((item)=>item['weekday']==day).map((item){
               final labels={'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'};
               return ListTile(leading:const Icon(Icons.restaurant),title:Text('${labels[item['meal_type']]??item['meal_type']} • ${item['title']}'),subtitle:Text(item['description'] as String));
-            })],
+            })]],
           ));
         }).toList());
       }),

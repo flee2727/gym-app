@@ -147,13 +147,7 @@ class DevelopmentCenterScreen extends StatelessWidget {
           padding: EdgeInsets.all(28),
           child: Text('Henüz antrenman kaydın yok. Tamamladığın setler burada birikerek gelişimini gösterecek.', textAlign: TextAlign.center),
         ));
-        final days = <String, List<Map<String, dynamic>>>{};
-        for (final row in rows) {
-          final date = DateTime.tryParse(row['performed_at']?.toString() ?? '')?.toLocal();
-          final day = date == null ? 'Tarih bilinmiyor' :
-            MaterialLocalizations.of(context).formatFullDate(date);
-          days.putIfAbsent(day, () => []).add(row);
-        }
+        final days = groupWorkoutHistory(rows);
         return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
           Text('Antrenman geçmişi', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
@@ -162,13 +156,12 @@ class DevelopmentCenterScreen extends StatelessWidget {
           for (final day in days.entries) ...[
             Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(day.key, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
             Card(margin: EdgeInsets.zero, child: Column(children: [
-              for (var i = 0; i < day.value.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 64),
-                ListTile(
+              for (final sets in day.value.values) ...[
+                ExpansionTile(
                   leading: const CircleAvatar(backgroundColor: AppTheme.panelRaised, child: Icon(Icons.fitness_center)),
-                  title: Text(workoutExercise(day.value[i])['name']?.toString() ?? 'Hareket adı bulunamadı', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(workoutExercise(day.value[i])['muscle_group']?.toString() ?? 'Kayıtlı hareket'),
-                  trailing: Text(_historyTime(day.value[i]['performed_at']), style: const TextStyle(color: AppTheme.muted)),
+                  title: Text(workoutExercise(sets.first)['name']?.toString() ?? 'Hareket adı bulunamadı', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(workoutSetSummary(sets)),
+                  children: [for(final row in sets) ListTile(dense:true,title:Text('${row['reps']} tekrar'),subtitle:Text(_historyTime(row['performed_at'])))],
                 ),
               ],
             ])),

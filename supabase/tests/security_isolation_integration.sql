@@ -90,6 +90,16 @@ begin
     raise exception 'User-controlled metadata escalated privileges';
   end if;
   if public.member_has_active_pt() then raise exception 'Unassigned member passed PT gate'; end if;
+  begin
+    insert into public.adult_measurement_eligibility(member_id) values(a);
+    raise exception 'Member can self-verify adulthood';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.measurement_consent(member_id,allowed) values(a,true);
+    raise exception 'Unverified member enabled body measurements';
+  exception when insufficient_privilege then null;
+  end;
   if exists(select 1 from public.audit_log) then raise exception 'Member can read administrative audit data'; end if;
   begin
     insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(a,'c7000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,1);
@@ -171,6 +181,10 @@ select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-00000000
 do $$
 begin
   if not public.member_has_active_pt() then raise exception 'Assigned member denied PT gate'; end if;
+  if not exists(select 1 from public.notification_outbox where recipient_id=auth.uid() and event_type='workout_program_assigned')
+    or not exists(select 1 from public.notification_outbox where recipient_id=auth.uid() and event_type='nutrition_plan_assigned') then
+    raise exception 'Assigned program notification not queued';
+  end if;
   begin
     insert into public.shared_daily_activity(member_id,activity_date,steps) values(auth.uid(),(now() at time zone 'Europe/Istanbul')::date,100);
     raise exception 'Activity shared without consent';
@@ -251,6 +265,16 @@ begin
   end;
   perform public.owner_set_staff_role(a,'member');
   if not exists(select 1 from public.profiles where id=a and role='member') then raise exception 'Staff revocation failed'; end if;
+  begin
+    insert into public.adult_measurement_eligibility(member_id) values(a);
+    raise exception 'Salon owner can self-create adult eligibility';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.body_metrics(member_id,recorded_by,weight_kg) values(a,auth.uid(),70);
+    raise exception 'Unverified or non-consenting body measurement accepted';
+  exception when insufficient_privilege then null;
+  end;
   insert into public.staff_shifts(staff_id,starts_at,ends_at,created_by) values
     ('c1000000-0000-4000-8000-000000000003',now()+interval '2 days',now()+interval '2 days 8 hours',auth.uid());
   begin

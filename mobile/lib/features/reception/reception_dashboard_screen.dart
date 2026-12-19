@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/adaptive_role_scaffold.dart';
 import '../staff/group_attendance_screen.dart';
+import '../staff/pt_member_progress_screen.dart';
 import '../owner/operations_reports_screen.dart';
 
 class ReceptionDashboardScreen extends StatefulWidget {
@@ -130,6 +131,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               subtitle: Text('Giriş: ${checkin['checked_in_at']}'),
             ),
             const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed:() {Navigator.pop(sheetContext);Navigator.of(context).push(MaterialPageRoute(builder:(_)=>PtMemberProgressScreen(memberId:id,memberName:member['full_name'] as String? ?? 'Üye',showWorkoutHistory:false)));},icon:const Icon(Icons.fact_check_outlined),label:const Text('İzinli ölçüm kayıtları')),
             if (checkin == null)
               FilledButton.icon(
                 onPressed: !valid || frozen ? null : () async {

@@ -612,7 +612,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                       )).toList());
                     },
                   ),
-                if (_isPt) Padding(
+                Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Align(
                     alignment: Alignment.centerLeft,
@@ -621,6 +621,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         builder: (_) => PtMemberProgressScreen(
                           memberId: student['id'] as String,
                           memberName: student['full_name'] as String? ?? 'Üye',
+                          showWorkoutHistory: _isPt,
                         ),
                       )),
                       icon: const Icon(Icons.insights),

@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class PtMemberProgressScreen extends StatefulWidget {
-  const PtMemberProgressScreen({super.key,required this.memberId,required this.memberName});
+  const PtMemberProgressScreen({super.key,required this.memberId,required this.memberName,this.showWorkoutHistory=true});
   final String memberId,memberName;
+  final bool showWorkoutHistory;
   @override State<PtMemberProgressScreen> createState()=>_PtMemberProgressScreenState();
 }
 class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
   late Future<List<Map<String,dynamic>>> _metrics;
   late Future<List<Map<String,dynamic>>> _logs;
+  late Future<bool> _allowed;
   bool _saving=false;
   @override void initState(){super.initState();_refresh();}
-  void _refresh(){_metrics=_loadMetrics();_logs=_loadLogs();}
+  void _refresh(){_allowed=_loadAllowed().catchError((_)=>false);_metrics=_allowed.then((allowed)=>allowed?_loadMetrics():<Map<String,dynamic>>[]);_logs=widget.showWorkoutHistory?_loadLogs():Future.value([]);}
+  Future<bool> _loadAllowed()async {final row=await Supabase.instance.client.from('measurement_consent').select('allowed').eq('member_id',widget.memberId).maybeSingle();return row?['allowed']==true;}
   Future<List<Map<String,dynamic>>> _loadMetrics() async {
     final rows=await Supabase.instance.client.from('body_metrics').select('id,recorded_at,weight_kg,body_fat_percent,waist_cm,chest_cm,arm_cm,thigh_cm,note')
       .eq('member_id',widget.memberId).order('recorded_at',ascending:false).limit(60);
@@ -23,9 +27,11 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
     return List<Map<String,dynamic>>.from(rows);
   }
   Future<void> _addMeasurement() async {
+    if(_saving)return;
+    try{if(!await _loadAllowed()||!mounted)return;}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ölçüm izni doğrulanamadı.')));return;}
     final weight=TextEditingController(),fat=TextEditingController(),waist=TextEditingController(),chest=TextEditingController(),arm=TextEditingController(),thigh=TextEditingController(),note=TextEditingController();
     final form=GlobalKey<FormState>();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Yeni gelişim ölçümü'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         _field(weight,'Kilo (kg)'),_field(fat,'Yağ oranı (%)'),_field(waist,'Bel (cm)'),_field(chest,'Göğüs (cm)'),_field(arm,'Kol (cm)'),_field(thigh,'Bacak (cm)'),
@@ -33,7 +39,7 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
       ]))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>form.currentState!.validate()?Navigator.pop(ctx,true):null,child:const Text('Kaydet'))],
     ));
-    if(ok==true){
+    if(ok==true&&mounted){
       setState(()=>_saving=true);
       try{
         final client=Supabase.instance.client;
@@ -44,7 +50,7 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
           'chest_cm':num(chest),'arm_cm':num(arm),'thigh_cm':num(thigh),'note':note.text.trim(),
         });
         if(mounted)setState(_refresh);
-      }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ölçüm kaydedilemedi. PT atamasını ve Stage 5 migration durumunu kontrol et.')));}
+      }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ölçüm kaydedilemedi. Danışanın doğrulanmış yetişkin hesabı ve paylaşım izni bulunmalı.')));}
       finally{if(mounted)setState(()=>_saving=false);}
     }
     for(final c in [weight,fat,waist,chest,arm,thigh,note]){c.dispose();}
@@ -53,39 +59,19 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
   String _date(Object? v){final d=DateTime.tryParse(v as String? ?? '')?.toLocal();return d==null?'Tarih yok':'${d.day}.${d.month}.${d.year}';}
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text('${widget.memberName} • Gelişim takibi'),actions:[IconButton(onPressed:()=>setState(_refresh),icon:const Icon(Icons.refresh))]),
-    floatingActionButton:FloatingActionButton.extended(onPressed:_saving?null:_addMeasurement,icon:const Icon(Icons.add_chart),label:const Text('Ölçüm ekle')),
+    floatingActionButton:FutureBuilder<bool>(future:_allowed,builder:(context,snapshot)=>snapshot.data==true?FloatingActionButton.extended(onPressed:_saving?null:_addMeasurement,icon:const Icon(Icons.add),label:const Text('Ölçüm ekle')):const SizedBox.shrink()),
     body:ListView(padding:const EdgeInsets.fromLTRB(16,16,16,90),children:[
       Text('Vücut ölçüm geçmişi',style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:8),
-      FutureBuilder<List<Map<String,dynamic>>>(future:_metrics,builder:(c,s){
+      FutureBuilder<bool>(future:_allowed,builder:(c,permission){
+        if(permission.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
+        if(permission.data!=true)return const Card(child:ListTile(title:Text('Ölçüm paylaşımı etkin değil.'),subtitle:Text('Yalnızca doğrulanmış yetişkin üyelerin açık izniyle kullanılabilir.')));
+        return FutureBuilder<List<Map<String,dynamic>>>(future:_metrics,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Ölçümler yüklenemedi.'));
         final rows=s.data??[];
         if(rows.isEmpty)return const Card(child:ListTile(title:Text('Henüz ölçüm yok.'),subtitle:Text('İlk ölçümü ekleyerek gelişim takibini başlat.')));
-        final latest=rows.first;
-        final previous=rows.length>1?rows[1]:null;
-        final currentWeight=(latest['weight_kg'] as num?)?.toDouble();
-        final oldWeight=(previous?['weight_kg'] as num?)?.toDouble();
-        final diff=currentWeight!=null&&oldWeight!=null?currentWeight-oldWeight:null;
-        final weightValues=rows.reversed
-          .map((m)=>(m['weight_kg'] as num?)?.toDouble())
-          .whereType<double>().toList();
         return Column(children:[
-          if(weightValues.length>1) Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                const Text('Kilo değişim grafiği',style:TextStyle(fontWeight:FontWeight.w600)),
-                const SizedBox(height:12),
-                SizedBox(height:150,width:double.infinity,child:CustomPaint(painter:_WeightTrendPainter(weightValues))),
-                Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-                  Text('En düşük ${weightValues.reduce((a,b)=>a<b?a:b).toStringAsFixed(1)} kg',style:Theme.of(context).textTheme.bodySmall),
-                  Text('En yüksek ${weightValues.reduce((a,b)=>a>b?a:b).toStringAsFixed(1)} kg',style:Theme.of(context).textTheme.bodySmall),
-                ]),
-              ]),
-            ),
-          ),
-          if(currentWeight!=null)Card(child:ListTile(leading:const Icon(Icons.monitor_weight_outlined),title:const Text('Son kilo ölçümü'),subtitle:Text('${currentWeight.toStringAsFixed(1)} kg'),trailing:diff==null?null:Text('${diff>0?'+':''}${diff.toStringAsFixed(1)} kg\nönceki ölçüme göre',textAlign:TextAlign.end))),
           ...rows.map((m)=>Card(child:ListTile(
             leading:const Icon(Icons.straighten),
             title:Text(_date(m['recorded_at'])),
@@ -100,7 +86,8 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
             ].join(' • ')),
           ))),
         ]);
-      }),
+      });}),
+      if(widget.showWorkoutHistory)...[
       const SizedBox(height:20),
       Text('Antrenman performansı',style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:8),
@@ -115,32 +102,7 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
           subtitle:Text('${r['reps']} tekrar • ${r['weight']} kg • Set ${r['set_number']}'),
           trailing:Text(_date(r['performed_at'])),
         ));}).toList());
-      }),
+      }),],
     ]),
   );
-}
-
-
-class _WeightTrendPainter extends CustomPainter {
-  _WeightTrendPainter(this.values);
-  final List<double> values;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if(values.length<2)return;
-    const inset=12.0;
-    final min=values.reduce((a,b)=>a<b?a:b);
-    final max=values.reduce((a,b)=>a>b?a:b);
-    final range=(max-min).abs()<0.01?1.0:(max-min);
-    final line=Paint()..color=const Color(0xFF20C5C7)..strokeWidth=3..style=PaintingStyle.stroke..strokeCap=StrokeCap.round;
-    final dot=Paint()..color=const Color(0xFF20C5C7)..style=PaintingStyle.fill;
-    final path=Path();
-    for(var i=0;i<values.length;i++){
-      final x=inset+(size.width-2*inset)*i/(values.length-1);
-      final y=size.height-inset-((values[i]-min)/range)*(size.height-2*inset);
-      if(i==0){path.moveTo(x,y);}else{path.lineTo(x,y);}
-      canvas.drawCircle(Offset(x,y),3.5,dot);
-    }
-    canvas.drawPath(path,line);
-  }
-  @override bool shouldRepaint(covariant _WeightTrendPainter old)=>old.values!=values;
 }

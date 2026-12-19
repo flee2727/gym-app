@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/settled_dialog.dart';
+import 'weekly_service_plan_screen.dart' show weekDayLabels;
 
 class DietitianPlanEditorScreen extends StatefulWidget {
   const DietitianPlanEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -17,38 +18,30 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
   bool _saving = false;
   @override void dispose() { _name.dispose(); _notes.dispose(); super.dispose(); }
 
-  Future<void> _addMeal() async {
+  Future<void> _addMeal(int? weekday) async {
     String type = 'breakfast';
     final title = TextEditingController();
     final description = TextEditingController();
-    final calories = TextEditingController();
-    final protein = TextEditingController();
-    final carbs = TextEditingController();
-    final fat = TextEditingController();
     final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-      title: const Text('Öğün planına ekle'),
+      title: Text(weekday==null?'Her gün • Öğün ekle':'${weekDayLabels[weekday-1]} • Öğün ekle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'Öğün'), items: const [
           DropdownMenuItem(value:'breakfast',child:Text('Kahvaltı')), DropdownMenuItem(value:'lunch',child:Text('Öğle')),
           DropdownMenuItem(value:'dinner',child:Text('Akşam')), DropdownMenuItem(value:'snack',child:Text('Ara öğün')),
         ], onChanged: (v) => refresh(() => type = v ?? 'breakfast')),
         TextField(controller: title, decoration: const InputDecoration(labelText: 'Öğün başlığı')),
-        TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Önerilen içerik / porsiyon notu')),
-        TextField(controller: calories, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tahmini kalori')),
-        TextField(controller: protein, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Protein (g)')),
-        TextField(controller: carbs, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Karbonhidrat (g)')),
-        TextField(controller: fat, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Yağ (g)')),
+        TextField(controller: description, maxLines: 3, maxLength:2000, decoration: const InputDecoration(labelText: 'Öğün içeriği / diyetisyen notu')),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ekle'))],
     )));
     if (mounted && ok == true && title.text.trim().isNotEmpty && description.text.trim().isNotEmpty) {
-      setState(() => _items.add(_MealDraft(type, title.text.trim(), description.text.trim(), double.tryParse(calories.text.replaceAll(',', '.')), double.tryParse(protein.text.replaceAll(',', '.')), double.tryParse(carbs.text.replaceAll(',', '.')), double.tryParse(fat.text.replaceAll(',', '.')))));
+      setState(() => _items.add(_MealDraft(type, title.text.trim(), description.text.trim(), weekday)));
     }
-    title.dispose(); description.dispose(); calories.dispose(); protein.dispose(); carbs.dispose(); fat.dispose();
+    title.dispose(); description.dispose();
   }
 
   Future<void> _save() async {
-    if (_busy) return;
+    if (_saving) return;
     if (_name.text.trim().isEmpty || _items.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan adı ve en az bir öğün gerekli.'))); return; }
     setState(() => _saving = true);
     try {
@@ -56,8 +49,7 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
         final item = entry.value;
         return {
           'meal_type': item.type, 'title': item.title, 'description': item.description,
-          'calories': item.calories, 'protein_g': item.protein, 'carbs_g': item.carbs,
-          'fat_g': item.fat, 'sort_order': entry.key,
+          'weekday': item.weekday, 'sort_order': entry.key,
         };
       }).toList();
       await _client.rpc('create_individual_nutrition_plan', params: {
@@ -79,9 +71,12 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Plan adı', border: OutlineInputBorder())),
       const SizedBox(height: 8),
       TextField(controller: _notes, maxLines: 3, decoration: const InputDecoration(labelText: 'Genel diyetisyen notu', border: OutlineInputBorder())),
-      const SizedBox(height: 16), Text('Öğünler', style: Theme.of(context).textTheme.titleLarge),
-      ..._items.asMap().entries.map((entry) { final item = entry.value; final labels = {'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'}; return Card(child: ListTile(leading: const Icon(Icons.restaurant_menu), title: Text('${labels[item.type]} • ${item.title}'), subtitle: Text('${item.description}\n${item.calories == null ? '' : '${item.calories} kcal'}'), isThreeLine: true, trailing: IconButton(onPressed: () => setState(() => _items.removeAt(entry.key)), icon: const Icon(Icons.delete_outline)))); }),
-      OutlinedButton.icon(onPressed: _addMeal, icon: const Icon(Icons.add), label: const Text('Öğün ekle')),
+      const SizedBox(height: 16), Text('Haftalık öğün tablosu', style: Theme.of(context).textTheme.titleLarge),
+      for(final day in <int?>[null,1,2,3,4,5,6,7]) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(day==null?'Her gün':weekDayLabels[day-1],style:Theme.of(context).textTheme.titleMedium),
+        for(final entry in _items.asMap().entries.where((entry)=>entry.value.weekday==day)) ListTile(leading:const Icon(Icons.restaurant_menu),title:Text(entry.value.title),subtitle:Text(entry.value.description),trailing:IconButton(onPressed:_saving?null:()=>setState(()=>_items.removeAt(entry.key)),icon:const Icon(Icons.delete_outline))),
+        OutlinedButton.icon(onPressed:_saving||_items.length>=40?null:()=>_addMeal(day),icon:const Icon(Icons.add),label:const Text('Öğün ekle')),
+      ]))),
       const SizedBox(height: 12),
       FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.send), label: Text(_saving ? 'Danışana atanıyor...' : 'Beslenme planını danışana gönder')),
     ]),
@@ -89,7 +84,7 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
 }
 
 class _MealDraft {
-  _MealDraft(this.type, this.title, this.description, this.calories, this.protein, this.carbs, this.fat);
+  _MealDraft(this.type, this.title, this.description, this.weekday);
   final String type, title, description;
-  final double? calories, protein, carbs, fat;
+  final int? weekday;
 }

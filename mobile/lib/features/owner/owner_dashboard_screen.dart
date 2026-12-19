@@ -15,6 +15,7 @@ import 'owner_ai_assistant_screen.dart';
 import 'owner_audit_history_screen.dart';
 import 'owner_staff_calendar_screen.dart';
 import '../staff/member_shared_activity_screen.dart';
+import '../staff/pt_member_progress_screen.dart';
 import '../community/community_hub_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
@@ -107,6 +108,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 onTap: () => Navigator.pop(sheetContext, 'workout'),
               ),
               ListTile(leading:const Icon(Icons.directions_walk),title:const Text('Paylaşılan sağlık aktiviteleri'),onTap:()=>Navigator.pop(sheetContext,'activity')),
+              ListTile(leading:const Icon(Icons.fact_check_outlined),title:const Text('İzinli ölçüm kayıtları'),onTap:()=>Navigator.pop(sheetContext,'measurements')),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_view_week),
@@ -141,6 +143,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       if (mounted) _refresh();
     } else if (action == 'activity') {
       await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>MemberSharedActivityScreen(memberId:member['id'] as String,memberName:name)));
+    } else if (action == 'measurements') {
+      await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>PtMemberProgressScreen(memberId:member['id'] as String,memberName:name)));
     } else if (action == 'workout') {
       final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PtProgramEditorScreen(
         memberId: member['id'] as String, memberName: name,
