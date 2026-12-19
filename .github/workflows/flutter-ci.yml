@@ -11,6 +11,10 @@ on:
         description: 'Build APK only after all update work is complete'
         type: boolean
         default: false
+      publish_web:
+        description: 'Publish verified web management panel from main only'
+        type: boolean
+        default: false
 
 concurrency:
   # Push and pull_request events for the same feature branch share one slot.
@@ -70,6 +74,7 @@ jobs:
           eval "$(supabase status -o env)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_isolation_integration.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/notification_delivery_smoke.sql
 
       - name: Verify one-time recovery and cross-account access locally
         run: |
@@ -214,7 +219,7 @@ jobs:
         run: flutter build web --no-pub
 
       - name: Validate Supabase build configuration
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+        if: github.event_name == 'workflow_dispatch' && (inputs.build_apk || inputs.publish_web)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -231,6 +236,23 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+
+      - name: Build production web panel
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/main'
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build web --no-pub --release --base-href=/gym-app/ \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Upload web release artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/h2hfitness/build/web
 
       - name: Reject privileged Supabase keys in mobile source
         run: |
@@ -296,3 +318,36 @@ jobs:
           path: /tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  deploy-web:
+    name: Publish management panel
+    needs: [supabase-security, flutter]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check hosted privacy prerequisites
+        env:
+          WEB_RELEASE_DB_URL: ${{ secrets.WEB_RELEASE_DB_URL }}
+        run: |
+          if [ -z "$WEB_RELEASE_DB_URL" ]; then
+            echo "Hosted privacy preflight is not configured; release blocked."
+            exit 1
+          fi
+          result=$(psql "$WEB_RELEASE_DB_URL" -XAtq -v ON_ERROR_STOP=1 -c "
+          select case when to_regclass('public.adult_measurement_eligibility') is not null
+            and to_regclass('public.measurement_consent') is not null
+            and exists(select 1 from pg_policies where schemaname='public' and tablename='body_metrics' and policyname='body_metrics_verified_read')
+            and exists(select 1 from pg_policies where schemaname='public' and tablename='body_metrics' and policyname='body_metrics_verified_staff_insert')
+            and not has_table_privilege('anon','public.body_metrics','SELECT')
+            then 'ready' else 'blocked' end;")
+          test "$result" = ready || { echo "Hosted privacy prerequisites missing; release blocked."; exit 1; }
+      - name: Deploy web
+        id: deployment
+        uses: actions/deploy-pages@v4

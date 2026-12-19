@@ -50,7 +50,7 @@ class MemberHomeScreen extends ConsumerWidget {
     final dashboard=ref.watch(memberDashboardProvider);
     return Scaffold(
       appBar:AppBar(title: Row(children: [SvgPicture.asset('assets/branding/gym_logo.svg', width: 32, height: 32), const SizedBox(width: 8), const Expanded(child: Text('H2H FITNESS',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w800,letterSpacing:.4)))]),actions:[
-        IconButton(tooltip:'Bildirimler',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const NotificationInboxScreen())),icon:const Icon(Icons.notifications_outlined)),
+        const NotificationBell(),
         PopupMenuButton<String>(
           tooltip: 'Diğer işlemler',
           onSelected: (action) {

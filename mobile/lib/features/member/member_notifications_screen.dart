@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,22 +19,71 @@ class NotificationInboxScreen extends StatefulWidget {
   State<NotificationInboxScreen> createState() => _NotificationInboxScreenState();
 }
 
-class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
+class _NotificationInboxScreenState extends State<NotificationInboxScreen> with WidgetsBindingObserver {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _notifications;
   String? _busyId;
   String _category = 'Tümü';
   bool _unreadOnly = false;
+  RealtimeChannel? _channel;
+  Timer? _refreshTimer;
+  Timer? _debounce;
+  String? _recipient;
+  bool _foreground = true;
+
+  void _refresh() {
+    if (!mounted || !_foreground || _client.auth.currentUser?.id != _recipient) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && _foreground && _client.auth.currentUser?.id == _recipient) setState(_load);
+    });
+  }
+
+  void _startPolling() {
+    _refreshTimer?.cancel();
+    if (_foreground) _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _startPolling();
+    if (_foreground) _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _refreshTimer?.cancel();
+    _debounce?.cancel();
+    final channel = _channel;
+    if (channel != null) unawaited(_client.removeChannel(channel));
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _recipient = _client.auth.currentUser?.id;
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    final recipient = _recipient;
+    if (recipient != null) {
+      final filter = PostgresChangeFilter(type: PostgresChangeFilterType.eq,
+        column: 'recipient_id', value: recipient);
+      _channel = _client.channel('notification-inbox:$recipient:${identityHashCode(this)}')
+          .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public',
+            table: 'notification_outbox', filter: filter, callback: (_) => _refresh())
+          .onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public',
+            table: 'notification_outbox', filter: filter, callback: (_) => _refresh())
+          .subscribe();
+      _startPolling();
+    }
   }
 
   void _load() {
     final user = _client.auth.currentUser;
-    if (user == null) {
+    if (user == null || user.id != _recipient) {
       _notifications = Future.value([]);
       return;
     }
@@ -82,7 +132,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _notifications,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
@@ -137,4 +187,95 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       },
     ),
   );
+}
+
+/// Foreground notification indicator; never renders another account's data.
+class NotificationBell extends StatefulWidget {
+  const NotificationBell({super.key});
+  @override
+  State<NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<NotificationBell> with WidgetsBindingObserver {
+  final _client = Supabase.instance.client;
+  RealtimeChannel? _channel;
+  int _unread = 0;
+  bool _foreground = true;
+  String? _recipient;
+  Timer? _timer;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _recipient = _client.auth.currentUser?.id;
+    final recipient = _recipient;
+    if (recipient == null) return;
+    final filter = PostgresChangeFilter(type: PostgresChangeFilterType.eq,
+      column: 'recipient_id', value: recipient);
+    _channel = _client.channel('notification-bell:$recipient:${identityHashCode(this)}')
+      .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public',
+        table: 'notification_outbox', filter: filter, callback: (_) {
+          if (!mounted || !_foreground || _client.auth.currentUser?.id != recipient) return;
+          _refresh();
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(content: Text('Yeni bildirimin var.')));
+        })
+      .onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public',
+        table: 'notification_outbox', filter: filter, callback: (_) => _refresh())
+      .subscribe();
+    _refresh();
+    _startTimer();
+  }
+
+  Future<void> _refresh() async {
+    final recipient = _recipient;
+    if (!mounted || !_foreground || recipient == null || _client.auth.currentUser?.id != recipient) return;
+    final request = ++_request;
+    try {
+      final rows = await _client.from('notification_outbox').select('id')
+        .eq('recipient_id', recipient).isFilter('read_at', null).limit(100);
+      if (mounted && request == _request && _client.auth.currentUser?.id == recipient) {
+        setState(() => _unread = rows.length);
+      }
+    } catch (_) { /* Existing unread count remains available. */ }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    if (_foreground && _recipient != null) {
+      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _startTimer();
+    if (_foreground) _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    final channel = _channel;
+    if (channel != null) unawaited(_client.removeChannel(channel));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _client.auth.currentUser?.id == _recipient ? _unread : 0;
+    return IconButton(
+      tooltip: count == 0 ? 'Bildirimler' : 'Bildirimler, ${count == 100 ? '99 üzeri' : count} okunmamış',
+      icon: Badge(label: Text(count >= 100 ? '99+' : '$count'),
+        isLabelVisible: count > 0, child: const Icon(Icons.notifications_outlined)),
+      onPressed: () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()));
+        if (mounted) _refresh();
+      },
+    );
+  }
 }

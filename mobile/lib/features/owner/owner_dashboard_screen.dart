@@ -292,7 +292,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     appBar: AppBar(
       title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('H2H YÖNETİM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)))]),
       actions: [
-        IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
+        const NotificationBell(),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
         IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),

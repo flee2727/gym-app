@@ -59,3 +59,10 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Run Flutter analyze, all tests and the web compatibility check. Only after the remaining features and release checks are complete may an APK be built via explicit manual workflow dispatch. The current update has no new APK.
 - Real device and hosted migration verification are distinct from CI; do not claim they have passed without evidence.
 - Keep live schema unchanged until validated migration is explicitly deployed. No secrets in source or commits.
+
+## 19 December follow-up
+- Fixed narrow-screen / large accessibility text overflow on health card; CI for commit b201384 succeeded.
+- Premium identity header with editable name/contact, initials fallback, optional Android image picker and photo removal. Photo stored on-device in account-scoped preferences (not app-level encrypted or synced). Native picker/device verification still pending.
+- Notification inbox listens for recipient-scoped inserts/updates, with foreground refresh fallback. Member and owner bells display unread count and a generic foreground arrival message. Hosted realtime and 15-minute membership reminder schedule enabled; job execution, end-to-end delivery and background OS push have not been verified. No external push service credentials are configured.
+- Older hosted measurement schema lacks the verified eligibility and consent gates; protective migration removes all client access until the gates exist. Existing data retained; no self-verification route.
+- Added manual main-only Pages release workflow with all CI checks and hosted privacy preflight, using public client configuration only in the web build. Pages publishing source and protected environment remain unverified; web has not been published. No new APK.
