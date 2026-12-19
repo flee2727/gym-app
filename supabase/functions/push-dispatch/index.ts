@@ -38,6 +38,15 @@ Deno.serve(async(req:Request)=>{
     const account=JSON.parse(credentials) as Account;
     if(!/^[a-z0-9-]+$/.test(account.project_id)||!account.client_email||!account.private_key)return json(503,{error:"sender_not_configured"});
     const bearer=await accessToken(account);
+    // Provider-only preflight: never query the delivery queue or deliver a notification.
+    if(req.headers.get("x-push-dry-run")==="true"){
+      const res=await fetch("https://fcm.googleapis.com/v1/projects/"+account.project_id+"/messages:send",{
+        method:"POST",headers:{"Authorization":"Bearer "+bearer,"Content-Type":"application/json"},
+        body:JSON.stringify({validate_only:true,message:{topic:"h2h-provider-preflight",notification:{title:"H2HFITNESS",body:"Configuration check"}}}),
+        signal:AbortSignal.timeout(10000),
+      });
+      return res.ok ? json(200,{validated:true,delivered:0}) : json(503,{validated:false,provider_status:res.status});
+    }
     const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await db.rpc("claim_push_deliveries");
     if(error)return json(500,{error:"queue_unavailable"});
