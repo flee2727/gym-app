@@ -87,7 +87,7 @@ class MemberHomeScreen extends ConsumerWidget {
             final width = stacked ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
             return Wrap(spacing: 10, runSpacing: 10, children: [
               SizedBox(width: width, child: PremiumQuickAction(icon: Icons.calendar_view_week,
-                title: 'Programım', subtitle: 'Haftalık takvim',
+                title: 'Programım', subtitle: 'Aylık takvim',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeeklyServicePlanScreen())))),
               SizedBox(width: width, child: PremiumQuickAction(icon: Icons.fitness_center_outlined,
                 title: 'Hareket kaydı', subtitle: 'Kayıtlarım',

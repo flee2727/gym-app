@@ -550,8 +550,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 ListTile(leading:const Icon(Icons.directions_walk),title:const Text('Paylaşılan sağlık aktiviteleri'),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>MemberSharedActivityScreen(memberId:student['id'] as String,memberName:student['full_name'] as String? ?? 'Üye')))),
                 ListTile(
                   leading: const Icon(Icons.calendar_view_week),
-                  title: const Text('Haftalık program ata'),
-                  subtitle: const Text('Pazartesi–Pazar randevu planı'),
+                  title: const Text('Aylık program ata'),
+                  subtitle: const Text('Aylık randevu planı'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => WeeklyServicePlanScreen(
                       memberId: student['id'] as String,

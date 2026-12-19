@@ -76,7 +76,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       final allPrograms=s.data??[];
       final programs=allPrograms.where((p) => _showArchive ? programPeriodStatus(p) == 'Arşiv' : programPeriodStatus(p) != 'Arşiv').toList();
       return ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
-        Text('Antrenman programların', style: Theme.of(context).textTheme.headlineSmall),
+        Text('Aylık antrenman programların', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         Wrap(spacing: 8, children: [
           ChoiceChip(label: const Text('Aktif program'), selected: !_showArchive, onSelected: (_) => setState(() => _showArchive = false)),

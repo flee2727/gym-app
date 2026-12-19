@@ -117,8 +117,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_view_week),
-                title: const Text('Haftalık program ata'),
-                subtitle: const Text('Pazartesi–Pazar randevu planı'),
+                title: const Text('Aylık program ata'),
+                subtitle: const Text('Aylık randevu planı'),
                 onTap: () => Navigator.pop(sheetContext, 'weekly'),
               ),
               ListTile(

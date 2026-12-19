@@ -6,6 +6,22 @@ const serviceSlotLabels = ['', 'PT görüşmesi', 'Salon randevusu', 'Diyetisyen
 
 DateTime mondayOf(DateTime date) => DateTime(date.year, date.month, date.day - date.weekday + 1);
 String _date(DateTime date) => date.toIso8601String().substring(0, 10);
+const planMonthLabels = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+List<DateTime> serviceMonthWeeks(DateTime month) {
+  final first = DateTime(month.year, month.month);
+  final next = DateTime(month.year, month.month + 1);
+  return [for (var week = mondayOf(first); week.isBefore(next); week = DateTime(week.year,week.month,week.day+7)) week];
+}
+bool serviceDayInMonth(DateTime week, int index, DateTime month) {
+  final day = DateTime(week.year,week.month,week.day+index);
+  return day.year == month.year && day.month == month.month;
+}
+Map<String,List<String>> serviceMonthWeekValues(DateTime week,DateTime month,List<String> days,List<String> times) => {
+  'days': [for(var i=0;i<7;i++) serviceDayInMonth(week,i,month)?days[i]:''],
+  'times': [for(var i=0;i<7;i++) serviceDayInMonth(week,i,month)?times[i]:''],
+};
+
 String _roleLabel(dynamic role) => switch (role) {
   'owner' => 'Salon yönetimi',
   'pt' => 'Antrenör',
@@ -25,42 +41,45 @@ class WeeklyServicePlanScreen extends StatefulWidget {
 
 class _WeeklyServicePlanScreenState extends State<WeeklyServicePlanScreen> {
   final _db = Supabase.instance.client;
-  late DateTime _week;
+  late DateTime _month;
   late Future<List<Map<String, dynamic>>> _plans;
   String? get _memberId => widget.memberId ?? _db.auth.currentUser?.id;
 
   @override
   void initState() {
     super.initState();
-    _week = mondayOf(DateTime.now());
+    final today=DateTime.now().toUtc().add(const Duration(hours:3));
+    _month=DateTime(today.year,today.month);
     _plans = _load();
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final member = _memberId;
     if (member == null) throw StateError('Oturum gerekli');
+    final weeks=serviceMonthWeeks(_month);
     return List<Map<String, dynamic>>.from(await _db.from('weekly_service_plans')
-      .select('id,created_by,creator_role,days,times')
-      .eq('member_id', member).eq('week_start', _date(_week))
-      .order('created_at').timeout(const Duration(seconds: 15)));
+      .select('id,created_by,creator_role,week_start,days,times')
+      .eq('member_id', member).gte('week_start', _date(weeks.first)).lte('week_start',_date(weeks.last))
+      .order('week_start').order('created_at').timeout(const Duration(seconds: 15)));
   }
 
-  void _changeWeek(int delta) => setState(() {
-    _week = DateTime(_week.year, _week.month, _week.day + delta * 7);
+  void _changeMonth(int delta) => setState(() {
+    _month = DateTime(_month.year, _month.month + delta);
     _plans = _load();
   });
 
   void _refresh() => setState(() { _plans = _load(); });
 
-  Future<void> _edit(Map<String, dynamic>? existing) async {
+  Future<void> _edit(Map<String, dynamic>? existing, DateTime selectedWeek) async {
     final member = _memberId;
     if (member == null) return;
-    final week = _date(_week);
+    final week = _date(selectedWeek);
     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => WeeklyServicePlanEditor(
         initialDays: existing == null ? null : List<String>.from(existing['days'] as List),
         initialTimes: existing == null ? null : List<String>.from(existing['times'] as List),
         title: widget.memberName ?? 'Üye',
+        monthly: false,
         onSave: (days, times) async {
           if (existing == null) {
             await _db.from('weekly_service_plans').insert({
@@ -77,65 +96,106 @@ class _WeeklyServicePlanScreenState extends State<WeeklyServicePlanScreen> {
     if (mounted && changed == true) _refresh();
   }
 
+  Future<void> _assignMonth(List<DateTime> availableWeeks) async {
+    final member = _memberId;
+    if (member == null || availableWeeks.isEmpty) return;
+    final month = _month;
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => WeeklyServicePlanEditor(
+        title: '${widget.memberName ?? 'Üye'} · ${planMonthLabels[month.month-1]} ${month.year}',
+        onSave: (days,times) async {
+          final inserts = <Map<String,dynamic>>[];
+          for(final week in availableWeeks) {
+            final values = serviceMonthWeekValues(week, month, days, times);
+            if(values['days']!.every((day)=>day.isEmpty)) continue;
+            inserts.add({'member_id':member,'week_start':_date(week),...values});
+          }
+          if(inserts.isEmpty) throw StateError('Bu aya uygun gün bulunamadı.');
+          // One atomic insert; existing weekly records are never overwritten.
+          await _db.from('weekly_service_plans').insert(inserts);
+        },
+      ),
+    ));
+    if(mounted && changed==true) _refresh();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.memberName == null ? 'Haftalık programım' : 'Haftalık program')),
+    appBar: AppBar(title: Text(widget.memberName == null ? 'Aylık programım' : 'Aylık program')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       if (widget.memberName != null) Text(widget.memberName!, style: Theme.of(context).textTheme.headlineSmall),
       Card(child: Row(children: [
-        IconButton(tooltip: 'Önceki hafta', onPressed: () => _changeWeek(-1), icon: const Icon(Icons.chevron_left)),
-        Expanded(child: Text('${_date(_week)} – ${_date(DateTime(_week.year, _week.month, _week.day + 6))}',
-          textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall)),
-        IconButton(tooltip: 'Sonraki hafta', onPressed: () => _changeWeek(1), icon: const Icon(Icons.chevron_right)),
+        IconButton(tooltip: 'Önceki ay', onPressed: () => _changeMonth(-1), icon: const Icon(Icons.chevron_left)),
+        Expanded(child: Text('${planMonthLabels[_month.month-1]} ${_month.year}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
+        IconButton(tooltip:'Sonraki ay',onPressed:()=>_changeMonth(1),icon:const Icon(Icons.chevron_right)),
       ])),
       const SizedBox(height: 16),
-      FutureBuilder<List<Map<String, dynamic>>>(future: _plans, builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-        if (snapshot.hasError) return Column(children: [
-          const Text('Haftalık program yüklenemedi.'),
-          OutlinedButton(onPressed: _refresh, child: const Text('Tekrar dene')),
+      FutureBuilder<List<Map<String,dynamic>>>(future:_plans,builder:(context,snapshot) {
+        if(snapshot.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
+        if(snapshot.hasError)return Column(children:[
+          const Text('Aylık program yüklenemedi.'),
+          OutlinedButton(onPressed:_refresh,child:const Text('Tekrar dene')),
         ]);
-        final plans = snapshot.data ?? [];
-        Map<String, dynamic>? own;
-        for (final row in plans) {
-          if (row['created_by'] == _db.auth.currentUser?.id) own = row;
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (widget.canEdit) FilledButton.icon(
-            onPressed: () => _edit(own),
-            icon: const Icon(Icons.edit_calendar_outlined),
-            label: Text(own == null ? 'Haftalık program ata' : 'Programımı düzenle'),
-          ),
-          if (plans.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Bu hafta için henüz program atanmadı.')),
-          ...plans.map((row) {
-            final days = List<String>.from(row['days'] as List);
-            final times = List<String>.from(row['times'] as List);
-            return Padding(padding: const EdgeInsets.only(top: 12), child: Card(child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(_roleLabel(row['creator_role']), style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                for (var index = 0; index < 7; index++) ...[
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: Text(weekDayLabels[index])),
-                    Expanded(child: Text(days[index].isEmpty ? 'Plan yok' : '${days[index]}${times[index].isEmpty ? '' : ' • ${times[index]}'}', textAlign: TextAlign.end)),
-                  ]),
-                  if (index != 6) const Divider(height: 19),
-                ],
-              ]),
-            )));
-          }),
+        final plans=snapshot.data??[];
+        final weeks=serviceMonthWeeks(_month);
+        final uid=_db.auth.currentUser?.id;
+        final ownWeeks=plans.where((row)=>row['created_by']==uid).map((r)=>r['week_start'].toString()).toSet();
+        final available=weeks.where((week)=>!ownWeeks.contains(_date(week))).toList();
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(widget.canEdit && available.isNotEmpty) ...[
+            FilledButton.icon(onPressed:()=>_assignMonth(available),icon:const Icon(Icons.calendar_month),label:const Text('Aylık program ata')),
+            const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Seçilen günler bu ayın henüz programlanmamış haftalarına uygulanır. Mevcut programlar korunur.')),
+          ],
+          for(final week in weeks) ...[
+            Padding(padding:const EdgeInsets.only(top:16,bottom:8),child:Text(_weekLabel(week),style:Theme.of(context).textTheme.titleMedium)),
+            ..._weekCards(week,plans,uid),
+          ],
         ]);
       }),
     ]),
   );
+
+  String _weekLabel(DateTime week){
+    final within=[for(var i=0;i<7;i++) if(serviceDayInMonth(week,i,_month)) DateTime(week.year,week.month,week.day+i)];
+    return '${within.first.day}–${within.last.day} ${planMonthLabels[_month.month-1]}';
+  }
+  List<Widget> _weekCards(DateTime week,List<Map<String,dynamic>> plans,String? uid){
+    final rows=plans.where((r)=>r['week_start']==_date(week)).toList();
+    Map<String,dynamic>? own;
+    for(final row in rows){if(row['created_by']==uid) own=row;}
+    final visible=rows.where((r){
+      final days=List<String>.from(r['days'] as List);
+      return [for(var i=0;i<7;i++) if(serviceDayInMonth(week,i,_month)) days[i]].any((d)=>d.isNotEmpty);
+    }).toList();
+    return [
+      if(visible.isEmpty) const Card(child:Padding(padding:EdgeInsets.all(12),child:Text('Bu tarihler için program atanmadı.'))),
+      for(final row in visible) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(_roleLabel(row['creator_role']),style:Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height:8),
+        for(var i=0;i<7;i++) if(serviceDayInMonth(week,i,_month)) ...[
+          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(child:Text('${DateTime(week.year,week.month,week.day+i).day} · ${weekDayLabels[i]}')),
+            Expanded(child:Text(_slotLabel(row,i),textAlign:TextAlign.end)),
+          ]),
+          const Divider(height:16),
+        ],
+      ])))),
+      if(widget.canEdit) OutlinedButton.icon(onPressed:()=>_edit(own,week),icon:const Icon(Icons.edit_calendar_outlined),label:Text(own==null?'Bu tarihleri planla':'Bu haftayı düzenle')),
+    ];
+  }
+  String _slotLabel(Map<String,dynamic> row,int i){
+    final day=(row['days'] as List)[i].toString();
+    final time=(row['times'] as List)[i].toString();
+    return day.isEmpty?'Plan yok':'$day${time.isEmpty?'':' • $time'}';
+  }
 }
 
 class WeeklyServicePlanEditor extends StatefulWidget {
   const WeeklyServicePlanEditor({
-    super.key, required this.title, required this.onSave, this.initialDays, this.initialTimes,
+    super.key, required this.title, required this.onSave, this.initialDays, this.initialTimes, this.monthly = true,
   });
   final String title;
+  final bool monthly;
   final Future<void> Function(List<String>, List<String>) onSave;
   final List<String>? initialDays;
   final List<String>? initialTimes;
@@ -173,11 +233,11 @@ class _WeeklyServicePlanEditorState extends State<WeeklyServicePlanEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Haftalık program ata')),
+    appBar: AppBar(title: Text(widget.monthly?'Aylık program ata':'Program günlerini düzenle')),
     body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
       Text(widget.title, style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 8),
-      const Text('Günlük görüşme veya salon randevusunu seç. Gerekirse saat ekle.'),
+      Text(widget.monthly?'Günleri ve saatleri seç. Plan bu ayın boş haftalarına uygulanacak.':'Bu haftanın tamamını (diğer aya taşan günler dahil) düzenliyorsun.'),
       const SizedBox(height: 16),
       for (var index = 0; index < 7; index++) Padding(
         padding: const EdgeInsets.only(bottom: 10),

@@ -10,7 +10,20 @@ void main() {
     expect(weekDayLabels.length, 7);
   });
 
-  testWidgets('weekly editor shows seven days and saves selected appointments', (tester) async {
+  test('calendar month includes boundary weeks and clips repeated days', () {
+    final month=DateTime(2026,1);
+    final weeks=serviceMonthWeeks(month);
+    expect(weeks.first,DateTime(2025,12,29));
+    expect(weeks.last,DateTime(2026,1,26));
+    final first=serviceMonthWeekValues(weeks.first,month,List.filled(7,'PT görüşmesi'),List.filled(7,'10:00'));
+    expect(first['days'],['','','','PT görüşmesi','PT görüşmesi','PT görüşmesi','PT görüşmesi']);
+    expect(first['times']!.take(3),['','','']);
+    final last=serviceMonthWeekValues(weeks.last,month,List.filled(7,'PT görüşmesi'),List.filled(7,'10:00'));
+    expect(last['days']!.last,'');
+    expect(last['times']!.last,'');
+  });
+
+  testWidgets('monthly editor shows seven days and saves selected appointments', (tester) async {
     tester.view.physicalSize = const Size(320, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -26,6 +39,7 @@ void main() {
     ))));
     await tester.tap(find.text('Programı aç'));
     await tester.pumpAndSettle();
+    expect(find.text('Aylık program ata'), findsOneWidget);
     expect(find.text('Pazartesi'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('weekday-0')));
     await tester.pumpAndSettle();

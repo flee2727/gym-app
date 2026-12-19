@@ -159,7 +159,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
           Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Haftalık plan', style: Theme.of(context).textTheme.titleLarge),
+              Text('Aylık programın günleri', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 6),
               const Text('Programı dolduracağın günleri seç. Boş günler programa eklenmez.'),
               const SizedBox(height: 8),
