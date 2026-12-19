@@ -177,9 +177,8 @@ jobs:
           manifest.write_text(content)
           main_activity = next(Path('/tmp/h2hfitness/android/app/src/main/kotlin').rglob('MainActivity.kt'))
           kotlin = main_activity.read_text()
-          kotlin = kotlin.replace('import io.flutter.embedding.android.FlutterActivity', 'import io.flutter.embedding.android.FlutterFragmentActivity')
-          kotlin = kotlin.replace('FlutterActivity()', 'FlutterFragmentActivity()')
-          main_activity.write_text(kotlin)
+          package = next(line for line in kotlin.splitlines() if line.startswith('package '))
+          main_activity.write_text(package + '\n' + Path('mobile/android_support/MainActivity.kt').read_text())
           privacy = main_activity.with_name('HealthPrivacyActivity.kt')
           privacy.write_text(next(line for line in kotlin.splitlines() if line.startswith('package ')) + '\n' + Path('mobile/android_support/HealthPrivacyActivity.kt').read_text())
           PY
