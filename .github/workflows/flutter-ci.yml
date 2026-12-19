@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       publish_web:
-        description: 'Publish verified web management panel from main only'
+        description: 'Build web preview on feature branch; publish verified panel from main only'
         type: boolean
         default: false
       verify_ios:
@@ -270,7 +270,37 @@ jobs:
         with:
           path: /tmp/h2hfitness/build/web
 
-      - name: Reject privileged Supabase keys in mobile source
+      - name: Build Cloudflare PWA preview
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217'
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('web/manifest.json')
+          m = json.loads(p.read_text())
+          m.update(name='H2HFITNESS', short_name='H2HFITNESS', start_url='./', scope='./', display='standalone', theme_color='#171717', background_color='#171717')
+          p.write_text(json.dumps(m, indent=2))
+          PY
+          rsvg-convert -w 192 -h 192 assets/branding/gym_logo.svg -o web/icons/Icon-192.png
+          rsvg-convert -w 512 -h 512 assets/branding/gym_logo.svg -o web/icons/Icon-512.png
+          flutter build web --no-pub --release --base-href=/ --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          test -f build/web/manifest.json
+          test -f build/web/index.html
+
+      - name: Upload Cloudflare PWA preview artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217'
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-cloudflare-pwa
+          path: /tmp/h2hfitness/build/web
+          if-no-files-found: error
+          retention-days: 7
+
+
         run: |
           if grep -R -q -E 'sb_secret_[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{30,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
             echo "Privileged Supabase credential detected in mobile client source/config. Use only SUPABASE_PUBLISHABLE_KEY."
