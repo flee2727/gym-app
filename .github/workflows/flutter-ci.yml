@@ -69,6 +69,8 @@ jobs:
           from pathlib import Path
           manifest = Path('/tmp/h2hfitness/android/app/src/main/AndroidManifest.xml')
           content = manifest.read_text()
+          if 'android.permission.POST_NOTIFICATIONS' not in content:
+              content = content.replace('<application', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
           deep_link_filter = '''
                   <intent-filter>
                       <action android:name="android.intent.action.VIEW" />
@@ -80,6 +82,29 @@ jobs:
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
           manifest.write_text(content)
+          PY
+
+      - name: Configure Android Firebase
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          if [ -z "$FIREBASE_ANDROID_CONFIG" ]; then
+            echo '::warning::Firebase Android configuration missing; push notifications will be unavailable.'
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path('/tmp/h2hfitness/android')
+          config = json.loads(os.environ['FIREBASE_ANDROID_CONFIG'])
+          assert any(c['client_info']['android_client_info']['package_name'] == 'com.h2hfitness.h2hfitness' for c in config['client']), 'Firebase Android package mismatch'
+          (root / 'app/google-services.json').write_text(json.dumps(config))
+          settings = root / 'settings.gradle.kts'
+          app = root / 'app/build.gradle.kts'
+          for path, plugin in [(settings, 'id("com.google.gms.google-services") version "4.4.2" apply false'), (app, 'id("com.google.gms.google-services")')]:
+              content = path.read_text()
+              if 'com.google.gms.google-services' not in content:
+                  path.write_text(content.replace('plugins {', 'plugins {\n    ' + plugin, 1))
           PY
 
       - name: Install dependencies
