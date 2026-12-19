@@ -23,6 +23,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Desktop: owner/reception root dashboards have a wide-screen navigation rail with the same existing role routes and a layout regression test. CI now checks web compilation without publishing; deployment and complete desktop acceptance remain pending.
 - Management history: owner-only UI displays actor, time and categorized audit entries without raw JSON. New private trigger logs announcement, shift and staff review changes; explicit denial of client log mutations. Other operations still need audit coverage review.
 - Staff calendar: unified weekly view for shift, approved leave, classes and pending/confirmed appointments; fixed ambiguous profile joins on shift management. Database serializes same-staff changes and rejects overlaps while allowing classes within a shift; SQL tests added. Concurrent integration tests and device verification still pending.
+- Activity sharing: member-controlled, separate opt-in for steps; deliberate publication of today's reading, server-derived publication time, only assigned PT/dietitian and owner may see it. Revocation immediately removes staff access and renewed permission does not expose old data. No calorie or body measurement sharing added. CI and device tests pending.
 
 ## Remaining scope (not yet complete)
 

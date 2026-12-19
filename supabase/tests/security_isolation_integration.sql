@@ -171,6 +171,13 @@ select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-00000000
 do $$
 begin
   if not public.member_has_active_pt() then raise exception 'Assigned member denied PT gate'; end if;
+  begin
+    insert into public.shared_daily_activity(member_id,activity_date,steps) values(auth.uid(),(now() at time zone 'Europe/Istanbul')::date,100);
+    raise exception 'Activity shared without consent';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.activity_share_preferences(member_id,share_steps) values(auth.uid(),true);
+  insert into public.shared_daily_activity(member_id,activity_date,steps) values(auth.uid(),(now() at time zone 'Europe/Istanbul')::date,100);
   insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(auth.uid(),'c7000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,1);
   begin
     insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(auth.uid(),'c7000000-0000-4000-8000-000000000002','c4000000-0000-4000-8000-000000000001',1,1);
@@ -198,6 +205,20 @@ begin
   if exists(select 1 from public.notification_outbox where recipient_id=auth.uid() and read_at is not null) then
     raise exception 'Cross-account notification write occurred';
   end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+do $$ begin
+  if exists(select 1 from public.shared_daily_activity) then raise exception 'Unrelated member can read activity'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+do $$ begin
+  if not exists(select 1 from public.shared_daily_activity where steps=100) then raise exception 'Assigned PT cannot read consented activity'; end if;
+end $$;
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+update public.activity_share_preferences set share_steps=false where member_id=auth.uid();
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+do $$ begin
+  if exists(select 1 from public.shared_daily_activity) then raise exception 'Revoked activity consent remained visible'; end if;
 end $$;
 reset role;
 

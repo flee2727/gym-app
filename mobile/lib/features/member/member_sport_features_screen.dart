@@ -9,6 +9,7 @@ import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
 import 'pt_messaging_screen.dart';
 import 'health_activity_service.dart';
+import 'activity_sharing_screen.dart';
 import 'membership_summary_card.dart';
 import '../../core/widgets/premium_widgets.dart';
 
@@ -311,7 +312,8 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
                 child: Text(_healthError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
               ),
               const SizedBox(height: 6),
-              const Text('Veriler yalnızca izin verdiğinde cihazından okunur; H2HFITNESS sunucusuna aktarılmaz.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+              const Text('Veriler cihazından okunur. Paylaşımı ayrıca açmadığın sürece sunucuya gönderilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 11, height: 1.4)),
+              OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ActivitySharingScreen(steps:_healthSummary?.steps,measuredAt:_healthSummary?.measuredAt))),icon:const Icon(Icons.privacy_tip_outlined),label:const Text('Aktivite paylaşımı ve gizlilik')),
             ]),
           )),
           const SizedBox(height: 18),

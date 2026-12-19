@@ -1,5 +1,6 @@
 import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
+import 'member_shared_activity_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/premium_widgets.dart';
@@ -547,6 +548,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               }),
               children: [
                 if (_expandedStudents.contains(student['id'].toString())) ...[
+                ListTile(leading:const Icon(Icons.directions_walk),title:const Text('Paylaşılan sağlık aktiviteleri'),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>MemberSharedActivityScreen(memberId:student['id'] as String,memberName:student['full_name'] as String? ?? 'Üye')))),
                 ListTile(
                   leading: const Icon(Icons.calendar_view_week),
                   title: const Text('Haftalık program ata'),

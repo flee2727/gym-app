@@ -6,9 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class HealthActivitySummary {
   const HealthActivitySummary({
     required this.steps,
+    required this.measuredAt,
   });
 
   final int? steps;
+  final DateTime measuredAt;
 }
 
 class HealthActivityService {
@@ -102,6 +104,6 @@ class HealthActivityService {
         ? await _health.getTotalStepsInInterval(start, end)
         : null;
 
-    return HealthActivitySummary(steps: steps);
+    return HealthActivitySummary(steps: steps, measuredAt: now);
   }
 }
