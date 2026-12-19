@@ -43,6 +43,21 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İşlem tamamlanamadı. Tekrar deneyin.')));
     } finally {if(mounted)setState(()=>_withdrawing=false);}
   }
+  Future<void> _eraseHealthData() async {
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Sağlık kayıtlarımı sil'),
+      content:const Text('Sağlık rızan geri çekilir; ölçümler, öğünler, AI öğün analizleri, su kayıtları ve beslenme programları canlı sistemden silinir. Bu işlem geri alınamaz. Üyeliğin korunur.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Rızamı geri çek ve sil'))],
+    ));
+    if(ok!=true||!mounted)return;
+    setState(()=>_withdrawing=true);
+    try {
+      await Supabase.instance.client.rpc('erase_my_optional_health_data');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Canlı sistemdeki ilgili sağlık kayıtları silindi.')));
+    } catch (_) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Silme işlemi tamamlanamadı.')));
+    } finally {if(mounted)setState(()=>_withdrawing=false);}
+  }
   Future<void> _callGym(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
     try {
@@ -121,6 +136,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
     const Divider(height:32),const Text('Gizlilik ve açık rıza'),
     OutlinedButton.icon(onPressed:_withdrawing?null:_withdrawHealthConsent,icon:const Icon(Icons.privacy_tip_outlined),label:Text(_withdrawing?'İşleniyor…':'Sağlık verisi rızamı geri çek')),
+    OutlinedButton.icon(onPressed:_withdrawing?null:_eraseHealthData,icon:const Icon(Icons.delete_outline),label:const Text('Sağlık kayıtlarımı sil')),
     const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_announcements,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Henüz duyuru yok.'));return Column(children:rows.map((a)=>Card(child:ListTile(leading:const Icon(Icons.campaign),title:Text(a['title'] as String),subtitle:Text(a['body'] as String)))).toList());}),
   ]));
