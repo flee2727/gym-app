@@ -4,7 +4,7 @@ import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/premium_widgets.dart';
-import '../../core/widgets/role_navigation_bar.dart';
+import '../../core/widgets/adaptive_role_scaffold.dart';
 import 'owner_membership_screen.dart';
 import '../staff/weekly_service_plan_screen.dart';
 import '../staff/pt_program_editor_screen.dart';
@@ -12,6 +12,7 @@ import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 import 'owner_ai_assistant_screen.dart';
+import 'owner_audit_history_screen.dart';
 import '../community/community_hub_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
@@ -279,7 +280,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => AdaptiveRoleScaffold(
     appBar: AppBar(
       title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('H2H YÖNETİM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)))]),
       actions: [
@@ -353,6 +354,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             _quickAction(context, Icons.badge_outlined, 'Personel ve PT takibi', 'Salon durumu, danışan atamaları ve personel', const OwnerStaffManagementScreen()),
             _quickAction(context, Icons.event_outlined, 'Salon etkinlikleri', 'Etkinlik oluşturma ve katılım yönetimi', const CommunityHubScreen()),
             _quickAction(context, Icons.tune, 'Salon işlemleri', 'Yoklama, talepler ve operasyon raporları', const OwnerOperationsScreen()),
+            _quickAction(context, Icons.history, 'İşlem geçmişi', 'Yönetim işlemlerini ve tarihlerini incele', const OwnerAuditHistoryScreen()),
 
             const SizedBox(height: 10),
             if (!membersReady) Card(child: ListTile(
@@ -388,7 +390,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         );
       },
     ),
-    bottomNavigationBar: RoleNavigationBar(
       currentIndex: 0,
       destinations: const [
         NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
@@ -403,6 +404,5 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           : null;
         if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },
-    ),
   );
 }

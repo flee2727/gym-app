@@ -2,7 +2,7 @@ import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/role_navigation_bar.dart';
+import '../../core/widgets/adaptive_role_scaffold.dart';
 import '../staff/group_attendance_screen.dart';
 import '../owner/operations_reports_screen.dart';
 
@@ -170,7 +170,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final members = _filtered;
-    return Scaffold(
+    return AdaptiveRoleScaffold(
       appBar: AppBar(
         title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('Resepsiyon', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800)))]),
         actions: [
@@ -230,7 +230,6 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               },
             )),
       ]),
-      bottomNavigationBar: RoleNavigationBar(
         currentIndex: 0,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.people), selectedIcon: Icon(Icons.people), label: 'Üyeler'),
@@ -243,7 +242,6 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
             : null;
           if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
         },
-      ),
     );
   }
 }

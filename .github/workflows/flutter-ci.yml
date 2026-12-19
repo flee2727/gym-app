@@ -92,7 +92,7 @@ jobs:
 
       - name: Prepare Android runner project
         run: |
-          flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          flutter create --platforms=android,web --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
           # Health 13.3.x uses Health Connect 1.2.0-alpha02; compile against API 36.
           python3 - <<'PY'
           from pathlib import Path
@@ -207,6 +207,10 @@ jobs:
       - name: Run Flutter tests
         working-directory: /tmp/h2hfitness
         run: flutter test --no-pub
+
+      - name: Verify web compatibility without deployment
+        working-directory: /tmp/h2hfitness
+        run: flutter build web --no-pub
 
       - name: Validate Supabase build configuration
         if: github.event_name == 'workflow_dispatch' && inputs.build_apk

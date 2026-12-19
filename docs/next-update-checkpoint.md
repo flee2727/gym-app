@@ -20,6 +20,8 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Staff applications: verified member account can request PT, dietitian or reception role without active gym membership; owner review is atomic with existing audited role-grant procedure; pending duplicate prevention, rejection, and role revocation tests. Entry links from onboarding, expired membership, profile and owner staff management. CI and hosted verification pending. Applicants must sign in again after approval. Onboarding completion now rechecks membership before opening member dashboard.
 - Strength League redesign: private calendar and grouped activity history instead of comparing lifting loads; old ranking RPC client access revoked and opt-in sharing disabled while retaining historical records. Pending CI and device testing.
 - Health: web/desktop no longer invoke mobile Health APIs; Apple Health setup preference scoped per account and restored without claiming permission status; missing values show unavailable instead of fabricated zero. Physical iOS/Android test and staff-sharing consent flow still pending.
+- Desktop: owner/reception root dashboards have a wide-screen navigation rail with the same existing role routes and a layout regression test. CI now checks web compilation without publishing; deployment and complete desktop acceptance remain pending.
+- Management history: owner-only UI displays actor, time and categorized audit entries without raw JSON. New private trigger logs announcement, shift and staff review changes; explicit denial of client log mutations. Other operations still need audit coverage review.
 
 ## Remaining scope (not yet complete)
 

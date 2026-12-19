@@ -90,6 +90,7 @@ begin
     raise exception 'User-controlled metadata escalated privileges';
   end if;
   if public.member_has_active_pt() then raise exception 'Unassigned member passed PT gate'; end if;
+  if exists(select 1 from public.audit_log) then raise exception 'Member can read administrative audit data'; end if;
   begin
     insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(a,'c7000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,1);
     raise exception 'Foreign assigned program item accepted';
@@ -219,6 +220,14 @@ begin
     or not exists(select 1 from public.audit_log where actor_id=auth.uid() and resource_id=a and action='staff_role_granted') then
     raise exception 'Staff review, actor, or audit is invalid';
   end if;
+  if not exists(select 1 from public.audit_log where actor_id=auth.uid() and resource_type='staff_applications' and action='review_rejected') then
+    raise exception 'Rejected staff application missing audit entry';
+  end if;
+  begin
+    delete from public.audit_log where actor_id=auth.uid();
+    raise exception 'Owner can erase audit records';
+  exception when insufficient_privilege then null;
+  end;
   perform public.owner_set_staff_role(a,'member');
   if not exists(select 1 from public.profiles where id=a and role='member') then raise exception 'Staff revocation failed'; end if;
 end $$;
