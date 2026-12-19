@@ -44,7 +44,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   }
   Future<void> _save() async{
     setState(()=>_saving=true);
-    try{await Supabase.instance.client.from('profiles').update({'full_name':_name.text.trim(),'phone':_phone.text.trim()}).eq('id',_uid);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellendi.')));}
+    try{await Supabase.instance.client.from('profiles').update({'full_name':_name.text.trim(),'phone':_phone.text.trim()}).eq('id',_uid);if(mounted){setState(_load);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellendi.')));}}
     catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellenemedi.')));}
     finally{if(mounted)setState(()=>_saving=false);}
   }
@@ -154,6 +154,31 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
                 Text(Supabase.instance.client.auth.currentUser!.email!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11)),
             ])),
           ]),
+        ),
+        const SizedBox(height: 16),
+        FutureBuilder<List<Map<String,dynamic>>>(
+          future: _memberships,
+          builder: (context, membership) {
+            if (membership.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            if (membership.hasError) {
+              return const Card(child: ListTile(title: Text('Üyelik bilgileri yüklenemedi.')));
+            }
+            final rows = membership.data ?? [];
+            if (rows.isEmpty) {
+              return const Card(child: ListTile(title: Text('Henüz üyelik kaydı yok.')));
+            }
+            final m = rows.first;
+            final package = m['membership_packages'] as Map? ?? {};
+            return MembershipSummaryCard(
+              title: package['name']?.toString() ?? 'Üyelik paketi',
+              status: (m['status'] ?? '').toString(),
+              start: DateTime.tryParse(m['starts_at']?.toString() ?? ''),
+              end: DateTime.tryParse(m['ends_at']?.toString() ?? ''),
+              onOpen: () => DefaultTabController.of(context).animateTo(1),
+            );
+          },
         ),
         _sectionTitle('Kişisel bilgiler', 'İletişim bilgilerini güncel tut.', Icons.badge_outlined),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
