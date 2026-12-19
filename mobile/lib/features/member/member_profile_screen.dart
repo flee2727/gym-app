@@ -73,6 +73,18 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('AI aktarım izni kapalı.')));
     } catch (_) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İzin durumu güncellenemedi.')));}
   }
+  Future<void> _requestDeletion() async {
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Hesap silme talebi'),content:const Text('Talebin incelemeye alınır. Bu işlem hesabını hemen silmez. Yasal saklama yükümlülükleri değerlendirilir.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Talep oluştur'))]));
+    if(ok!=true||!mounted)return;
+    try {await Supabase.instance.client.rpc('request_my_account_deletion');if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Hesap silme talebin kaydedildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep kaydedilemedi.')));}
+  }
+  Future<void> _ageStatus() async {
+    try {
+      final row=await Supabase.instance.client.from('age_verification').select('verified_at,guardian_verified_at,revoked_at').eq('user_id',_uid).maybeSingle();
+      if(!mounted)return;
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yaş ve veli doğrulaması'),content:Text(row==null||row['revoked_at']!=null?'Doğrulama bekleniyor. Salon yetkilisine başvur.': 'Yaş doğrulama kaydı mevcut. Veli doğrulaması: ${row['guardian_verified_at']==null?'Kayıt yok':'Kayıtlı'}.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Kapat'))]));
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Doğrulama durumu alınamadı.')));}
+  }
   Future<void> _callGym(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
     try {
@@ -119,6 +131,8 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       const SizedBox(height:10),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'Kaydediliyor...':'Profili kaydet')),
     ])),
     ListTile(leading:const Icon(Icons.privacy_tip_outlined),title:const Text('AI veri aktarım izni'),subtitle:const Text('İzin durumunu görüntüle veya geri çek'),onTap:_aiPrivacy),
+    ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('Yaş ve veli doğrulaması'),onTap:_ageStatus),
+    ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Hesap silme talebi'),onTap:_requestDeletion),
     const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
       if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
