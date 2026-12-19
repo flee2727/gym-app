@@ -15,6 +15,10 @@ on:
         description: 'Publish verified web management panel from main only'
         type: boolean
         default: false
+      verify_ios:
+        description: 'Compile unsigned iOS runner without Apple credentials'
+        type: boolean
+        default: false
 
 concurrency:
   # Push and pull_request events for the same feature branch share one slot.
@@ -54,6 +58,10 @@ jobs:
           deno check supabase/functions/sports-assistant/index.ts
           deno check supabase/functions/owner-assistant/index.ts
           deno check supabase/functions/push-dispatch/index.ts
+          deno test supabase/functions/push-dispatch/payload_test.ts
+
+      - name: Verify generated iOS runner configuration
+        run: python3 -m unittest discover -s mobile/tools -p test_prepare_ios_runner.py
 
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
@@ -351,6 +359,52 @@ jobs:
           path: /tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  ios-preflight:
+    name: iOS unsigned compile (no Apple signing)
+    needs: supabase-security
+    if: (github.event_name == 'workflow_dispatch' && inputs.verify_ios) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[ios-check]'))
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create and configure unsigned iOS runner
+        env:
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+          FCM_IOS_APP_ID: ${{ vars.FCM_IOS_APP_ID }}
+          FCM_IOS_API_KEY: ${{ vars.FCM_IOS_API_KEY }}
+          FCM_IOS_BUNDLE_ID: ${{ vars.FCM_IOS_BUNDLE_ID }}
+        run: |
+          flutter create --no-pub --platforms=ios --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness-ios
+          cp -R mobile/lib /tmp/h2hfitness-ios/
+          cp -R mobile/assets /tmp/h2hfitness-ios/
+          cp mobile/pubspec.yaml mobile/pubspec.lock mobile/analysis_options.yaml /tmp/h2hfitness-ios/
+          python3 mobile/tools/prepare_ios_runner.py /tmp/h2hfitness-ios
+      - name: Resolve pinned iOS dependencies
+        working-directory: /tmp/h2hfitness-ios
+        run: flutter pub get --enforce-lockfile
+      - name: Compile iOS without signing or distribution
+        working-directory: /tmp/h2hfitness-ios
+        env:
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+          FCM_IOS_APP_ID: ${{ vars.FCM_IOS_APP_ID }}
+          FCM_IOS_API_KEY: ${{ vars.FCM_IOS_API_KEY }}
+          FCM_IOS_BUNDLE_ID: ${{ vars.FCM_IOS_BUNDLE_ID }}
+        run: |
+          flutter build ios --debug --no-codesign --no-pub \
+            --dart-define=FCM_PROJECT_ID="$FCM_PROJECT_ID" \
+            --dart-define=FCM_SENDER_ID="$FCM_SENDER_ID" \
+            --dart-define=FCM_IOS_APP_ID="$FCM_IOS_APP_ID" \
+            --dart-define=FCM_IOS_API_KEY="$FCM_IOS_API_KEY" \
+            --dart-define=FCM_IOS_BUNDLE_ID="$FCM_IOS_BUNDLE_ID"
 
   deploy-web:
     name: Publish management panel
