@@ -77,12 +77,28 @@ class _Bootstrap extends StatefulWidget {
 
 class _BootstrapState extends State<_Bootstrap> {
   late final Future<void> initialization = _initializeApp();
+  bool _introComplete = false;
+  bool _introScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introScheduled) return;
+    _introScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ??
+          WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+      if (!reduceMotion) await Future<void>.delayed(const Duration(milliseconds: 850));
+      if (mounted) setState(() => _introComplete = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
     future: initialization,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError) return const GymApp();
+      if (_introComplete && snapshot.connectionState == ConnectionState.done && !snapshot.hasError) return const GymApp();
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
