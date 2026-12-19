@@ -17,6 +17,7 @@ class PushDeviceService with WidgetsBindingObserver {
   bool _signingOut = false;
   String? _sessionUser;
   bool _rotateToken = false;
+  int _sessionEpoch = 0;
   Timer? _retry;
   int _failures = 0;
 
@@ -35,6 +36,7 @@ class PushDeviceService with WidgetsBindingObserver {
     _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
     _auth = client.auth.onAuthStateChange.listen((state) {
       final nextUser = state.session?.user.id;
+      if (_sessionUser != nextUser) _sessionEpoch++;
       if (_sessionUser != null && _sessionUser != nextUser) {
         _rotateToken = true;
       }
@@ -68,6 +70,7 @@ class PushDeviceService with WidgetsBindingObserver {
       final client = _client;
       final uid = client?.auth.currentUser?.id;
       if (client == null || uid == null || _signingOut) return;
+      final epoch = _sessionEpoch;
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.getNotificationSettings();
       if (settings.authorizationStatus != AuthorizationStatus.authorized &&
@@ -76,10 +79,11 @@ class PushDeviceService with WidgetsBindingObserver {
       if (ios && await messaging.getAPNSToken() == null) { _scheduleRetry(); return; }
       if (_rotateToken) {
         await messaging.deleteToken();
+        if (epoch != _sessionEpoch || _signingOut) return;
         _rotateToken = false;
       }
       final token = await messaging.getToken();
-      if (_signingOut || client.auth.currentUser?.id != uid) return;
+      if (_signingOut || epoch != _sessionEpoch || client.auth.currentUser?.id != uid) return;
       if (token == null || token.length < 20 || token.length > 4096) { _scheduleRetry(); return; }
       await client.from('push_devices').upsert({
         'user_id': uid,
@@ -87,6 +91,10 @@ class PushDeviceService with WidgetsBindingObserver {
         'platform': ios ? 'ios' : 'android',
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'token');
+      if (epoch != _sessionEpoch || _signingOut || client.auth.currentUser?.id != uid) {
+        _rotateToken = true;
+        return;
+      }
       final old = _registeredToken;
       if (old != null && old != token && _registeredUser == uid &&
           client.auth.currentUser?.id == uid) {
