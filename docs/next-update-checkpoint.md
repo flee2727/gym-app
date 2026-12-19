@@ -66,3 +66,6 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Notification inbox listens for recipient-scoped inserts/updates, with foreground refresh fallback. Member and owner bells display unread count and a generic foreground arrival message. Hosted realtime and 15-minute membership reminder schedule enabled; job execution, end-to-end delivery and background OS push have not been verified. No external push service credentials are configured.
 - Older hosted measurement schema lacks the verified eligibility and consent gates; protective migration removes all client access until the gates exist. Existing data retained; no self-verification route.
 - Added manual main-only Pages release workflow with all CI checks and hosted privacy preflight, using public client configuration only in the web build. Pages publishing source and protected environment remain unverified; web has not been published. No new APK.
+
+## Authorized test APK
+- User approved a debug APK after tests. The feature branch may now trigger a single requested build by an explicit commit marker; Supabase checks, Flutter analysis/tests, web compilation, and build-key validation must succeed first. No production release or hosted web deployment is triggered.

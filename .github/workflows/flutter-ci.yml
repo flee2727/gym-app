@@ -219,7 +219,7 @@ jobs:
         run: flutter build web --no-pub
 
       - name: Validate Supabase build configuration
-        if: github.event_name == 'workflow_dispatch' && (inputs.build_apk || inputs.publish_web)
+        if: (github.event_name == 'workflow_dispatch' && (inputs.build_apk || inputs.publish_web)) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -262,7 +262,7 @@ jobs:
           fi
 
       - name: Install Android NDK with retry
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         run: |
           for attempt in 1 2 3; do
             set +o pipefail
@@ -279,7 +279,7 @@ jobs:
           exit 1
 
       - name: Cache Gradle dependencies
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         uses: actions/cache@v4
         with:
           path: |
@@ -290,7 +290,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: Build H2HFİTNESS debug APK
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -311,7 +311,7 @@ jobs:
           exit 1
 
       - name: Upload H2HFİTNESS debug APK
-        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         uses: actions/upload-artifact@v4
         with:
           name: h2hfitness-debug-apk
