@@ -81,6 +81,7 @@ class _SessionGateState extends State<_SessionGate> {
   void initState() {
     super.initState();
     _profile = _loadProfile();
+    _onboarding = _loadOnboarding();
     PushService.instance.restore(widget.userId);
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerNotifications());
   }
@@ -121,9 +122,16 @@ class _SessionGateState extends State<_SessionGate> {
       Supabase.instance.client.from('profiles').select('role')
           .eq('id', widget.userId).maybeSingle().timeout(const Duration(seconds: 15));
 
+  Future<bool> _loadOnboarding() {
+    final future = OnboardingRepository(Supabase.instance.client).isComplete().timeout(const Duration(seconds: 15));
+    // Attach an error listener immediately while the profile request is pending.
+    future.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return future;
+  }
+
   void _retry() => setState(() {
     _profile = _loadProfile();
-    _onboarding = null;
+
   });
 
   @override
@@ -146,9 +154,8 @@ class _SessionGateState extends State<_SessionGate> {
         return StaffDashboardScreen(key: ValueKey(role), role: role!);
       }
       if (destination == AppDestination.reception) return const ReceptionDashboardScreen();
-      final client = Supabase.instance.client;
       return FutureBuilder<bool>(
-        future: _onboarding ??= OnboardingRepository(client).isComplete().timeout(const Duration(seconds: 15)),
+        future: _onboarding ??= _loadOnboarding(),
         builder: (context, onboarding) {
           if (onboarding.connectionState != ConnectionState.done) {
             return const _GateStatus(message: 'Üyelik bilgilerin hazırlanıyor…');
