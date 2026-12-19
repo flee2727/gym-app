@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
@@ -81,6 +82,39 @@ class _SessionGateState extends State<_SessionGate> {
     super.initState();
     _profile = _loadProfile();
     PushService.instance.restore(widget.userId);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerNotifications());
+  }
+
+  Future<void> _offerNotifications() async {
+    try {
+      final service = PushService.instance;
+      if (!service.configured || await service.enabled(widget.userId)) return;
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'push_prompt_seen_${widget.userId}';
+      if (!mounted || prefs.getBool(key) == true) return;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.notifications_active_outlined, color: Color(0xFFFF7518)),
+          title: const Text('Bildirimleri etkinleştir'),
+          content: const Text('Mesajlar, randevular ve salon duyurularından haberdar ol.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Şimdi değil')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('İzin ver')),
+          ],
+        ),
+      );
+      if (!mounted || accepted == null || Supabase.instance.client.auth.currentUser?.id != widget.userId) return;
+      await prefs.setBool(key, true);
+      if (accepted) {
+        final enabled = await service.enable();
+        if (!enabled && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirimleri ayarlardan etkinleştirebilirsin.')));
+        }
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim kaydı tamamlanamadı. Ayarlardan tekrar deneyebilirsin.')));
+    }
   }
 
   Future<Map<String, dynamic>?> _loadProfile() async =>
