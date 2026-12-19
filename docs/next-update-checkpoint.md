@@ -18,6 +18,8 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Monthly workout and nutrition periods: new database-generated inclusive end dates, current/archive views, and assigned workout log checks for current date and ownership. Legacy explicit nutrition end dates retained. Monthly dietitian weekday planning and staff-side date display still require work. Notification delivery and device testing remain unfinished.
 - Announcement prompt: on home entry, show most recent unread published announcement and save acknowledgement per account; list remains below. New scoped receipt table and isolation tests; migration not yet deployed or verified in CI.
 - Staff applications: verified member account can request PT, dietitian or reception role without active gym membership; owner review is atomic with existing audited role-grant procedure; pending duplicate prevention, rejection, and role revocation tests. Entry links from onboarding, expired membership, profile and owner staff management. CI and hosted verification pending. Applicants must sign in again after approval. Onboarding completion now rechecks membership before opening member dashboard.
+- Strength League redesign: private calendar and grouped activity history instead of comparing lifting loads; old ranking RPC client access revoked and opt-in sharing disabled while retaining historical records. Pending CI and device testing.
+- Health: web/desktop no longer invoke mobile Health APIs; Apple Health setup preference scoped per account and restored without claiming permission status; missing values show unavailable instead of fabricated zero. Physical iOS/Android test and staff-sharing consent flow still pending.
 
 ## Remaining scope (not yet complete)
 

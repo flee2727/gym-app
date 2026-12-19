@@ -73,7 +73,7 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
       const SizedBox(height: 18),
       _FeatureTile(icon: Icons.insights, title: 'Gelişim raporlarım', subtitle: 'Ölçümler ve antrenman geçmişi', onTap: () => _open(context, const DevelopmentCenterScreen())),
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
-      _FeatureTile(icon: Icons.leaderboard_outlined, title: 'H2H Güç Ligi', subtitle: 'İsteğe bağlı, takma adla güç sıralaması', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
+      _FeatureTile(icon: Icons.calendar_month_outlined, title: 'H2H Güç Ligi', subtitle: 'Kişisel antrenman günlüğün', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
       FutureBuilder<bool>(
         future: _hasPtAssignment,
@@ -217,9 +217,9 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
     setState(() => _connecting = true);
     try {
       final service = HealthActivityService.instance;
-      final granted = await service.hasReadAccess();
+      final granted = await service.hasReadAccess(accountId: _memberId);
       if (!mounted) return;
-      if (granted == true) {
+      if (granted == true || (granted == null && service.isAppleHealth)) {
         setState(() { _healthConnected = true; _healthError = null; });
         final summary = await service.readToday();
         if (mounted) setState(() => _healthSummary = summary);
@@ -249,11 +249,12 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
   Future<void> _connectHealth() async {
     setState(() { _connecting = true; _healthError = null; });
     try {
-      final granted = await HealthActivityService.instance.requestReadAccess();
+      final granted = await HealthActivityService.instance.requestReadAccess(accountId: _memberId);
       if (!granted) {
         if (mounted) setState(() => _healthError = 'Sağlık verisi izni verilmedi. İstersen daha sonra cihaz ayarlarından izin verebilirsin.');
         return;
       }
+      if (mounted) setState(() => _healthConnected = true);
       final summary = await HealthActivityService.instance.readToday();
       if (mounted) setState(() { _healthConnected = true; _healthSummary = summary; });
     } catch (error) {
@@ -291,7 +292,9 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
                 if (_healthConnected) IconButton(onPressed: _connecting ? null : _refreshHealth, icon: const Icon(Icons.refresh)),
               ]),
               const SizedBox(height: 6),
-              if (_healthSummary == null) ...[
+              if (!HealthActivityService.instance.isSupported) ...[
+                const Text('Cihaz sağlık bağlantısı yalnızca desteklenen Android ve iOS cihazlarda kullanılabilir.'),
+              ] else if (!_healthConnected) ...[
                 const Text('Cihazındaki sağlık uygulamasından adım bilgini görüntüle. İzin vermek isteğe bağlıdır.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -300,7 +303,8 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
                   label: Text(_connecting ? 'Bağlanıyor…' : 'Sağlık uygulamasını bağla'),
                 ),
               ] else ...[
-                _ActivityMetric(icon: Icons.directions_walk, title: 'Bugünkü adımlar', value: _healthSummary!.steps.toString(), unit: 'adım'),
+                if (HealthActivityService.instance.isAppleHealth) const Text('Apple Sağlık kurulumu tamamlandı. Okuma izinlerini cihazındaki Sağlık ayarlarından yönetebilirsin.'),
+                _ActivityMetric(icon: Icons.directions_walk, title: 'Bugünkü adımlar', value: _healthSummary?.steps?.toString() ?? '—', unit: 'adım'),
               ],
               if (_healthError != null) Padding(
                 padding: const EdgeInsets.only(top: 10),

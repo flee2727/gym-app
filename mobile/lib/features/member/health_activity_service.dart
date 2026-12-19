@@ -1,21 +1,25 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class HealthActivitySummary {
   const HealthActivitySummary({
     required this.steps,
   });
 
-  final int steps;
+  final int? steps;
 }
 
 class HealthActivityService {
   HealthActivityService._();
 
   static final HealthActivityService instance = HealthActivityService._();
-  final Health _health = Health();
+  late final Health _health = Health();
+
+  bool get isSupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+  bool get isAppleHealth => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  String _setupKey(String accountId) => 'healthkit_setup_$accountId';
 
   static const _types = <HealthDataType>[
     HealthDataType.STEPS,
@@ -24,15 +28,20 @@ class HealthActivityService {
   Future<void> configure() => _health.configure();
 
   /// Android grants survive app restarts; never prompt just to inspect them.
-  Future<bool?> hasReadAccess() async {
+  Future<bool?> hasReadAccess({required String accountId}) async {
+    if (!isSupported) return false;
+    if (isAppleHealth) {
+      // Apple hides read authorization. Restore the fact that setup was
+      // completed for this account, not an assertion of granted access.
+      return (await SharedPreferences.getInstance()).getBool(_setupKey(accountId)) == true ? null : false;
+    }
     await configure();
-    if (!Platform.isAndroid) return null;
     if (await _health.getHealthConnectSdkStatus() != HealthConnectSdkStatus.sdkAvailable) return false;
     return (await _grantedReadTypes()).contains(HealthDataType.STEPS);
   }
 
   Future<List<HealthDataType>> _grantedReadTypes() async {
-    if (Platform.isIOS) {
+    if (isAppleHealth) {
       // HealthKit intentionally does not disclose read authorization state.
       return _types;
     }
@@ -46,9 +55,10 @@ class HealthActivityService {
     return granted;
   }
 
-  Future<bool> requestReadAccess() async {
+  Future<bool> requestReadAccess({required String accountId}) async {
+    if (!isSupported) return false;
     await configure();
-    if (Platform.isAndroid) {
+    if (!isAppleHealth) {
       final sdkStatus = await _health.getHealthConnectSdkStatus();
       if (sdkStatus == HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
         await _health.installHealthConnect();
@@ -68,10 +78,15 @@ class HealthActivityService {
     // previously granted permissions are not incorrectly reported as failed.
     final authorized = await _health.requestAuthorization(_types,
       permissions: [HealthDataAccess.READ]);
-    return Platform.isIOS ? authorized : (await _grantedReadTypes()).contains(HealthDataType.STEPS);
+    if (isAppleHealth) {
+      if (authorized) await (await SharedPreferences.getInstance()).setBool(_setupKey(accountId), true);
+      return authorized;
+    }
+    return (await _grantedReadTypes()).contains(HealthDataType.STEPS);
   }
 
   Future<HealthActivitySummary> readToday() async {
+    if (!isSupported) throw UnsupportedError('Health data is unavailable on this device');
     await configure();
     final grantedTypes = await _grantedReadTypes();
     if (grantedTypes.isEmpty) {
@@ -84,8 +99,8 @@ class HealthActivityService {
 
     final hasSteps = grantedTypes.contains(HealthDataType.STEPS);
     final steps = hasSteps
-        ? (await _health.getTotalStepsInInterval(start, end)) ?? 0
-        : 0;
+        ? await _health.getTotalStepsInInterval(start, end)
+        : null;
 
     return HealthActivitySummary(steps: steps);
   }
