@@ -1,5 +1,6 @@
 // Trusted scheduled entry point. Never put service credentials in Flutter.
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { notificationPayload } from "./payload.ts";
 type Account = { client_email: string; private_key: string; project_id: string };
 type Delivery = { notification_id: string; token: string; attempt: number };
 const json = (status: number, body: object) => Response.json(body,{status});
@@ -61,8 +62,7 @@ Deno.serve(async(req:Request)=>{
           if(!device||!notice||notice.read_at||device.user_id!==notice.recipient_id)return;
           const res=await fetch("https://fcm.googleapis.com/v1/projects/"+account.project_id+"/messages:send",{
             method:"POST",headers:{"Authorization":"Bearer "+bearer,"Content-Type":"application/json"},
-            body:JSON.stringify({message:{token:row.token,notification:{title:"H2HFITNESS",body:"Yeni bildirimin var."},
-              android:{priority:"high",ttl:"300s",notification:{visibility:"PRIVATE",tag:row.notification_id}}}}),signal:AbortSignal.timeout(8000),
+            body:JSON.stringify(notificationPayload(row.token,row.notification_id)),signal:AbortSignal.timeout(8000),
           });
           if(res.ok){
             const {error:saveError}=await db.from("push_deliveries").update({delivered_at:new Date().toISOString()}).eq("notification_id",row.notification_id).eq("token",row.token);
