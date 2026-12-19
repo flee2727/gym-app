@@ -167,7 +167,7 @@ class _HomeUpdatesState extends State<HomeUpdates>{
  void _load(){
   final client=Supabase.instance.client;final uid=client.auth.currentUser!.id;
   final today=DateTime.now().toIso8601String().substring(0,10);
-  _programs=client.from('workout_programs').select('id,name,starts_on').eq('member_id',uid).eq('active',true).lte('starts_on',today).order('starts_on').limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
+  _programs=client.from('workout_programs').select('id,name,starts_on').eq('member_id',uid).eq('active',true).gte('ends_on',today).order('starts_on').limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
   _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(3).then((r)=>List<Map<String,dynamic>>.from(r));
  }
  String _date(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');return d==null?'Tarih bekleniyor':'${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year}';}

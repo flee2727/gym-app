@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'program_period.dart';
 
 Map<String, List<Map<String, dynamic>>> groupProgramExercises(List<dynamic> items) {
   final sorted = items.map((raw) => Map<String, dynamic>.from(raw as Map)).toList()
@@ -29,7 +30,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
   Future<List<Map<String, dynamic>>> _loadPrograms() async {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser!.id;
-    final programs = await client.from('workout_programs').select('id,name,starts_on,active,created_at,workout_days(id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,sort_order,exercises(name,muscle_group)))')
+    final programs = await client.from('workout_programs').select('id,name,starts_on,ends_on,active,created_at,workout_days(id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,sort_order,exercises(name,muscle_group)))')
       .eq('member_id', uid).order('active', ascending: false).order('created_at', ascending: false).limit(30).timeout(const Duration(seconds: 20));
     final result = <Map<String, dynamic>>[];
     for (final p in programs) {
@@ -73,7 +74,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       if(s.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
       if(s.hasError) return const Center(child:Text('Programlar yüklenemedi.'));
       final allPrograms=s.data??[];
-      final programs=allPrograms.where((p) => _showArchive ? p['active'] != true : p['active'] == true).toList();
+      final programs=allPrograms.where((p) => _showArchive ? programPeriodStatus(p) == 'Arşiv' : programPeriodStatus(p) != 'Arşiv').toList();
       return ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
         Text('Antrenman programların', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
@@ -86,7 +87,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
         ...programs.map((p)=>Card(child:ExpansionTile(
         leading:CircleAvatar(backgroundColor:AppTheme.lime.withValues(alpha:.13),child:const Icon(Icons.fitness_center,color:AppTheme.lime)),title:Text(p['name'] as String),
         initiallyExpanded: !_showArchive,
-        subtitle:Text('${p['active'] == true ? 'Aktif' : 'Arşiv'}${p['starts_on'] == null ? '' : ' • ${p['starts_on']}'}'),
+        subtitle:Text('${programPeriodStatus(p)}${programPeriodLabel(p) == null ? '' : ' • ${programPeriodLabel(p)}'}'),
         children:(p['days'] as List).map<Widget>((day) {
           final groups = groupProgramExercises(day['workout_items'] as List);
           return ExpansionTile(
@@ -99,7 +100,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                   leading: const Icon(Icons.fitness_center),
                   title: Text((item['exercises'] as Map?)?['name'] as String? ?? 'Egzersiz'),
                   subtitle: Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),
-                  trailing: p['active'] != true ? null : IconButton(onPressed: _saving ? null : () => _logSet(item), icon: const Icon(Icons.add_task, color: AppTheme.lime), tooltip: 'Set kaydet'),
+                  trailing: programPeriodStatus(p) != 'Aktif' ? null : IconButton(onPressed: _saving ? null : () => _logSet(item), icon: const Icon(Icons.add_task, color: AppTheme.lime), tooltip: 'Set kaydet'),
                 ),
               ],
             ],

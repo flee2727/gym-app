@@ -61,6 +61,23 @@ insert into public.pt_member_messages(pt_id,member_id,sender_id,message) values
 insert into public.weekly_service_plans(member_id,created_by,creator_role,week_start,days,times) values
  ('c1000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000003','pt',date_trunc('week',current_date)::date,
   array['PT görüşmesi','','','','','',''],array['09:00','','','','','','']);
+insert into public.exercises(id,name,muscle_group) values('c4000000-0000-4000-8000-000000000001','CI exercise','CI');
+insert into public.workout_programs(id,pt_id,member_id,name,starts_on) values
+ ('c5000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','CI current',(now() at time zone 'Europe/Istanbul')::date),
+ ('c5000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','CI past',(now() at time zone 'Europe/Istanbul')::date-60);
+insert into public.workout_days(id,program_id,day_number,title) values
+ ('c6000000-0000-4000-8000-000000000001','c5000000-0000-4000-8000-000000000001',1,'CI current'),
+ ('c6000000-0000-4000-8000-000000000002','c5000000-0000-4000-8000-000000000002',1,'CI past');
+insert into public.workout_items(id,day_id,exercise_id,target_sets,target_reps) values
+ ('c7000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,'1'),
+ ('c7000000-0000-4000-8000-000000000002','c6000000-0000-4000-8000-000000000002','c4000000-0000-4000-8000-000000000001',1,'1');
+insert into public.nutrition_plans(staff_id,member_id,name,starts_on) values
+ ('c1000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','CI monthly',date '2026-12-19');
+do $$ begin
+  if not exists(select 1 from public.nutrition_plans where name='CI monthly' and ends_on=date '2027-01-18') then
+    raise exception 'Nutrition monthly end date incorrect';
+  end if;
+end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","user_metadata":{"role":"owner","platform_admin":true},"app_metadata":{}}',true);
@@ -73,6 +90,11 @@ begin
     raise exception 'User-controlled metadata escalated privileges';
   end if;
   if public.member_has_active_pt() then raise exception 'Unassigned member passed PT gate'; end if;
+  begin
+    insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(a,'c7000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,1);
+    raise exception 'Foreign assigned program item accepted';
+  exception when insufficient_privilege then null;
+  end;
   insert into public.staff_applications(requested_role) values('pt');
   update public.staff_applications set status='approved' where applicant_id=a;
   if not exists(select 1 from public.staff_applications where applicant_id=a and status='pending')
@@ -148,6 +170,12 @@ select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-00000000
 do $$
 begin
   if not public.member_has_active_pt() then raise exception 'Assigned member denied PT gate'; end if;
+  insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(auth.uid(),'c7000000-0000-4000-8000-000000000001','c4000000-0000-4000-8000-000000000001',1,1);
+  begin
+    insert into public.workout_logs(member_id,workout_item_id,exercise_id,set_number,reps) values(auth.uid(),'c7000000-0000-4000-8000-000000000002','c4000000-0000-4000-8000-000000000001',1,1);
+    raise exception 'Expired assigned program accepted';
+  exception when insufficient_privilege then null;
+  end;
   if exists(select 1 from public.staff_applications where applicant_id <> auth.uid()) then
     raise exception 'Cross-account staff application exposure';
   end if;

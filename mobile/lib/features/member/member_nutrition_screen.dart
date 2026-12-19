@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'program_period.dart';
 
 class MemberNutritionScreen extends StatefulWidget {
   const MemberNutritionScreen({super.key});
@@ -15,6 +16,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   final _description=TextEditingController();
   String _type='breakfast';
   bool _busy=false;
+  bool _showPlanArchive=false;
   @override void initState(){super.initState();_refresh();}
   @override void dispose(){_description.dispose();super.dispose();}
   void _refresh(){_hasActivePt=_loadActivePtAssignment();_meals=_loadMeals();_water=_loadWater();_plans=_loadPlans();}
@@ -26,12 +28,12 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
   }
   Future<List<Map<String,dynamic>>> _loadPlans() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,version_number,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,calories,protein_g,carbs_g,fat_g)').eq('member_id',uid).eq('active',true).order('starts_on',ascending:false);
+    final rows=await Supabase.instance.client.from('nutrition_plans').select('id,name,notes,active,version_number,starts_on,ends_on,nutrition_plan_items(id,meal_type,title,description,sort_order)').eq('member_id',uid).order('active',ascending:false).order('starts_on',ascending:false).limit(30);
     return List<Map<String,dynamic>>.from(rows);
   }
   Future<List<Map<String,dynamic>>> _loadMeals() async {
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    final rows=await Supabase.instance.client.from('meals').select('id,meal_type,description,eaten_at,meal_analyses(calories,protein_g,carbs_g,fat_g,ai_comment)').eq('member_id',uid).order('eaten_at',ascending:false).limit(30);
+    final rows=await Supabase.instance.client.from('meals').select('id,meal_type,description,eaten_at').eq('member_id',uid).order('eaten_at',ascending:false).limit(30);
     return List<Map<String,dynamic>>.from(rows);
   }
   Future<int> _loadWater() async {
@@ -99,22 +101,22 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
       ])),
       const SizedBox(height:12),
       Text('Diyetisyenimin planı',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
+      Wrap(spacing:8,children:[ChoiceChip(label:const Text('Güncel plan'),selected:!_showPlanArchive,onSelected:(_)=>setState(()=>_showPlanArchive=false)), ChoiceChip(label:const Text('Arşiv'),selected:_showPlanArchive,onSelected:(_)=>setState(()=>_showPlanArchive=true))]),
       FutureBuilder<List<Map<String,dynamic>>>(future:_plans,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Beslenme planı yüklenemedi.'));
-        final plans=s.data??[];
+        final plans=(s.data??[]).where((p)=>_showPlanArchive ? programPeriodStatus(p)=='Arşiv' : programPeriodStatus(p)!='Arşiv').toList();
         if(plans.isEmpty)return const Card(child:ListTile(title:Text('Henüz sana özel bir beslenme planı atanmadı.')));
         return Column(children:plans.map((plan){
-          final items=List<Map<String,dynamic>>.from(plan['nutrition_plan_items']??[]);
+          final items=List<Map<String,dynamic>>.from(plan['nutrition_plan_items']??[])..sort((a,b)=>((a['sort_order'] as num?)??0).compareTo((b['sort_order'] as num?)??0));
           return Card(child:ExpansionTile(
             leading:const Icon(Icons.assignment_turned_in),
             title:Text(plan['name'] as String),
-            subtitle:Text('Sürüm ${plan['version_number'] ?? 1} • ${plan['notes'] as String? ?? 'Diyetisyen tarafından atandı'}'),
-            children:items.map((item){
+            subtitle:Text('${programPeriodStatus(plan)} • ${programPeriodLabel(plan) ?? 'Tarih belirtilmedi'}'),
+            children:[if ((plan['notes'] as String? ?? '').isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(plan['notes'] as String)), ...items.map((item){
               final labels={'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'};
-              final macros=[if(item['calories']!=null) '${item['calories']} kcal',if(item['protein_g']!=null) 'P ${item['protein_g']}g',if(item['carbs_g']!=null) 'K ${item['carbs_g']}g',if(item['fat_g']!=null) 'Y ${item['fat_g']}g'].join(' • ');
-              return ListTile(leading:const Icon(Icons.restaurant),title:Text('${labels[item['meal_type']]??item['meal_type']} • ${item['title']}'),subtitle:Text('${item['description']}${macros.isEmpty?'':'\n'+macros}'));
-            }).toList(),
+              return ListTile(leading:const Icon(Icons.restaurant),title:Text('${labels[item['meal_type']]??item['meal_type']} • ${item['title']}'),subtitle:Text(item['description'] as String));
+            })],
           ));
         }).toList());
       }),
@@ -130,7 +132,7 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen>{
         if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
         if(s.hasError)return const Text('Öğün geçmişi yüklenemedi.');
         final rows=s.data??[];if(rows.isEmpty)return const Text('Henüz öğün kaydı yok.');
-        return Column(children:rows.map((meal){ final analyses=meal['meal_analyses'] as List? ?? []; final analysis=analyses.isEmpty ? null : analyses.first as Map?; return Card(child:ListTile(leading:const Icon(Icons.restaurant),title:Text(_label(meal['meal_type'] as String)),subtitle:Text(meal['description'] as String),trailing:analysis==null?const Icon(Icons.hourglass_empty):Text('${analysis['calories']??'—'} kcal')));}).toList());
+        return Column(children:rows.map((meal){final date=DateTime.tryParse(meal['eaten_at']?.toString()??'')?.toLocal();return Card(child:ListTile(leading:const Icon(Icons.restaurant),title:Text(_label(meal['meal_type'] as String)),subtitle:Text('${meal['description']} ${date==null?'':'\n${date.day}.${date.month}.${date.year}'}')));}).toList());
       }),
     ]);
     }),

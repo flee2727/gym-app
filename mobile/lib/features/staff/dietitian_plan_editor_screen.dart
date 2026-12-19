@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class DietitianPlanEditorScreen extends StatefulWidget {
   const DietitianPlanEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -24,7 +25,7 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
     final protein = TextEditingController();
     final carbs = TextEditingController();
     final fat = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+    final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: const Text('Öğün planına ekle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'Öğün'), items: const [
@@ -40,13 +41,14 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ekle'))],
     )));
-    if (ok == true && title.text.trim().isNotEmpty && description.text.trim().isNotEmpty) {
+    if (mounted && ok == true && title.text.trim().isNotEmpty && description.text.trim().isNotEmpty) {
       setState(() => _items.add(_MealDraft(type, title.text.trim(), description.text.trim(), double.tryParse(calories.text.replaceAll(',', '.')), double.tryParse(protein.text.replaceAll(',', '.')), double.tryParse(carbs.text.replaceAll(',', '.')), double.tryParse(fat.text.replaceAll(',', '.')))));
     }
     title.dispose(); description.dispose(); calories.dispose(); protein.dispose(); carbs.dispose(); fat.dispose();
   }
 
   Future<void> _save() async {
+    if (_busy) return;
     if (_name.text.trim().isEmpty || _items.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan adı ve en az bir öğün gerekli.'))); return; }
     setState(() => _saving = true);
     try {
@@ -65,14 +67,14 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
         'plan_items': payload,
       });
       if (mounted) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kişiye özel beslenme planı ${widget.memberName} adlı danışana atandı.'))); Navigator.pop(context, true); }
-    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan kaydedilemedi. Diyetisyen atamasını ve Stage 5 migration durumunu kontrol et.'))); }
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plan kaydedilemedi. Bağlantını ve danışan yetkisini kontrol et.'))); }
     finally { if (mounted) setState(() => _saving = false); }
   }
 
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('${widget.memberName} • Beslenme planı')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Bu plan yalnızca seçilen danışana atanır.'),
+      const Text('Bu aylık plan yalnızca seçilen danışana atanır ve bugünden itibaren bir takvim ayı geçerlidir.'),
       const SizedBox(height: 8),
       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Plan adı', border: OutlineInputBorder())),
       const SizedBox(height: 8),

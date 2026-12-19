@@ -148,7 +148,8 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
         final exercises = snapshot.data ?? [];
         return ListView(padding: const EdgeInsets.all(16), children: [
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Program sadece bu danışana atanır', style: Theme.of(context).textTheme.titleMedium),
+            Text('Aylık antrenman programı', style: Theme.of(context).textTheme.titleMedium),
+            const Text('Plan bugünden itibaren bir takvim ayı geçerlidir. Seçilen haftalık günler bu dönem boyunca gösterilir.'),
             const SizedBox(height: 8),
             TextField(controller: _name, decoration: const InputDecoration(labelText: 'Program adı', border: OutlineInputBorder())),
             const SizedBox(height: 8),
