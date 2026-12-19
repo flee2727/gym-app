@@ -20,8 +20,13 @@ void main() {
     expect(find.text('Uİ'), findsOneWidget);
     await tester.tap(find.byTooltip('Profil fotoğrafı seç'));
     expect(picks, 1);
-    await tester.ensureVisible(find.text('Profili düzenle'));
-    await tester.tap(find.text('Profili düzenle'));
+    final editButton = find.widgetWithText(OutlinedButton, 'Profili düzenle');
+    await tester.scrollUntilVisible(editButton, 150, scrollable: find.byType(Scrollable));
+    await tester.ensureVisible(editButton);
+    await tester.pumpAndSettle();
+    expect(editButton.hitTestable(), findsOneWidget);
+    await tester.tap(editButton);
+    await tester.pump();
     expect(edits, 1);
     expect(tester.takeException(), isNull);
   });
