@@ -3,7 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../member/appointment_slots.dart';
 
 class PtAppointmentsScreen extends StatefulWidget {
-  const PtAppointmentsScreen({super.key});
+  const PtAppointmentsScreen({super.key, this.ownerView = false});
+  final bool ownerView;
   @override
   State<PtAppointmentsScreen> createState() => _PtAppointmentsScreenState();
 }
@@ -14,10 +15,10 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
   void initState() { super.initState(); _load(); }
   void _load() {
     final client = Supabase.instance.client;
-    _appointments = client.from('pt_appointments')
-      .select('id,starts_at,ends_at,status,member_note,profiles!pt_appointments_member_id_fkey(full_name)')
-      .eq('pt_id', client.auth.currentUser!.id)
-      .order('starts_at')
+    final query = client.from('pt_appointments')
+      .select('id,starts_at,ends_at,status,member_note,profiles!pt_appointments_member_id_fkey(full_name),trainer:profiles!pt_appointments_pt_id_fkey(full_name)');
+    _appointments = (widget.ownerView ? query : query.eq('pt_id', client.auth.currentUser!.id))
+      .order('starts_at', ascending: false)
       .then((rows) => List<Map<String, dynamic>>.from(rows));
   }
   String _date(String value) {
@@ -28,7 +29,8 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
   Future<void> _setStatus(String id, String status) async {
     setState(() => _busy = true);
     try {
-      await Supabase.instance.client.from('pt_appointments').update({'status': status}).eq('id', id);
+      final changed = await Supabase.instance.client.from('pt_appointments').update({'status': status}).eq('id', id).select('id');
+      if (changed.isEmpty) throw StateError('Randevu güncellenmedi');
       if (mounted) setState(_load);
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Randevu güncellenemedi.')));
@@ -98,8 +100,8 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Birebir PT randevuları'), actions: [
-      IconButton(tooltip:'Ders planla',onPressed:_busy?null:_planAppointment,icon:const Icon(Icons.add)),
+    appBar: AppBar(title: Text(widget.ownerView ? 'Tüm PT randevuları' : 'Birebir PT randevuları'), actions: [
+      if (!widget.ownerView) IconButton(tooltip:'Ders planla',onPressed:_busy?null:_planAppointment,icon:const Icon(Icons.add)),
       IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
     ]),
     body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -108,12 +110,13 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const Center(child: Text('Randevular yüklenemedi.'));
         final rows = snapshot.data ?? [];
-        if (rows.isEmpty) return Center(child: Column(mainAxisSize: MainAxisSize.min, children:[const Text('Henüz randevu talebi yok.'), FilledButton.icon(onPressed:_busy?null:_planAppointment,icon:const Icon(Icons.add),label:const Text('Ders planla'))]));
+        if (rows.isEmpty) return Center(child: Column(mainAxisSize: MainAxisSize.min, children:[const Text('Henüz randevu talebi yok.'), if (!widget.ownerView) FilledButton.icon(onPressed:_busy?null:_planAppointment,icon:const Icon(Icons.add),label:const Text('Ders planla'))]));
         return ListView(padding: const EdgeInsets.all(16), children: rows.map((row) {
           final member = row['profiles'] as Map? ?? {};
           final status = row['status'] as String? ?? 'pending';
           return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(member['full_name'] as String? ?? 'Danışan', style: Theme.of(context).textTheme.titleMedium),
+            if(widget.ownerView) Text('PT: ${(row['trainer'] as Map?)?['full_name'] ?? 'Personel'}'),
             Text('${_date(row['starts_at'] as String)} – ${_date(row['ends_at'] as String)}'),
             if ((row['member_note'] as String? ?? '').isNotEmpty) Text('Not: ${row['member_note']}'),
             const SizedBox(height: 8),
@@ -123,6 +126,10 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
                 TextButton(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'cancelled'), child: const Text('Reddet')),
                 FilledButton(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'confirmed'), child: const Text('Onayla')),
               ],
+              if (status == 'confirmed' && widget.ownerView) TextButton(onPressed: _busy ? null : () async {
+                final ok = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Ders iptal edilsin mi?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İptal et'))]));
+                if(ok==true && mounted) await _setStatus(row['id'] as String,'cancelled');
+              },child:const Text('İptal et')),
               if (status == 'confirmed') FilledButton.tonal(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'completed'), child: const Text('Tamamlandı')),
             ]),
           ])));

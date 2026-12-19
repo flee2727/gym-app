@@ -26,12 +26,14 @@ class OwnerDashboardScreen extends StatefulWidget {
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _members;
   late Future<int?> _occupancy;
+  int _desktopIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _members = _loadMembers().timeout(const Duration(seconds: 15));
     _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15));
+    _observeLoads();
   }
 
   Future<List<Map<String, dynamic>>> _loadMembers() async {
@@ -63,7 +65,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return value as int?;
   }
 
-  void _refresh() => setState(() { _members = _loadMembers().timeout(const Duration(seconds: 15)); _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15)); });
+  void _observeLoads() {
+    _members.then<void>((_) {}, onError:(Object _,StackTrace __) {});
+    _occupancy.then<void>((_) {}, onError:(Object _,StackTrace __) {});
+  }
+  void _refresh() => setState(() { _members = _loadMembers().timeout(const Duration(seconds: 15)); _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15)); _observeLoads(); });
 
 
   Future<void> _showMemberActions(Map<String, dynamic> member) async {
@@ -287,8 +293,19 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     ),
   );
 
+  Widget? _desktopPage(int index) => switch(index) {
+    1 => const OwnerMembershipScreen(),
+    2 => const OwnerOperationsScreen(),
+    3 => const OwnerStaffManagementScreen(),
+    4 => const OwnerStaffCalendarScreen(),
+    5 => const OwnerAuditHistoryScreen(),
+    _ => null,
+  };
+
   @override
-  Widget build(BuildContext context) => AdaptiveRoleScaffold(
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 900;
+    return AdaptiveRoleScaffold(
     appBar: AppBar(
       title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('H2H YÖNETİM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)))]),
       actions: [
@@ -298,7 +315,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
       ],
     ),
-    body: FutureBuilder<List<Map<String, dynamic>>>(
+    body: (desktop ? _desktopPage(_desktopIndex) : null) ?? FutureBuilder<List<Map<String, dynamic>>>(
       future: _members,
       builder: (context, snapshot) {
         final membersReady = snapshot.connectionState == ConnectionState.done && !snapshot.hasError;
@@ -398,19 +415,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         );
       },
     ),
-      currentIndex: 0,
-      destinations: const [
+      currentIndex: desktop ? _desktopIndex : 0,
+      destinations: [
         NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
         NavigationDestination(icon: Icon(Icons.card_membership), selectedIcon: Icon(Icons.card_membership), label: 'Üyelikler'),
         NavigationDestination(icon: Icon(Icons.tune), selectedIcon: Icon(Icons.tune), label: 'İşlemler'),
-        NavigationDestination(icon: Icon(Icons.groups), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+        const NavigationDestination(icon: Icon(Icons.groups), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+        if(desktop) const NavigationDestination(icon:Icon(Icons.calendar_month),label:'Takvim'),
+        if(desktop) const NavigationDestination(icon:Icon(Icons.history),label:'İşlem geçmişi'),
       ],
       onSelected: (index) {
-        final page = index == 1 ? const OwnerMembershipScreen()
-          : index == 2 ? const OwnerOperationsScreen()
-          : index == 3 ? const OwnerStaffManagementScreen()
-          : null;
+        if(desktop) {setState(()=>_desktopIndex=index); if(index==0)_refresh(); return;}
+        final page = _desktopPage(index);
         if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },
   );
+  }
 }

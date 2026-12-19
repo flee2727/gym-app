@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/theme/app_theme.dart';
 import '../staff/weekly_service_plan_screen.dart' show mondayOf, weekDayLabels;
 import 'owner_staff_shifts_screen.dart';
+import 'staff_calendar_view.dart';
 import '../staff/pt_appointments_screen.dart';
 import '../staff/staff_availability_manage_screen.dart';
 
@@ -14,61 +16,146 @@ class OwnerStaffCalendarScreen extends StatefulWidget {
 
 class _OwnerStaffCalendarScreenState extends State<OwnerStaffCalendarScreen> {
   final _db = Supabase.instance.client;
-  late DateTime _week;
+  late DateTime _day;
   late Future<List<Map<String,dynamic>>> _events;
-  String _filter = 'Tümü';
+  String _filter = 'Tümü', _staff = '', _mode = 'Hafta';
+  Future<List<Map<String,dynamic>>>? _presence;
+  DateTime get _week => mondayOf(_day);
+  DateTime _today() { final d=DateTime.now().toUtc().add(const Duration(hours:3)); return DateTime(d.year,d.month,d.day); }
   String _date(DateTime date) => date.toIso8601String().substring(0,10);
   @override
-  void initState() { super.initState(); _week = mondayOf(DateTime.now().toUtc().add(const Duration(hours:3))); _events = _load(); }
+  void initState() { super.initState(); _day = _today(); _events = _load(); if(widget.ownerControls) _presence = _loadPresence(); }
 
   Future<List<Map<String,dynamic>>> _load() async {
-    final start = _week;
-    final end = DateTime(start.year,start.month,start.day+7);
-    final raw = await _db.rpc('team_staff_calendar', params: {
-      'from_day': _date(start), 'to_day': _date(end),
-    }).timeout(const Duration(seconds: 20));
-    final events = <Map<String,dynamic>>[];
-    for (final value in raw as List) {
-      final row = Map<String,dynamic>.from(value as Map);
-      final begins = DateTime.tryParse(row['begins']?.toString() ?? '')?.toUtc().add(const Duration(hours:3));
-      final finishes = DateTime.tryParse(row['finishes']?.toString() ?? '')?.toUtc().add(const Duration(hours:3));
-      if (begins == null || finishes == null) continue;
-      // Represent salon-local dates consistently even on devices abroad.
-      events.add({...row, 'begins': DateTime(begins.year,begins.month,begins.day,begins.hour,begins.minute),
-        'finishes': DateTime(finishes.year,finishes.month,finishes.day,finishes.hour,finishes.minute)});
+    final start = _mode=='Ay'?DateTime(_day.year,_day.month):_week;
+    final end = _mode=='Ay'?DateTime(_day.year,_day.month+1):DateTime(start.year,start.month,start.day+7);
+    final windows = <Future<dynamic>>[];
+    for(var d=start;d.isBefore(end);d=DateTime(d.year,d.month,d.day+7)){
+      final next=DateTime(d.year,d.month,d.day+7);
+      windows.add(_db.rpc('team_staff_calendar',params:{'from_day':_date(d),'to_day':_date(next.isAfter(end)?end:next)}));
+    }
+    final raw=await Future.wait(windows).timeout(const Duration(seconds:20));
+    final events=<Map<String,dynamic>>[];
+    final seen=<String>{};
+    for(final chunk in raw) {
+      for(final value in chunk as List){
+        final row=Map<String,dynamic>.from(value as Map);
+        // A long leave can appear in more than one seven-day RPC window.
+        final key=row.entries.map((e)=>'${e.key}:${e.value}').join('|');
+        if(!seen.add(key)) continue;
+        final begins=DateTime.tryParse(row['begins']?.toString()??'')?.toUtc().add(const Duration(hours:3));
+        final finishes=DateTime.tryParse(row['finishes']?.toString()??'')?.toUtc().add(const Duration(hours:3));
+        if(begins==null||finishes==null) continue;
+        events.add({...row,'begins':DateTime(begins.year,begins.month,begins.day,begins.hour,begins.minute),
+          'finishes':DateTime(finishes.year,finishes.month,finishes.day,finishes.hour,finishes.minute)});
+      }
     }
     return events;
   }
-
-  void _changeWeek(int delta) => setState(() { _week=DateTime(_week.year,_week.month,_week.day+7*delta); _events=_load(); });
-  String _time(DateTime date) => '${date.hour.toString().padLeft(2,'0')}:${date.minute.toString().padLeft(2,'0')}';
+  Future<List<Map<String,dynamic>>> _loadPresence() async {
+    final data=await Future.wait([
+      _db.from('profiles').select('id,full_name').eq('role','pt').order('full_name'),
+      _db.from('staff_presence').select('staff_id').isFilter('checked_out_at',null),
+    ]).timeout(const Duration(seconds:15));
+    final active=data[1].map((r)=>r['staff_id']).toSet();
+    return [for(final row in data[0]) {...row,'present':active.contains(row['id'])}];
+  }
+  void _reload()=>setState((){_events=_load();if(widget.ownerControls)_presence=_loadPresence();});
+  void _navigate(int delta)=>setState((){
+    _day=_mode=='Ay'?DateTime(_day.year,_day.month+delta):DateTime(_day.year,_day.month,_day.day+delta*(_mode=='Gün'?1:7));
+    _events=_load();
+  });
+  void _setMode(String mode)=>setState((){_mode=mode;_events=_load();});
+  Future<void> _open(Widget page) async {await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>page)); if(mounted)_reload();}
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title:const Text('Personel takvimi'), actions: [IconButton(onPressed: () => setState(() => _events = _load()), icon: const Icon(Icons.refresh))]),
-    body: FutureBuilder<List<Map<String,dynamic>>>(future:_events,builder:(context,snapshot){
-      if(snapshot.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
-      if(snapshot.hasError) return Center(child:TextButton(onPressed:()=>setState(()=>_events=_load()),child:const Text('Takvimi tekrar yükle')));
-      final rows=(snapshot.data??[]).where((r)=>_filter=='Tümü'||r['category']==_filter).toList();
+  Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Personel takvimi'),actions:[
+      IconButton(tooltip:'Bugün',onPressed:()=>setState((){_day=_today();_events=_load();}),icon:const Icon(Icons.today)),
+      IconButton(tooltip:'Yenile',onPressed:_reload,icon:const Icon(Icons.refresh)),
+    ]),
+    body:FutureBuilder<List<Map<String,dynamic>>>(future:_events,builder:(context,snapshot){
+      final all=snapshot.data??[];
+      final names=all.map((r)=>r['staff_name']?.toString()??'Personel').toSet().toList()..sort();
+      final currentStaff=names.contains(_staff)?_staff:'';
+      final rows=all.where((r)=>(_filter=='Tümü'||r['category']==_filter)&&(currentStaff.isEmpty||r['staff_name']==currentStaff)).toList();
+      final range=_mode=='Ay'?'${_day.month.toString().padLeft(2,'0')} / ${_day.year}':_mode=='Gün'? '${calendarDate(_day)}.${_day.year}':'${calendarDate(_week)} – ${calendarDate(DateTime(_week.year,_week.month,_week.day+6))}';
       return ListView(padding:const EdgeInsets.all(16),children:[
-        Row(children:[IconButton(tooltip:'Önceki hafta',onPressed:()=>_changeWeek(-1),icon:const Icon(Icons.chevron_left)),Expanded(child:Text('${_week.day}.${_week.month} – ${DateTime(_week.year,_week.month,_week.day+6).day}.${DateTime(_week.year,_week.month,_week.day+6).month}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),IconButton(tooltip:'Sonraki hafta',onPressed:()=>_changeWeek(1),icon:const Icon(Icons.chevron_right))]),
-        if(widget.ownerControls) OutlinedButton.icon(onPressed:()async{await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const OwnerStaffShiftsScreen()));if(mounted)setState(()=>_events=_load());},icon:const Icon(Icons.edit_calendar),label:const Text('Vardiya ve izinleri düzenle')),
-        if(widget.ptControls) FilledButton.icon(onPressed: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen()));
-          if (mounted) setState(() => _events = _load());
-        }, icon: const Icon(Icons.event_available), label: const Text('Randevularımı yönet')),
-        if(widget.availabilityControls) OutlinedButton.icon(onPressed: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen()));
-          if (mounted) setState(() => _events = _load());
-        }, icon: const Icon(Icons.schedule), label: const Text('Çalışma saatlerim')),
-        Wrap(spacing:6,children:[for(final category in ['Tümü','Vardiya','İzin','Grup dersi','Randevu']) ChoiceChip(label:Text(category),selected:_filter==category,onSelected:(_)=>setState(()=>_filter=category))]),
-        for(var i=0;i<7;i++) ..._dayRows(DateTime(_week.year,_week.month,_week.day+i),weekDayLabels[i],rows),
+        Wrap(spacing:8,runSpacing:8,children:[
+          if(widget.ownerControls) OutlinedButton.icon(onPressed:()=>_open(const OwnerStaffShiftsScreen()),icon:const Icon(Icons.edit_calendar),label:const Text('Vardiya ve izin')),
+          if(widget.ownerControls) FilledButton.icon(onPressed:()=>_open(const PtAppointmentsScreen(ownerView:true)),icon:const Icon(Icons.event_available),label:const Text('Dersleri yönet')),
+          if(widget.ptControls) FilledButton.icon(onPressed:()=>_open(const PtAppointmentsScreen()),icon:const Icon(Icons.event_available),label:const Text('Randevularım')),
+          if(widget.availabilityControls) OutlinedButton.icon(onPressed:()=>_open(const StaffAvailabilityManageScreen()),icon:const Icon(Icons.schedule),label:const Text('Çalışma saatlerim')),
+        ]),
+        if(widget.ownerControls) FutureBuilder<List<Map<String,dynamic>>>(future:_presence,builder:(context,s){
+          if(s.connectionState!=ConnectionState.done)return const SizedBox.shrink();
+          return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('PT salon durumu',style:TextStyle(fontWeight:FontWeight.bold)),
+            if(s.hasError)const Text('Yoklama bilgisi alınamadı.')
+            else if((s.data??[]).isEmpty)const Text('Kayıtlı PT yok.')
+            else Wrap(spacing:8,runSpacing:6,children:[for(final r in s.data!) Chip(avatar:Icon(Icons.circle,size:10,color:r['present']==true?AppTheme.success:AppTheme.muted),label:Text('${r['full_name']??'PT'} · ${r['present']==true?'Salonda':'Aktif giriş yok'}'))]),
+          ])));
+        }),
+        const SizedBox(height:12),
+        Row(children:[
+          IconButton(tooltip:'Önceki',onPressed:()=>_navigate(-1),icon:const Icon(Icons.chevron_left)),
+          Expanded(child:Text(range,textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
+          IconButton(tooltip:'Sonraki',onPressed:()=>_navigate(1),icon:const Icon(Icons.chevron_right)),
+        ]),
+        Wrap(spacing:8,children:[for(final m in ['Gün','Hafta','Ay']) ChoiceChip(label:Text(m),selected:_mode==m,onSelected:(_)=>_setMode(m))]),
+        const SizedBox(height:12),
+        if(snapshot.connectionState!=ConnectionState.done) const Center(child:Padding(padding:EdgeInsets.all(32),child:CircularProgressIndicator()))
+        else if(snapshot.hasError) Card(child:ListTile(title:const Text('Takvim yüklenemedi'),trailing:TextButton(onPressed:_reload,child:const Text('Tekrar dene'))))
+        else ...[
+          DropdownButtonFormField<String>(key:ValueKey(currentStaff),initialValue:currentStaff,isExpanded:true,
+            decoration:const InputDecoration(labelText:'Personel filtresi'),
+            items:[const DropdownMenuItem(value:'',child:Text('Tüm personel')),for(final name in names) DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))],
+            onChanged:(v)=>setState(()=>_staff=v??'')),
+          const SizedBox(height:10),
+          Wrap(spacing:6,runSpacing:4,children:[for(final c in ['Tümü','Randevu','Grup dersi','Vardiya','İzin']) ChoiceChip(label:Text(c),selected:_filter==c,onSelected:(_)=>setState(()=>_filter=c))]),
+          const SizedBox(height:12),
+          _summary(_mode=='Gün'?calendarEventsOn(_day,rows):rows),
+          const SizedBox(height:16),
+          if(_mode=='Ay') _month(rows)
+          else if(_mode=='Hafta') LayoutBuilder(builder:(context,box)=>box.maxWidth>=1000?_weekGrid(rows):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(var i=0;i<7;i++) _dayChip(DateTime(_week.year,_week.month,_week.day+i),rows)])),
+            const SizedBox(height:12),..._dayList(_day,rows),
+          ]))
+          else ..._dayList(_day,rows),
+        ],
       ]);
     }),
   );
-
-  List<Widget> _dayRows(DateTime day,String label,List<Map<String,dynamic>> events) {
-    final tomorrow=DateTime(day.year,day.month,day.day+1);
-    final visible=events.where((e)=>(e['begins'] as DateTime).isBefore(tomorrow)&&(e['finishes'] as DateTime).isAfter(day));
-    return [Padding(padding:const EdgeInsets.only(top:18,bottom:5),child:Text('$label • ${day.day}.${day.month}',style:Theme.of(context).textTheme.titleMedium)),if(visible.isEmpty)const Padding(padding:EdgeInsets.all(8),child:Text('Planlanmış işlem yok.')),for(final e in visible) Card(child:ListTile(leading:const Icon(Icons.event_note),title:Text('${e['category']} • ${e['staff_name']??'Personel'}'),subtitle:Text(e['category']=='İzin'?'Tüm gün':'${_time(e['begins'] as DateTime)} – ${_time(e['finishes'] as DateTime)}${e['title']==null?'':' • ${e['title']}'}')))];
+  Widget _summary(List<Map<String,dynamic>> rows)=>Wrap(spacing:8,runSpacing:8,children:[
+    _stat('Onaylı ders',rows.where((r)=>r['category']=='Randevu'&&r['status']=='confirmed').length,AppTheme.success),
+    _stat('Bekleyen',rows.where((r)=>r['status']=='pending').length,AppTheme.warning),
+    _stat('Grup dersi',rows.where((r)=>r['category']=='Grup dersi').length,const Color(0xFF9DC8F5)),
+  ]);
+  Widget _stat(String label,int value,Color color)=>Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),decoration:BoxDecoration(color:AppTheme.panel,borderRadius:BorderRadius.circular(10),border:Border.all(color:AppTheme.surfaceBorder)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$value',style:TextStyle(color:color,fontSize:22,fontWeight:FontWeight.w800)),Text(label)]));
+  Widget _dayChip(DateTime day,List<Map<String,dynamic>> rows)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(label:Text('${weekDayLabels[day.weekday-1].substring(0,3)} ${day.day} · ${calendarEventsOn(day,rows).length}'),selected:_date(day)==_date(_day),onSelected:(_)=>setState(()=>_day=day)));
+  List<Widget> _dayList(DateTime day,List<Map<String,dynamic>> rows) {
+    final events=calendarEventsOn(day,rows);
+    return [Text('${weekDayLabels[day.weekday-1]} · ${calendarDate(day)}',style:Theme.of(context).textTheme.titleLarge),const SizedBox(height:8),
+      if(events.isEmpty) const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('Planlanmış işlem yok.'))),
+      for(final event in events) StaffCalendarEventCard(row:event)];
+  }
+  Widget _weekGrid(List<Map<String,dynamic>> rows)=>Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    for(var i=0;i<7;i++) Expanded(child:Padding(padding:const EdgeInsets.only(right:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(weekDayLabels[i],style:const TextStyle(fontWeight:FontWeight.bold)),Text(calendarDate(DateTime(_week.year,_week.month,_week.day+i))),const Divider(),
+      for(final e in calendarEventsOn(DateTime(_week.year,_week.month,_week.day+i),rows)) StaffCalendarEventCard(row:e),
+    ]))),
+  ]);
+  Widget _month(List<Map<String,dynamic>> rows) {
+    final first=DateTime(_day.year,_day.month);
+    final count=DateTime(_day.year,_day.month+1,0).day;
+    return Column(children:[
+      Row(children:[for(final label in ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz']) Expanded(child:Center(child:Text(label)))]),
+      GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:7,mainAxisSpacing:4,crossAxisSpacing:4,mainAxisExtent:72),itemCount:count+first.weekday-1,itemBuilder:(context,index){
+        final n=index-first.weekday+2;
+        if(n<1)return const SizedBox.shrink();
+        final day=DateTime(first.year,first.month,n);
+        final total=calendarEventsOn(day,rows).length;
+        return Material(color:AppTheme.panel,borderRadius:BorderRadius.circular(8),child:InkWell(onTap:()=>setState((){_day=day;_mode='Gün';_events=_load();}),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text('$n'),if(total>0) Text('$total',style:const TextStyle(color:AppTheme.orange,fontWeight:FontWeight.bold))]))));
+      }),
+    ]);
   }
 }

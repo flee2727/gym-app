@@ -75,7 +75,7 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
       const SizedBox(height: 18),
       _FeatureTile(icon: Icons.insights, title: 'Gelişim raporlarım', subtitle: 'Ölçümler ve antrenman geçmişi', onTap: () => _open(context, const DevelopmentCenterScreen())),
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
-      _FeatureTile(icon: Icons.calendar_month_outlined, title: 'H2H Güç Ligi', subtitle: 'Kişisel antrenman günlüğün', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
+      _FeatureTile(icon: Icons.groups_outlined, title: 'H2H Güç Ligi', subtitle: 'Salon etkinlikleri ve topluluk', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
       _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
       FutureBuilder<bool>(
         future: _hasPtAssignment,
