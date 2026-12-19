@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -21,8 +22,26 @@ class HealthActivityRing extends StatelessWidget {
   final bool refreshing;
 
   static const _colors = [
-    Color(0xFFFFA36D), Color(0xFF66D9D5), Color(0xFFB4A2FF),
+    Color(0xFFFF345D), Color(0xFF00D8F2), Color(0xFFCCFA00),
   ];
+
+  static const _labels = ['Bugünkü adımlar', 'Son mesafe kaydı', 'Dinlenik nabız'];
+  static const _numberStyle = TextStyle(
+    fontWeight: FontWeight.w700,
+    fontFeatures: [FontFeature.tabularFigures()],
+    letterSpacing: -0.45,
+    height: 1.12,
+  );
+
+  static String _formatSteps(int number) {
+    final raw = number.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      if (i > 0 && (raw.length - i) % 3 == 0) out.write('.');
+      out.write(raw[i]);
+    }
+    return out.toString();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +51,10 @@ class HealthActivityRing extends StatelessWidget {
     final time = measuredAt?.toLocal();
     final timeLabel = time == null ? null
         : MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(time));
-    final value = valid ? steps.toString() : '—';
+    final value = valid ? _formatSteps(steps!) : '—';
     final values = [
       value,
-      distance == null ? '—' : '${(distance / 1000).toStringAsFixed(2)} km',
+      distance == null ? '—' : '${(distance / 1000).toStringAsFixed(2).replaceAll('.', ',')} km',
       pulse == null ? '—' : '${pulse.round()} atım/dk',
     ];
     return Column(children: [
@@ -54,9 +73,14 @@ class HealthActivityRing extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.directions_walk_rounded, color: _colors[0], size: 24),
-                      Text(value, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
-                      const Text('Bugün', style: TextStyle(color: AppTheme.muted)),
+                      Icon(Icons.directions_walk_rounded, color: _colors[0], size: 19),
+                      const SizedBox(height: 3),
+                      Text(value, style: _numberStyle.copyWith(fontSize: 29, color: AppTheme.white)),
+                      const SizedBox(height: 2),
+                      const Text('adım', style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w500,
+                        color: AppTheme.muted, height: 1.1,
+                      )),
                     ]),
                   ),
                 ),
@@ -68,16 +92,28 @@ class HealthActivityRing extends StatelessWidget {
       const SizedBox(height: 12),
       for (var i = 0; i < values.length; i++)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            Container(width: 10, height: 10,
-                decoration: BoxDecoration(color: _colors[i], shape: BoxShape.circle)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(const ['Bugünkü adımlar', 'Son mesafe kaydı', 'Dinlenik nabız'][i])),
-            const SizedBox(width: 8),
-            Flexible(child: Text(values[i], textAlign: TextAlign.end,
-                style: const TextStyle(fontWeight: FontWeight.w700))),
-          ]),
+          padding: const EdgeInsets.only(bottom: 6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.panelRaised,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Container(width: 9, height: 9,
+                    decoration: BoxDecoration(color: _colors[i], shape: BoxShape.circle)),
+                const SizedBox(width: 9),
+                Expanded(flex: 5, child: Text(_labels[i], style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w500, height: 1.25,
+                  color: AppTheme.white,
+                ))),
+                const SizedBox(width: 8),
+                Flexible(flex: 5, child: Text(values[i], textAlign: TextAlign.end,
+                    style: _numberStyle.copyWith(fontSize: 17, color: _colors[i]))),
+              ]),
+            ),
+          ),
         ),
       const SizedBox(height: 8),
       Text(refreshing ? 'Veriler yenileniyor…'
@@ -97,7 +133,7 @@ class _HealthArcs extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final stroke = size.shortestSide * 0.052;
+    final stroke = size.shortestSide * 0.057;
     if (stroke <= 0) return;
     for (var i = 0; i < colors.length; i++) {
       final radius = size.shortestSide * (0.45 - i * 0.085);
@@ -108,7 +144,7 @@ class _HealthArcs extends CustomPainter {
         // Fixed, staggered gaps identify the three metrics. Arc length is not
         // scaled by a target, calorie budget, or exercise amount.
         canvas.drawArc(Rect.fromCircle(center: center, radius: radius),
-          -math.pi / 2 + i * 0.52, math.pi * 1.72, false,
+          -math.pi / 2 + i * 0.52, math.pi * 1.64, false,
           paint..color = colors[i]);
       }
     }
@@ -116,5 +152,6 @@ class _HealthArcs extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HealthArcs oldDelegate) =>
-      oldDelegate.available.toString() != available.toString();
+      oldDelegate.available.toString() != available.toString() ||
+      oldDelegate.colors.toString() != colors.toString();
 }

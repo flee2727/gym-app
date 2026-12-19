@@ -15,7 +15,7 @@ void main() {
     expect(find.text('0'), findsWidgets);
     expect(find.text('Adım verisi şu anda yok'), findsNothing);
     await show(1234);
-    expect(find.text('1234'), findsWidgets);
+    expect(find.text('1.234'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(
       body: HealthActivityRing(steps: 1200, distanceMeters: 750, restingHeartRate: 71),
     )));
-    expect(find.text('0.75 km'), findsOneWidget);
+    expect(find.text('0,75 km'), findsOneWidget);
     expect(find.text('71 atım/dk'), findsOneWidget);
     expect(find.text('Son mesafe kaydı'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -45,7 +45,7 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('1234'), findsWidgets);
+    expect(find.text('1.234'), findsWidgets);
     expect(find.text('Veriler yenileniyor…'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
