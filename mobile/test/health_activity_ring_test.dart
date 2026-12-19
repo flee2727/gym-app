@@ -41,11 +41,12 @@ void main() {
       home: const Scaffold(
         body: Padding(
           padding: EdgeInsets.all(36),
-          child: HealthActivityRing(steps: 1234, refreshing: true),
+          child: HealthActivityRing(steps: 1234, distanceMeters: 12000, restingHeartRate: 71, refreshing: true),
         ),
       ),
     ));
     expect(find.text('1.234'), findsWidgets);
+    await tester.ensureVisible(find.text('Veriler yenileniyor…'));
     expect(find.text('Veriler yenileniyor…'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

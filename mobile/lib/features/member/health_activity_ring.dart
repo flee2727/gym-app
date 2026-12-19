@@ -57,7 +57,7 @@ class HealthActivityRing extends StatelessWidget {
       distance == null ? '—' : '${(distance / 1000).toStringAsFixed(2).replaceAll('.', ',')} km',
       pulse == null ? '—' : '${pulse.round()} atım/dk',
     ];
-    return Column(children: [
+    final content = Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(height: 16),
       LayoutBuilder(builder: (context, constraints) {
         final diameter = constraints.maxWidth.clamp(0.0, 240.0).toDouble();
@@ -100,18 +100,30 @@ class HealthActivityRing extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                Container(width: 9, height: 9,
+              child: LayoutBuilder(builder: (context, constraints) {
+                final label = Row(children: [
+                  Container(width: 9, height: 9,
                     decoration: BoxDecoration(color: _colors[i], shape: BoxShape.circle)),
-                const SizedBox(width: 9),
-                Expanded(flex: 5, child: Text(_labels[i], style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w500, height: 1.25,
-                  color: AppTheme.white,
-                ))),
-                const SizedBox(width: 8),
-                Flexible(flex: 5, child: Text(values[i], textAlign: TextAlign.end,
-                    style: _numberStyle.copyWith(fontSize: 17, color: _colors[i]))),
-              ]),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(_labels[i], style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w500, height: 1.25,
+                    color: AppTheme.white,
+                  ))),
+                ]);
+                final reading = Text(values[i], textAlign: TextAlign.end,
+                  style: _numberStyle.copyWith(fontSize: 17, color: _colors[i]));
+                final prefersStack = constraints.maxWidth <
+                  230 * MediaQuery.textScalerOf(context).scale(1);
+                if (prefersStack) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [label, const SizedBox(height: 4), reading]);
+                }
+                return Row(children: [
+                  Expanded(flex: 5, child: label),
+                  const SizedBox(width: 8),
+                  Flexible(flex: 5, child: reading),
+                ]);
+              }),
             ),
           ),
         ),
@@ -122,6 +134,12 @@ class HealthActivityRing extends StatelessWidget {
           textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted)),
       const SizedBox(height: 10),
     ]);
+    // The normal activity page already scrolls; allow a bounded placement
+    // (including compact panels and large accessibility text) to scroll too.
+    return LayoutBuilder(builder: (context, constraints) {
+      if (!constraints.hasBoundedHeight) return content;
+      return SingleChildScrollView(child: content);
+    });
   }
 }
 
