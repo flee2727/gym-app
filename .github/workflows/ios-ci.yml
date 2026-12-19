@@ -1,0 +1,35 @@
+name: H2HFITNESS iOS unsigned build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate iOS runner
+        run: |
+          flutter create --platforms=ios --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          cp -R mobile/lib mobile/assets /tmp/h2hfitness/
+          cp mobile/pubspec.yaml /tmp/h2hfitness/
+      - name: Configure Firebase
+        env:
+          FIREBASE_IOS_CONFIG: ${{ secrets.FIREBASE_IOS_CONFIG }}
+        run: |
+          test -n "$FIREBASE_IOS_CONFIG"
+          gem install xcodeproj --no-document
+          python3 mobile/scripts/configure_ios_firebase.py /tmp/h2hfitness
+      - name: Build unsigned iOS app
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
