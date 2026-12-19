@@ -15,13 +15,21 @@ class PushDeviceService with WidgetsBindingObserver {
   String? _registeredUser;
   Future<void> _queue = Future.value();
   bool _signingOut = false;
+  String? _sessionUser;
+  bool _rotateToken = false;
 
   void start(SupabaseClient client) {
     if (_client != null || !FirebaseStartup.isReady) return;
     _client = client;
+    _sessionUser = client.auth.currentUser?.id;
     WidgetsBinding.instance.addObserver(this);
     _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
     _auth = client.auth.onAuthStateChange.listen((state) {
+      final nextUser = state.session?.user.id;
+      if (_sessionUser != null && _sessionUser != nextUser) {
+        _rotateToken = true;
+      }
+      _sessionUser = nextUser;
       if (state.session == null) {
         _registeredToken = null;
         _registeredUser = null;
@@ -54,6 +62,10 @@ class PushDeviceService with WidgetsBindingObserver {
           settings.authorizationStatus != AuthorizationStatus.provisional) return;
       final ios = defaultTargetPlatform == TargetPlatform.iOS;
       if (ios && await messaging.getAPNSToken() == null) return;
+      if (_rotateToken) {
+        await messaging.deleteToken();
+        _rotateToken = false;
+      }
       final token = await messaging.getToken();
       if (token == null || token.length < 20 || token.length > 4096 ||
           _signingOut || client.auth.currentUser?.id != uid) return;
