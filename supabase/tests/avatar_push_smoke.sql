@@ -1,4 +1,14 @@
 begin;
+do $ begin
+ if has_schema_privilege('anon','h2h_push_private','USAGE') or has_schema_privilege('authenticated','h2h_push_private','USAGE')
+    or has_function_privilege('anon','h2h_push_private.dispatch(boolean)','EXECUTE')
+    or has_function_privilege('authenticated','h2h_push_private.dispatch(boolean)','EXECUTE') then
+   raise exception 'Private push scheduler is exposed';
+ end if;
+ if not exists(select 1 from cron.job where jobname='h2h-push-dispatch' and not active) then
+   raise exception 'Push scheduler must remain inactive before device verification';
+ end if;
+end $;
 do $$ begin
  if not exists(select 1 from storage.buckets where id='profile-avatars' and not public and file_size_limit=262144) then raise exception 'Avatar bucket unsafe'; end if;
  if has_table_privilege('anon','public.profile_photo_shares','select') or has_table_privilege('anon','public.push_devices','select') or has_table_privilege('authenticated','public.push_deliveries','select') or has_function_privilege('authenticated','public.claim_push_deliveries()','execute') then raise exception 'Private delivery boundary violated'; end if;
