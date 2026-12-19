@@ -300,7 +300,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-
+      - name: Reject privileged Supabase keys in mobile source
         run: |
           if grep -R -q -E 'sb_secret_[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{30,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
             echo "Privileged Supabase credential detected in mobile client source/config. Use only SUPABASE_PUBLISHABLE_KEY."
