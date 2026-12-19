@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
 import 'core/services/firebase_startup.dart';
+import 'core/services/push_device_service.dart';
 import 'features/auth/auth_repository.dart';
 
 StreamSubscription<Uri>? _deepLinkSubscription;
@@ -58,7 +59,12 @@ Future<void> main() async {
   runApp(const ProviderScope(child: GymApp()));
   if (firebaseReady) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(FirebaseStartup.requestNotificationPermission());
+      unawaited(() async {
+        await FirebaseStartup.requestNotificationPermission();
+        if (AppConfig.isConfigured) {
+          PushDeviceService.instance.start(Supabase.instance.client);
+        }
+      }());
     });
   }
 }
