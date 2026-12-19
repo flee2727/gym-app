@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import '../../core/services/firebase_startup.dart';
+import '../../core/services/push_device_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class NotificationInboxScreen extends StatefulWidget {
@@ -56,11 +59,30 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     }
   }
 
+  Future<void> _permissions() async {
+    if (!FirebaseStartup.isReady) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Firebase henüz hazır değil.')));
+      return;
+    }
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Bildirim izinleri'),
+      content: Text('İzin: ${settings.authorizationStatus.name}\nSes: ${settings.sound.name}\nSes ve titreşimi telefonun Ayarlar > Bildirimler bölümünden yönetebilirsin.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Kapat')), TextButton(onPressed: () async {
+        Navigator.pop(dialogContext);
+        await FirebaseStartup.requestNotificationPermission();
+        await PushDeviceService.instance.sync();
+      }, child: const Text('İzin iste'))],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Bildirimler'),
       actions: [
+        IconButton(tooltip: 'Bildirim ayarları', onPressed: _permissions, icon: const Icon(Icons.settings)),
         IconButton(
           tooltip: 'Yenile',
           onPressed: () => setState(_load),
@@ -81,7 +103,10 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
         if (rows.isEmpty) {
           return const Center(child: Text('Henüz bildirimin bulunmuyor.'));
         }
-        return RefreshIndicator(
+        final unread = rows.where((row) => row['read_at'] == null).length;
+        return Column(children: [
+          Padding(padding: const EdgeInsets.all(12), child: Text('$unread okunmamış bildirim (son 100 kayıt)')),
+          Expanded(child: RefreshIndicator(
           onRefresh: () async => setState(_load),
           child: ListView.separated(
             padding: const EdgeInsets.all(12),
@@ -113,7 +138,8 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
               );
             },
           ),
-        );
+        )),
+        ]);
       },
     ),
   );
