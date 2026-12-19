@@ -58,6 +58,21 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Silme işlemi tamamlanamadı.')));
     } finally {if(mounted)setState(()=>_withdrawing=false);}
   }
+  Future<void> _aiPrivacy() async {
+    final client=Supabase.instance.client;
+    try {
+      final row=await client.from('ai_transfer_permissions').select('accepted').eq('user_id',_uid).maybeSingle();
+      if(!mounted)return;
+      final withdraw=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('AI veri aktarım izni'),
+        content:Text('Durum: ${row?['accepted']==true?'İzin kayıtlı':'İzin yok'}. AI aktarımı bilgilendirme metni onaylanana kadar kapalıdır. İzin vermemen üyeliğini etkilemez.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzni geri çek'))],
+      ));
+      if(withdraw!=true||!mounted)return;
+      await client.rpc('set_ai_transfer_permission',params:{'p_accepted':false,'p_version':'draft-v1'});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('AI aktarım izni kapalı.')));
+    } catch (_) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İzin durumu güncellenemedi.')));}
+  }
   Future<void> _callGym(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
     try {
@@ -103,6 +118,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       const SizedBox(height:8),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Telefon')),
       const SizedBox(height:10),FilledButton(onPressed:_saving?null:_save,child:Text(_saving?'Kaydediliyor...':'Profili kaydet')),
     ])),
+    ListTile(leading:const Icon(Icons.privacy_tip_outlined),title:const Text('AI veri aktarım izni'),subtitle:const Text('İzin durumunu görüntüle veya geri çek'),onTap:_aiPrivacy),
     const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
       if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
