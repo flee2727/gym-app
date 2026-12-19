@@ -51,6 +51,8 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 
 17. Premium Monochrome member profile redesign (approved, implementation pending): compact identity header with optional circular avatar and edit action; real membership status and remaining days in a compact card; grouped icon-led personal information, workout history, health connection, appointments, notification settings, security/privacy, appearance and support; separate sign-out and account deletion controls with confirmation; technical metadata excluded from the main profile; responsive layouts with Turkish long-label, text-scale, narrow-screen and no-overflow tests. Preserve all existing role and account actions. Original H2HFITNESS styling, not a copy of the reference app.
 
+18. Circular health activity summary (implementation added, CI/device verification pending): after permission/setup, display actual daily step reading in an original H2HFITNESS orange/graphite ring, distinguish zero vs missing readings, show last reading time, refresh/recheck permissions, and responsive accessibility tests. No calorie goals, exercise targets, invented data or additional health permissions.
+
 ## Release gates
 
 - Run existing Supabase security SQL and Auth smoke tests plus new tests. Hosted rate limiting remains independently unverified.

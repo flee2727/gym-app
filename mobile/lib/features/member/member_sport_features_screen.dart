@@ -9,6 +9,7 @@ import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
 import 'pt_messaging_screen.dart';
 import 'health_activity_service.dart';
+import 'health_activity_ring.dart';
 import 'activity_sharing_screen.dart';
 import 'membership_summary_card.dart';
 import '../../core/widgets/premium_widgets.dart';
@@ -221,7 +222,10 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
         setState(() { _healthConnected = false; _healthSummary = null; _healthError = null; });
       }
     } catch (_) {
-      if (mounted) setState(() => _healthError = 'Sağlık verileri hemen yenilenemedi. Tekrar deneyebilirsin.');
+      if (mounted) setState(() {
+        _healthSummary = null;
+        _healthError = 'Sağlık verileri hemen yenilenemedi. Tekrar deneyebilirsin.';
+      });
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
@@ -258,17 +262,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
     }
   }
 
-  Future<void> _refreshHealth() async {
-    setState(() { _connecting = true; _healthError = null; });
-    try {
-      final summary = await HealthActivityService.instance.readToday();
-      if (mounted) setState(() => _healthSummary = summary);
-    } catch (error) {
-      if (mounted) setState(() { _healthError = 'Sağlık verileri yenilenemedi. Cihaz izinlerini kontrol et.'; });
-    } finally {
-      if (mounted) setState(() => _connecting = false);
-    }
-  }
+  Future<void> _refreshHealth() => _restoreHealth();
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -298,7 +292,7 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
                 ),
               ] else ...[
                 if (HealthActivityService.instance.isAppleHealth) const Text('Apple Sağlık kurulumu tamamlandı. Okuma izinlerini cihazındaki Sağlık ayarlarından yönetebilirsin.'),
-                _ActivityMetric(icon: Icons.directions_walk, title: 'Bugünkü adımlar', value: _healthSummary?.steps?.toString() ?? '—', unit: 'adım'),
+                HealthActivityRing(steps: _healthSummary?.steps, measuredAt: _healthSummary?.measuredAt, refreshing: _connecting),
               ],
               if (_healthError != null) Padding(
                 padding: const EdgeInsets.only(top: 10),
