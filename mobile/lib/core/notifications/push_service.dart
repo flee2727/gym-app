@@ -36,6 +36,25 @@ class PushService {
   Future<bool> enabled(String uid) async =>
       (await SharedPreferences.getInstance()).getBool(_key(uid)) ?? false;
 
+  /// Check only the current account's cached device registration. A network
+  /// error is distinct from a missing registration; never expose the token.
+  Future<bool?> registered(String uid) async {
+    if (!configured) return false;
+    final db = Supabase.instance.client;
+    if (db.auth.currentUser?.id != uid) return null;
+    try {
+      final token = (await SharedPreferences.getInstance())
+          .getString(_registeredKey(uid));
+      if (token == null) return false;
+      final rows = await db.from('push_devices').select('platform')
+          .eq('user_id', uid).eq('token', token).limit(1)
+          .timeout(const Duration(seconds: 5));
+      return db.auth.currentUser?.id == uid ? rows.isNotEmpty : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   bool _permitted(NotificationSettings settings) =>
       settings.authorizationStatus == AuthorizationStatus.authorized ||
       settings.authorizationStatus == AuthorizationStatus.provisional;
@@ -132,7 +151,7 @@ class PushService {
     } catch (_) {}
   }
 
-  Future<void> disable() async {
+  Future<void> disable({bool preservePreference = false}) async {
     final db = Supabase.instance.client;
     final uid = db.auth.currentUser?.id;
     final previousToken = _activeUser == uid ? _token : null;
@@ -143,7 +162,7 @@ class PushService {
     final prefs = await SharedPreferences.getInstance();
     final wasEnabled = uid != null && (prefs.getBool(_key(uid)) ?? false);
     final cached = uid == null ? null : prefs.getString(_registeredKey(uid));
-    if (uid != null) await prefs.setBool(_key(uid), false);
+    if (uid != null && !preservePreference) await prefs.setBool(_key(uid), false);
     if (!configured || (!wasEnabled && cached == null && _initializing == null)) return;
 
     // Delete the known registration even if Apple has not yet returned a
@@ -172,7 +191,7 @@ class PushService {
 }
 
 Future<void> signOutWithPush(SupabaseClient client) async {
-  try { await PushService.instance.disable().timeout(const Duration(seconds: 8)); }
+  try { await PushService.instance.disable(preservePreference: true).timeout(const Duration(seconds: 8)); }
   catch (_) {}
   await client.auth.signOut();
 }
