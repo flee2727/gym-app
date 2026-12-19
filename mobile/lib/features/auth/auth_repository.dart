@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/push_device_service.dart';
+
 const mobileAuthRedirect = 'h2hfitness://login-callback/';
 
 class AuthRepository {
@@ -25,7 +27,10 @@ class AuthRepository {
     return response.session != null;
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    await PushDeviceService.instance.unregisterBeforeSignOut();
+    await _client.auth.signOut();
+  }
 
   Future<void> resetPassword(String email) => _client.auth.resetPasswordForEmail(
     email.trim(),
