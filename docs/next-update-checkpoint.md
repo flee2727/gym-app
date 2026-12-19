@@ -49,6 +49,8 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 15. Notification categories/read filters and program assignment notifications implemented; reminder scheduling and real push delivery unverified.
 16. Unified staff calendar and conflict checks implemented; simultaneous transaction/device tests pending.
 
+17. Premium Monochrome member profile redesign (approved, implementation pending): compact identity header with optional circular avatar and edit action; real membership status and remaining days in a compact card; grouped icon-led personal information, workout history, health connection, appointments, notification settings, security/privacy, appearance and support; separate sign-out and account deletion controls with confirmation; technical metadata excluded from the main profile; responsive layouts with Turkish long-label, text-scale, narrow-screen and no-overflow tests. Preserve all existing role and account actions. Original H2HFITNESS styling, not a copy of the reference app.
+
 ## Release gates
 
 - Run existing Supabase security SQL and Auth smoke tests plus new tests. Hosted rate limiting remains independently unverified.
