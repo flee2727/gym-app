@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main, master, "feature/sporty-role-workspaces-20261216", "feature/member-directory-staff-access-20261216", "feature/exercise-library-daily-workout-20261217", "feature/h2hfitness-role-workout-chat-reports-20261217"]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build APK only after all update work is complete'
+        type: boolean
+        default: false
 
 concurrency:
   # Push and pull_request events for the same feature branch share one slot.
@@ -204,6 +209,7 @@ jobs:
         run: flutter test --no-pub
 
       - name: Validate Supabase build configuration
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -229,6 +235,7 @@ jobs:
           fi
 
       - name: Install Android NDK with retry
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
         run: |
           for attempt in 1 2 3; do
             set +o pipefail
@@ -245,6 +252,7 @@ jobs:
           exit 1
 
       - name: Cache Gradle dependencies
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
         uses: actions/cache@v4
         with:
           path: |
@@ -255,6 +263,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: Build H2HFİTNESS debug APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
         working-directory: /tmp/h2hfitness
         env:
           PHONE_AUTH_ENABLED: ${{ vars.PHONE_AUTH_ENABLED || 'false' }}
@@ -277,6 +286,7 @@ jobs:
           exit 1
 
       - name: Upload H2HFİTNESS debug APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk
         uses: actions/upload-artifact@v4
         with:
           name: h2hfitness-debug-apk
