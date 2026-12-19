@@ -1,3 +1,4 @@
+alter table public.pt_assignments add column if not exists starts_on date not null default current_date, add column if not exists ends_on date;
 begin;
 create or replace function public.has_active_assignment(target_member uuid, allowed_roles public.app_role[] default array['pt','dietitian']::public.app_role[]) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.pt_assignments a join public.profiles p on p.id=a.staff_id and p.role=a.staff_role where a.staff_id=auth.uid() and a.member_id=target_member and a.active and a.staff_role=any(allowed_roles) and a.starts_on<=current_date and (a.ends_on is null or a.ends_on>=current_date)) $$;
 alter table public.profiles add constraint profiles_birth_date_valid check(birth_date is null or (birth_date>=date '1900-01-01' and birth_date<=current_date)) not valid;
