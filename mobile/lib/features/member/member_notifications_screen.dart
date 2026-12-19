@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+String notificationCategory(Object? type) {
+  final event = type?.toString() ?? '';
+  if (event.startsWith('membership')) return 'Üyelik';
+  if (event.contains('appointment') || event.startsWith('class_')) return 'Randevular';
+  if (event.contains('program') || event.contains('plan')) return 'Programlar';
+  if (event.contains('message')) return 'Mesajlar';
+  if (event.contains('announcement') || event.contains('event')) return 'Duyurular';
+  return 'Diğer';
+}
+
 class NotificationInboxScreen extends StatefulWidget {
   const NotificationInboxScreen({super.key});
 
@@ -12,6 +22,8 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _notifications;
   String? _busyId;
+  String _category = 'Tümü';
+  bool _unreadOnly = false;
 
   @override
   void initState() {
@@ -74,20 +86,29 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const Center(child: Text('Bildirimler yüklenemedi. Stage 11 ve 17 migration durumunu kontrol edin.'));
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Bildirimler yüklenemedi.'),
+            TextButton(onPressed: () => setState(_load), child: const Text('Tekrar dene')),
+          ]));
         }
-        final rows = snapshot.data ?? [];
-        if (rows.isEmpty) {
-          return const Center(child: Text('Henüz bildirimin bulunmuyor.'));
-        }
+        final allRows = snapshot.data ?? [];
+        final rows = allRows.where((row) => (!_unreadOnly || row['read_at'] == null) && (_category == 'Tümü' || notificationCategory(row['event_type']) == _category)).toList();
+        final unread = allRows.where((row) => row['read_at'] == null).length;
         return RefreshIndicator(
-          onRefresh: () async => setState(_load),
-          child: ListView.separated(
+          onRefresh: () async { setState(_load); try { await _notifications; } catch (_) {} },
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(12),
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            itemCount: rows.isEmpty ? 2 : rows.length + 1,
             itemBuilder: (context, index) {
-              final row = rows[index];
+              if (index == 0) return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$unread okunmamış bildirim', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                FilterChip(label: const Text('Sadece okunmamış'), selected: _unreadOnly, onSelected: (value) => setState(() => _unreadOnly = value)),
+                Wrap(spacing: 6, runSpacing: 4, children: [for (final category in ['Tümü', 'Üyelik', 'Randevular', 'Programlar', 'Mesajlar', 'Duyurular', 'Diğer']) ChoiceChip(label: Text(category), selected: _category == category, onSelected: (_) => setState(() => _category = category))]),
+              ]));
+              if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Bu filtrede bildirim bulunmuyor.')));
+              final row = rows[index - 1];
               final read = row['read_at'] != null;
               final id = row['id'] as String;
               return Card(
@@ -100,7 +121,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
                     row['title'] as String? ?? 'Bildirim',
                     style: TextStyle(fontWeight: read ? FontWeight.normal : FontWeight.bold),
                   ),
-                  subtitle: Text('${row['body'] ?? ''}\n${_date(row['created_at'])}'),
+                  subtitle: Text('${row['body'] ?? ''}\n${notificationCategory(row['event_type'])} • ${_date(row['created_at'])}'),
                   isThreeLine: true,
                   trailing: read
                       ? const Icon(Icons.check, size: 18)

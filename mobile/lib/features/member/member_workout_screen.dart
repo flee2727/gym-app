@@ -1,6 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+Map<String, List<Map<String, dynamic>>> groupProgramExercises(List<dynamic> items) {
+  final sorted = items.map((raw) => Map<String, dynamic>.from(raw as Map)).toList()
+    ..sort((a, b) => ((a['sort_order'] as num?) ?? 0).compareTo((b['sort_order'] as num?) ?? 0));
+  final groups = <String, List<Map<String, dynamic>>>{};
+  for (final item in sorted) {
+    final rawGroup = ((item['exercises'] as Map?)?['muscle_group'] as String?)?.trim() ?? '';
+    final group = rawGroup.isEmpty ? 'Diğer hareketler' : rawGroup;
+    (groups[group] ??= []).add(item);
+  }
+  return groups;
+}
 
 class MemberWorkoutScreen extends StatefulWidget {
   const MemberWorkoutScreen({super.key});
@@ -10,17 +23,18 @@ class MemberWorkoutScreen extends StatefulWidget {
 class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
   late Future<List<Map<String, dynamic>>> _programs;
   bool _saving = false;
+  bool _showArchive = false;
   @override
   void initState() { super.initState(); _programs = _loadPrograms(); }
   Future<List<Map<String, dynamic>>> _loadPrograms() async {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser!.id;
-    final programs = await client.from('workout_programs').select('id,name,starts_on,active,created_at')
-      .eq('member_id', uid).eq('active', true).order('created_at', ascending: false);
+    final programs = await client.from('workout_programs').select('id,name,starts_on,active,created_at,workout_days(id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,sort_order,exercises(name,muscle_group)))')
+      .eq('member_id', uid).order('active', ascending: false).order('created_at', ascending: false).limit(30).timeout(const Duration(seconds: 20));
     final result = <Map<String, dynamic>>[];
     for (final p in programs) {
-      final days = await client.from('workout_days').select('id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,exercises(name,muscle_group))')
-        .eq('program_id', p['id']).order('day_number');
+      final days = List<Map<String, dynamic>>.from(p['workout_days'] as List)
+        ..sort((a, b) => (a['day_number'] as int).compareTo(b['day_number'] as int));
       result.add({...p, 'days': days});
     }
     return result;
@@ -29,7 +43,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
     final reps = TextEditingController(text: '10');
     final weight = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text('${(item['exercises'] as Map?)?['name'] ?? 'Egzersiz'} kaydı'),
       content: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextFormField(controller: reps, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tekrar'), validator: (v) => int.tryParse(v ?? '') == null ? 'Geçerli tekrar gir' : null),
@@ -37,7 +51,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('Vazgeç')), FilledButton(onPressed: () { if(form.currentState!.validate()) Navigator.pop(ctx,true); }, child: const Text('Kaydet'))],
     ));
-    if (ok == true) {
+    if (ok == true && mounted) {
       setState(() => _saving = true);
       try {
         final client = Supabase.instance.client;
@@ -58,22 +72,39 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
     body: FutureBuilder<List<Map<String,dynamic>>>(future:_programs,builder:(context,s){
       if(s.connectionState!=ConnectionState.done) return const Center(child:CircularProgressIndicator());
       if(s.hasError) return const Center(child:Text('Programlar yüklenemedi.'));
-      final programs=s.data??[];
-      if(programs.isEmpty) return const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('Henüz aktif antrenman programın yok. PT eğitmenin program atadığında burada görünecek.')));
+      final allPrograms=s.data??[];
+      final programs=allPrograms.where((p) => _showArchive ? p['active'] != true : p['active'] == true).toList();
       return ListView(padding:const EdgeInsets.fromLTRB(18,16,18,28),children:[
-        const Text('PROGRAMLARIN',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w800,letterSpacing:1.5,fontSize:11)),
+        Text('Antrenman programların', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, children: [
+          ChoiceChip(label: const Text('Aktif program'), selected: !_showArchive, onSelected: (_) => setState(() => _showArchive = false)),
+          ChoiceChip(label: const Text('Geçmiş programlar'), selected: _showArchive, onSelected: (_) => setState(() => _showArchive = true)),
+        ]),
         const SizedBox(height:10),
+        if (programs.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(_showArchive ? 'Geçmiş program bulunmuyor.' : 'Henüz aktif programın yok. Antrenörün program atadığında burada görebilirsin.')),
         ...programs.map((p)=>Card(child:ExpansionTile(
         leading:CircleAvatar(backgroundColor:AppTheme.lime.withValues(alpha:.13),child:const Icon(Icons.fitness_center,color:AppTheme.lime)),title:Text(p['name'] as String),
-        subtitle:const Text('Aktif antrenman programı'),
-        children:(p['days'] as List).map<Widget>((day)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          ListTile(title:Text(day['title'] as String,style:const TextStyle(fontWeight:FontWeight.bold))),
-          ...(day['workout_items'] as List).map<Widget>((raw){
-            final item=Map<String,dynamic>.from(raw as Map);
-            final exercise=item['exercises'] as Map? ?? {};
-            return ListTile(leading:const Icon(Icons.sports_gymnastics),title:Text(exercise['name'] as String? ?? 'Egzersiz'),subtitle:Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),trailing:IconButton(onPressed:_saving?null:()=>_logSet(item),icon:const Icon(Icons.add_task,color:AppTheme.lime),tooltip:'Set kaydet'));
-          }),
-        ])).toList(),
+        initiallyExpanded: !_showArchive,
+        subtitle:Text('${p['active'] == true ? 'Aktif' : 'Arşiv'}${p['starts_on'] == null ? '' : ' • ${p['starts_on']}'}'),
+        children:(p['days'] as List).map<Widget>((day) {
+          final groups = groupProgramExercises(day['workout_items'] as List);
+          return ExpansionTile(
+            title: Text(day['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(groups.keys.join(' • ')),
+            children: [
+              for (final group in groups.entries) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Align(alignment: Alignment.centerLeft, child: Text(group.key, style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.bold)))),
+                for (final item in group.value) ListTile(
+                  leading: const Icon(Icons.fitness_center),
+                  title: Text((item['exercises'] as Map?)?['name'] as String? ?? 'Egzersiz'),
+                  subtitle: Text('${item['target_sets']} set • ${item['target_reps']} tekrar${item['target_weight'] == null ? '' : ' • ${item['target_weight']} kg'}${(item['notes'] as String? ?? '').isEmpty ? '' : '\n${item['notes']}'}'),
+                  trailing: p['active'] != true ? null : IconButton(onPressed: _saving ? null : () => _logSet(item), icon: const Icon(Icons.add_task, color: AppTheme.lime), tooltip: 'Set kaydet'),
+                ),
+              ],
+            ],
+          );
+        }).toList(),
       ))).toList()]);
     }),
   );

@@ -2,13 +2,20 @@
 
 Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and debug APK).
 
-## Phase 1 (implementation, pending CI verification)
+## Phase 1 (CI passed on 07ebfbee8a264354e54427c10d878aa5aa2bf779, 37 Flutter tests)
 
 - Nutrition: correct member-side active PT authorization without broadening staff access; test assigned and unassigned members and cross-account inserts. No automatic calorie analysis on meal logging.
 - Water: local calendar-day bounds, explicit loading/error state, prevent duplicate taps.
 - Health Connect (Android): inspect existing OS grants on screen open and resume, avoid repeatedly prompting; distinguish temporary failures from missing grants.
 - Profile: Turkish member label, compact account/security section, mounted check on profile loading.
 - Profile workout history: group by day and exercise identity, summarize equal repetitions, expand individual sets; regression test.
+
+## Phase 2 (implementation, pending CI verification)
+
+- APK release intentionally deferred: automatic pushes still run security and Flutter checks; APK only on explicit manual build request after all remaining work is finished.
+- Workout display: active versus archived plans, nested weekday sections and muscle-group headings, a single nested query instead of individual requests per plan; prevent logging against archived plans, and use settled dialog to avoid premature controller disposal.
+- Notification inbox: unread-only and category filters, accessible retry state, refresh waits for completion; regression tests for category mapping and program grouping.
+- Monthly expiry enforcement, notification delivery and device testing remain unfinished.
 
 ## Remaining scope (not yet complete)
 
