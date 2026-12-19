@@ -1,0 +1,7 @@
+{
+  "name": "h2hfitness",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": "./admin-web"
+  }
+}
