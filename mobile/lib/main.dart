@@ -11,6 +11,7 @@ import 'core/config/app_config.dart';
 import 'core/services/firebase_startup.dart';
 import 'core/services/push_device_service.dart';
 import 'core/services/push_background.dart';
+import 'core/services/push_navigation.dart';
 import 'features/auth/auth_repository.dart';
 
 StreamSubscription<Uri>? _deepLinkSubscription;
@@ -68,6 +69,7 @@ Future<void> main() async {
         await FirebaseStartup.requestNotificationPermission();
         if (AppConfig.isConfigured) {
           PushDeviceService.instance.start(Supabase.instance.client);
+          PushNavigation.start(Supabase.instance.client);
         }
       }());
     });
