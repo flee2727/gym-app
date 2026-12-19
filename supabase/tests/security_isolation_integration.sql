@@ -230,6 +230,28 @@ begin
   end;
   perform public.owner_set_staff_role(a,'member');
   if not exists(select 1 from public.profiles where id=a and role='member') then raise exception 'Staff revocation failed'; end if;
+  insert into public.staff_shifts(staff_id,starts_at,ends_at,created_by) values
+    ('c1000000-0000-4000-8000-000000000003',now()+interval '2 days',now()+interval '2 days 8 hours',auth.uid());
+  begin
+    insert into public.staff_shifts(staff_id,starts_at,ends_at,created_by) values
+      ('c1000000-0000-4000-8000-000000000003',now()+interval '2 days 1 hour',now()+interval '2 days 2 hours',auth.uid());
+    raise exception 'Overlapping staff shift permitted';
+  exception when exclusion_violation then null;
+  end;
+  insert into public.group_classes(title,instructor_id,starts_at,ends_at,capacity) values
+    ('CI class','c1000000-0000-4000-8000-000000000003',now()+interval '2 days 1 hour',now()+interval '2 days 2 hours',5);
+  begin
+    insert into public.group_classes(title,instructor_id,starts_at,ends_at,capacity) values
+      ('CI collision','c1000000-0000-4000-8000-000000000003',now()+interval '2 days 1 hour',now()+interval '2 days 2 hours',5);
+    raise exception 'Overlapping class permitted';
+  exception when exclusion_violation then null;
+  end;
+  begin
+    insert into public.staff_leave_requests(staff_id,starts_on,ends_on,status) values
+      ('c1000000-0000-4000-8000-000000000003',((now()+interval '2 days') at time zone 'Europe/Istanbul')::date,((now()+interval '2 days') at time zone 'Europe/Istanbul')::date,'approved');
+    raise exception 'Conflicting leave permitted';
+  exception when exclusion_violation then null;
+  end;
 end $$;
 reset role;
 

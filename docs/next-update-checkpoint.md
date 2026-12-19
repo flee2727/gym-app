@@ -22,6 +22,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Health: web/desktop no longer invoke mobile Health APIs; Apple Health setup preference scoped per account and restored without claiming permission status; missing values show unavailable instead of fabricated zero. Physical iOS/Android test and staff-sharing consent flow still pending.
 - Desktop: owner/reception root dashboards have a wide-screen navigation rail with the same existing role routes and a layout regression test. CI now checks web compilation without publishing; deployment and complete desktop acceptance remain pending.
 - Management history: owner-only UI displays actor, time and categorized audit entries without raw JSON. New private trigger logs announcement, shift and staff review changes; explicit denial of client log mutations. Other operations still need audit coverage review.
+- Staff calendar: unified weekly view for shift, approved leave, classes and pending/confirmed appointments; fixed ambiguous profile joins on shift management. Database serializes same-staff changes and rejects overlaps while allowing classes within a shift; SQL tests added. Concurrent integration tests and device verification still pending.
 
 ## Remaining scope (not yet complete)
 

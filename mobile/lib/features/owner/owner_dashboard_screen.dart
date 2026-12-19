@@ -13,6 +13,7 @@ import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 import 'owner_ai_assistant_screen.dart';
 import 'owner_audit_history_screen.dart';
+import 'owner_staff_calendar_screen.dart';
 import '../community/community_hub_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
@@ -355,6 +356,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             _quickAction(context, Icons.event_outlined, 'Salon etkinlikleri', 'Etkinlik oluşturma ve katılım yönetimi', const CommunityHubScreen()),
             _quickAction(context, Icons.tune, 'Salon işlemleri', 'Yoklama, talepler ve operasyon raporları', const OwnerOperationsScreen()),
             _quickAction(context, Icons.history, 'İşlem geçmişi', 'Yönetim işlemlerini ve tarihlerini incele', const OwnerAuditHistoryScreen()),
+            _quickAction(context, Icons.calendar_month, 'Personel takvimi', 'Vardiya, izin, ders ve randevuları birlikte gör', const OwnerStaffCalendarScreen()),
 
             const SizedBox(height: 10),
             if (!membersReady) Card(child: ListTile(
