@@ -57,6 +57,17 @@ jobs:
 
       - name: Start local Supabase and apply all migrations
         run: |
+          # Local CI-only phone OTP mapping: never committed to the project config
+          # or applied to a hosted project. Reserved fictional NANP number.
+          python3 - <<'PY'
+          import os, secrets
+          from pathlib import Path
+          otp = f'{secrets.randbelow(1000000):06d}'
+          with Path('supabase/config.toml').open('a') as f:
+              f.write(f'\n[auth.sms]\nenabled = true\nenable_confirmations = true\nmax_frequency = "60s"\n[auth.sms.test_otp]\n"12025550123" = "{otp}"\n')
+          with Path(os.environ['GITHUB_ENV']).open('a') as f:
+              f.write(f'SUPABASE_TEST_SMS_OTP={otp}\n')
+          PY
           supabase start -x mailpit,studio
           supabase db reset
 

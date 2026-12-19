@@ -212,6 +212,11 @@ begin
     or not exists(select 1 from public.water_logs where member_id=auth.uid() and amount_ml=250) then
     raise exception 'Own meal or water record unreadable';
   end if;
+  update public.meals set description='CI corrected meal' where member_id=auth.uid() and description='CI meal';
+  if not exists(select 1 from public.meals where member_id=auth.uid() and description='CI corrected meal') then raise exception 'Own meal correction denied'; end if;
+  insert into public.water_logs(member_id,amount_ml) values(auth.uid(),123);
+  delete from public.water_logs where member_id=auth.uid() and amount_ml=123;
+  if exists(select 1 from public.water_logs where member_id=auth.uid() and amount_ml=123) then raise exception 'Own water removal denied'; end if;
   if (select count(*) from public.pt_member_messages where member_id=auth.uid()) <> 1
     or (select count(*) from public.weekly_service_plans where member_id=auth.uid()) <> 1 then
     raise exception 'Legitimate participant cannot read assigned records';
@@ -223,6 +228,8 @@ end $$;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 do $$ begin
   if exists(select 1 from public.shared_daily_activity) then raise exception 'Unrelated member can read activity'; end if;
+  delete from public.meals where member_id='c1000000-0000-4000-8000-000000000002';
+  if found then raise exception 'Foreign meal deletion permitted'; end if;
 end $$;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 do $$ begin
@@ -230,6 +237,9 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 update public.activity_share_preferences set share_steps=false where member_id=auth.uid();
+do $$ begin
+  if not exists(select 1 from public.meals where member_id=auth.uid() and description='CI corrected meal') then raise exception 'Foreign account deleted meal'; end if;
+end $$;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 do $$ begin
   if exists(select 1 from public.shared_daily_activity) then raise exception 'Revoked activity consent remained visible'; end if;

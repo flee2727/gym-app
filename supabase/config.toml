@@ -27,3 +27,4 @@ otp_expiry = 3600
 # allowing normal development sign-ins. Hosted projects must mirror this
 # protection in their Auth rate-limit settings.
 sign_in_sign_ups = 5
+sms_sent = 10

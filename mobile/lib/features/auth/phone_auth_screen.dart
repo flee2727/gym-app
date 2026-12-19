@@ -55,8 +55,10 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
       setState(() { pending = number; sentAt = DateTime.now(); code.clear(); });
       timer?.cancel();
       timer = Timer.periodic(const Duration(seconds: 1), (t) { if (!mounted || seconds == 0) t.cancel(); if (mounted) setState(() {}); });
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.code == 'over_sms_send_rate_limit' || e.statusCode == '429' ? 'Çok fazla kod istendi. Bir süre bekleyip tekrar dene.' : 'SMS gönderilemedi. Mevcut hesabın varsa e-posta ile giriş yapabilirsin.');
     } catch (_) {
-      if (mounted) setState(() => error = 'SMS gönderilemedi. Numarayı ve SMS sağlayıcısı ayarlarını kontrol et; mevcut hesabın varsa e-posta ile giriş yapabilirsin.');
+      if (mounted) setState(() => error = 'SMS gönderilemedi. Bağlantını kontrol et veya e-posta ile giriş yap.');
     } finally { if (mounted) setState(() => busy = false); }
   }
   Future<void> verify() async {

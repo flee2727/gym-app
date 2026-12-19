@@ -27,29 +27,31 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Offline workouts: opt-in only on native devices, account-scoped private app preferences, cached public exercise catalogue and stable UUIDs with idempotent insert retries; explicit discard on disabling. Group manual history by day/movement. Local preference storage is not app-level encrypted; no health or body data is buffered. Reconnection/device and CI tests pending.
 - Nutrition weekdays: weekly daily/individual-day meal sections, monthly validity and archives in member and dietitian views. New assignments enqueue private notifications for their members. New meal plan entries no longer request calorie/macronutrient targets; legacy data retained in DB. Workout history grouping also used in the growth hub and profile date filters. Pending CI and real delivery verification.
 - Body measurement controls: adult eligibility is trusted-backend-only, protected birth date must establish adulthood, explicit member-controlled consent required before staff can read/add; existing weight comparison chart removed. Owner, reception and authorized PT/dietitian entry links added. No self-verification path. Real-world verification service not integrated, so this feature remains locked for unverified accounts, and no new measurements can be recorded for them. CI pending.
+- Nutrition journal: date picker, historical day filters, meal corrections and deletions, water-record removal and simple summary; active-PT ownership policies and cross-account deletion tests. Actual device verification pending.
+- Phone authentication: local CI generates a temporary test OTP for a reserved fictional number only (no real SMS provider); invalid/reused-code coverage and SMS rate limit configuration added. Hosted provider, real SMS delivery, existing account link verification and enabling phone-first production default remain blocked on hosted setup/verification; no paid SMS service activated.
 
-## Remaining scope (not yet complete)
+## Release checklist (implementation vs verification)
 
-1. Adult-only optional body measurements with explicit consent, scoped staff permissions and audit trail; no appearance scoring.
-2. Staff applications: pending approval, owner review, no self-granted role, rejection and revocation, tests.
-3. Monthly workout programs: dates, week/day labels, muscle-group sections, archives, notifications.
-4. Monthly dietitian plans: dates, weekly schedule, archives; no calorie/weight goals for minors.
-5. Announcement modal on entry with per-user read receipt and persistent announcement list.
-6. Strength League redesign centered on personal participation and safe activity, not load competitions for minors.
-7. Health integration: supported non-weight-focused device metrics, separate opt-in sharing, scoped staff access, revocation, no minor calorie tracking.
-8. Nutrition: finish polished meal/water screen; verify records on device, date filtering and edit/delete boundaries.
-9. Profile: complete layout polish, apply grouped history throughout, filters.
-10. Phone first with email alternative: verify SMS provider, delivery, limits and existing account linking; do not enable paid services without approval.
-11. Health connection persistence: complete Apple Health handling, Android device verification and permission revocation/reauth tests.
-12. Desktop administration: responsive authorized owner/reception routes, same backend; test web compatibility.
-13. Admin audit history: server-derived actor, action, timestamp, immutable logs and permission tests.
-14. Offline workout records: user-scoped queue, safe persistence, idempotency and retry/conflict tests.
-15. Notification center: categories, read state, reminders and delivery validation.
-16. Staff calendar: shifts, leave, lessons, appointments and concurrency-safe conflict checks.
+1. Adult measurement UI and permission gate implemented; independently verified adult enrollment service not integrated. Remains locked until verified and opted in.
+2. Staff applications implemented; CI and actual account approval/revocation verification pending.
+3. Monthly workout dates, day/muscle sections, archive and notification creation implemented; device/CI pending.
+4. Monthly dietitian weekly plan and archive implemented; device/CI pending.
+5. Announcement acknowledgement and persistent list implemented; device/CI pending.
+6. Private activity journal replacement for strength comparison implemented; device/CI pending.
+7. Revocable step sharing implemented; other optional device metrics not included, no calorie tracking. Device/CI pending.
+8. Meal/water journal date filters and correction controls implemented; device/CI pending.
+9. Profile and workout grouping improved, time filters implemented; visual acceptance pending.
+10. Phone/e-mail flow exists, local OTP smoke prepared; hosted SMS provider, limits, account linking and phone-first release flag pending. No paid service started.
+11. Android restores OS grants, Apple restores per-account setup only; physical-device permission revoke/re-auth tests pending.
+12. Responsive owner/reception dashboards implemented; web build check added, hosted deployment and desktop acceptance pending.
+13. Owner audit UI and immutable client boundary implemented; coverage review and testing pending.
+14. Opt-in offline manual workout queue implemented; local preference storage not app-level encrypted, no health data; device/reconnection tests pending.
+15. Notification categories/read filters and program assignment notifications implemented; reminder scheduling and real push delivery unverified.
+16. Unified staff calendar and conflict checks implemented; simultaneous transaction/device tests pending.
 
 ## Release gates
 
 - Run existing Supabase security SQL and Auth smoke tests plus new tests. Hosted rate limiting remains independently unverified.
-- Run Flutter analyze and all tests. Build a new debug APK and verify its artifact exists.
+- Run Flutter analyze, all tests and the web compatibility check. Only after the remaining features and release checks are complete may an APK be built via explicit manual workflow dispatch. The current update has no new APK.
 - Real device and hosted migration verification are distinct from CI; do not claim they have passed without evidence.
 - Keep live schema unchanged until validated migration is explicitly deployed. No secrets in source or commits.
