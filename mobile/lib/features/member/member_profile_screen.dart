@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'member_profile_insights.dart';
 import 'membership_summary_card.dart';
+import '../staff/staff_application_screen.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -172,7 +173,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         Card(child: ExpansionTile(
           leading: const Icon(Icons.shield_outlined, color: AppTheme.lime),
           title: const Text('Hesap ve güvenlik'),
-          children: [const ListTile(title: Text('Telefon bağlantısı'), trailing: PhoneLinkButton())],
+          children: [const ListTile(title: Text('Telefon bağlantısı'), trailing: PhoneLinkButton()), ListTile(title: const Text('Personel başvurusu'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())))],
         )),
       ]);
     },

@@ -120,7 +120,7 @@ class _SessionGateState extends State<_SessionGate> {
           if (onboarding.hasError) {
             return _GateStatus(message: 'Üyelik bilgileri yüklenemedi.', retry: _retry);
           }
-          return onboarding.data == true ? const MembershipAccessGate() : const OnboardingScreen();
+          return onboarding.data == true ? const MembershipAccessGate() : OnboardingScreen(onCompleted: _retry);
         },
       );
     },

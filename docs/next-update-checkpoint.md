@@ -17,6 +17,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Notification inbox: unread-only and category filters, accessible retry state, refresh waits for completion; regression tests for category mapping and program grouping.
 - Monthly expiry enforcement, notification delivery and device testing remain unfinished.
 - Announcement prompt: on home entry, show most recent unread published announcement and save acknowledgement per account; list remains below. New scoped receipt table and isolation tests; migration not yet deployed or verified in CI.
+- Staff applications: verified member account can request PT, dietitian or reception role without active gym membership; owner review is atomic with existing audited role-grant procedure; pending duplicate prevention, rejection, and role revocation tests. Entry links from onboarding, expired membership, profile and owner staff management. CI and hosted verification pending. Applicants must sign in again after approval. Onboarding completion now rechecks membership before opening member dashboard.
 
 ## Remaining scope (not yet complete)
 

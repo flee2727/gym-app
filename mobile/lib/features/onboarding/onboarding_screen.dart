@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 
-import '../member/member_tabs_screen.dart';
+import '../member/membership_access_gate.dart';
+import '../staff/staff_application_screen.dart';
 import 'onboarding_repository.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({super.key, this.onCompleted});
+  final VoidCallback? onCompleted;
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
@@ -99,9 +101,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         signedName: _signature.text,
       );
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MemberTabsScreen()),
-        );
+        if (widget.onCompleted != null) {
+          widget.onCompleted!();
+        } else {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MembershipAccessGate()));
+        }
       }
     } catch (_) {
       if (mounted) setState(() => _error = 'Kayıt tamamlanamadı. Bağlantını ve veritabanı kurulumunu kontrol et.');
@@ -188,6 +192,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
       children: [
+        OutlinedButton.icon(onPressed: _busy ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())), icon: const Icon(Icons.badge_outlined), label: const Text('Personel olarak başvur')),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(

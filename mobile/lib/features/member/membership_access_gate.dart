@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'member_tabs_screen.dart';
+import '../staff/staff_application_screen.dart';
 
 class MembershipAccessGate extends StatefulWidget {
   const MembershipAccessGate({super.key});
@@ -142,6 +143,8 @@ class _ExpiredMembershipScreenState extends State<ExpiredMembershipScreen> {
         ]),
       ),
       const SizedBox(height: 22),
+      OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())), icon: const Icon(Icons.badge_outlined), label: const Text('Personel başvurusu')),
+      TextButton(onPressed: () => _client.auth.signOut(), child: const Text('Çıkış yap')),
       Text('ÜYELİK PAKETLERİ', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppTheme.lime, fontWeight: FontWeight.w900)),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _packages,

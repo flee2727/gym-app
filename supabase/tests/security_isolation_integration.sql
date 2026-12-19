@@ -73,6 +73,15 @@ begin
     raise exception 'User-controlled metadata escalated privileges';
   end if;
   if public.member_has_active_pt() then raise exception 'Unassigned member passed PT gate'; end if;
+  insert into public.staff_applications(requested_role) values('pt');
+  update public.staff_applications set status='approved' where applicant_id=a;
+  if not exists(select 1 from public.staff_applications where applicant_id=a and status='pending')
+    or public.current_app_role() <> 'member' then raise exception 'Applicant could grant own staff role'; end if;
+  begin
+    insert into public.staff_applications(requested_role) values('dietitian');
+    raise exception 'Duplicate pending applicant permitted';
+  exception when unique_violation then null;
+  end;
   insert into public.announcement_reads(announcement_id) values('c3000000-0000-4000-8000-000000000001');
   if not exists(select 1 from public.announcement_reads where member_id=a) then
     raise exception 'Own announcement acknowledgement not readable';
@@ -139,6 +148,10 @@ select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-00000000
 do $$
 begin
   if not public.member_has_active_pt() then raise exception 'Assigned member denied PT gate'; end if;
+  if exists(select 1 from public.staff_applications where applicant_id <> auth.uid()) then
+    raise exception 'Cross-account staff application exposure';
+  end if;
+  insert into public.staff_applications(requested_role) values('reception');
   if exists(select 1 from public.announcement_reads where member_id <> auth.uid()) then
     raise exception 'Cross-account announcement receipt leaked';
   end if;
@@ -156,6 +169,30 @@ begin
   if exists(select 1 from public.notification_outbox where recipient_id=auth.uid() and read_at is not null) then
     raise exception 'Cross-account notification write occurred';
   end if;
+end $$;
+reset role;
+
+-- Only an actual owner can review; role assignment and actor audit are atomic.
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('c1000000-0000-4000-8000-000000000004','ci-isolation-owner@example.invalid','{"full_name":"CI Owner"}');
+update public.profiles set role='owner' where id='c1000000-0000-4000-8000-000000000004';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+do $$
+declare a uuid := 'c1000000-0000-4000-8000-000000000001';
+        b uuid := 'c1000000-0000-4000-8000-000000000002';
+begin
+  update public.staff_applications set status='approved' where applicant_id=a;
+  update public.staff_applications set status='rejected' where applicant_id=b;
+  if not exists(select 1 from public.profiles where id=a and role='pt')
+    or not exists(select 1 from public.profiles where id=b and role='member')
+    or not exists(select 1 from public.staff_applications where applicant_id=a and status='approved' and reviewed_by=auth.uid() and reviewed_at is not null)
+    or not exists(select 1 from public.staff_applications where applicant_id=b and status='rejected' and reviewed_by=auth.uid())
+    or not exists(select 1 from public.audit_log where actor_id=auth.uid() and resource_id=a and action='staff_role_granted') then
+    raise exception 'Staff review, actor, or audit is invalid';
+  end if;
+  perform public.owner_set_staff_role(a,'member');
+  if not exists(select 1 from public.profiles where id=a and role='member') then raise exception 'Staff revocation failed'; end if;
 end $$;
 reset role;
 
