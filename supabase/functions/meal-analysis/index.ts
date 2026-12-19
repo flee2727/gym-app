@@ -15,9 +15,9 @@ Deno.serve(async (request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const aiKey = Deno.env.get("AI_API_KEY");
+  const aiKey = Deno.env.get("GROQ_API_KEY");
   if (!url || !anon || !service) return reply({ error: "Server configuration missing" }, 500);
-  if (!aiKey) return reply({ error: "AI analysis is not configured" }, 503);
+  if (!aiKey) return reply({ error: "Free AI provider is not configured" }, 503);
   const authorization = request.headers.get("Authorization");
   if (!authorization) return reply({ error: "Authentication required" }, 401);
   const userClient = createClient(url, anon, {
@@ -26,11 +26,49 @@ Deno.serve(async (request) => {
   });
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
+  const { data: profile, error: profileError } = await userClient.from("profiles")
+    .select("role,birth_date").eq("id", authData.user.id).single();
+  if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
+  const birth = profile.birth_date;
+  const cutoff = new Date();
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear()-18);
+  if (typeof birth !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth > cutoff.toISOString().slice(0,10)) return reply({error:"Adult eligibility required"},403);
+  const consent = await userClient.rpc("has_current_health_consent",{target_member:authData.user.id});
+  if (consent.error || consent.data !== true) return reply({error:"Current consent required"},403);
+  const { data: ptAssignment, error: ptAssignmentError } = await userClient.from("pt_assignments")
+    .select("id").eq("member_id", authData.user.id).eq("staff_role", "pt")
+    .eq("active", true).lte("starts_on",new Date().toISOString().slice(0,10)).or(`ends_on.is.null,ends_on.gte.${new Date().toISOString().slice(0,10)}`).limit(1).maybeSingle();
+  if (ptAssignmentError || !ptAssignment) {
+    return reply({ error: "AI nutrition estimates are available only to members with an active PT assignment." }, 403);
+  }
+  const membershipNow = new Date().toISOString();
+  const { data: activeMembership, error: membershipError } = await userClient.from("memberships")
+    .select("id").eq("member_id", authData.user.id).eq("status", "active")
+    .lte("starts_at", membershipNow).gt("ends_at", membershipNow).limit(1).maybeSingle();
+  if (membershipError || !activeMembership) {
+    return reply({ error: "An active membership is required to use AI features." }, 403);
+  }
+
+  const maxBytes = 16 * 1024;
+  if (Number(request.headers.get('content-length') || 0) > maxBytes) return reply({ error: 'Request too large' }, 413);
   let body: { meal_id?: string } = {};
-  try { body = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return reply({ error: "Invalid JSON" }, 400);
+    let size = 0; const decoder = new TextDecoder(); let raw = "";
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); return reply({ error: "Request too large" }, 413); }
+      raw += decoder.decode(part.value, { stream: true });
+    }
+    body = JSON.parse(raw + decoder.decode());
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Invalid JSON" }, 400);
+  } catch { return reply({ error: "Invalid JSON" }, 400); }
   if (!body.meal_id || !/^[0-9a-f-]{36}$/i.test(body.meal_id)) return reply({ error: "Valid meal_id required" }, 400);
   const { data: meal, error: mealError } = await userClient.from("meals")
-    .select("id,meal_type,description").eq("id", body.meal_id).single();
+    .select("id,meal_type,description").eq("id", body.meal_id).eq("member_id",authData.user.id).single();
   if (mealError || !meal) return reply({ error: "Meal not found" }, 404);
   const prompt = [
     "Estimate nutrition for the described meal. Return ONLY JSON with numeric calories, protein_g, carbs_g, fat_g and short ai_comment.",
@@ -40,12 +78,17 @@ Deno.serve(async (request) => {
     "Description: " + meal.description,
   ].join("\n");
   let analysis: { calories: number; protein_g: number; carbs_g: number; fat_g: number; ai_comment: string };
+  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
+  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
+  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
+  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
+
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + aiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: Deno.env.get("AI_MODEL") ?? "gpt-4o-mini",
+        model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-20b",
         temperature: 0.2,
         response_format: { type: "json_object" },
         messages: [
