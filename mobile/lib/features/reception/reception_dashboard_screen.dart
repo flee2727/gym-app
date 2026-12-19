@@ -1,9 +1,13 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/role_navigation_bar.dart';
+import '../../core/widgets/adaptive_role_scaffold.dart';
 import '../staff/group_attendance_screen.dart';
+import '../staff/pt_member_progress_screen.dart';
 import '../owner/operations_reports_screen.dart';
+import '../owner/owner_staff_calendar_screen.dart';
 
 class ReceptionDashboardScreen extends StatefulWidget {
   const ReceptionDashboardScreen({super.key});
@@ -129,6 +133,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               subtitle: Text('Giriş: ${checkin['checked_in_at']}'),
             ),
             const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed:() {Navigator.pop(sheetContext);Navigator.of(context).push(MaterialPageRoute(builder:(_)=>PtMemberProgressScreen(memberId:id,memberName:member['full_name'] as String? ?? 'Üye',showWorkoutHistory:false)));},icon:const Icon(Icons.fact_check_outlined),label:const Text('İzinli ölçüm kayıtları')),
             if (checkin == null)
               FilledButton.icon(
                 onPressed: !valid || frozen ? null : () async {
@@ -169,16 +174,20 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final members = _filtered;
-    return Scaffold(
+    return AdaptiveRoleScaffold(
       appBar: AppBar(
-        title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H RESEPSİYON', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))]),
+        title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('Resepsiyon', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800)))]),
         actions: [
           
           IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-          IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
+          IconButton(onPressed: () => signOutWithPush(_client), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
         ],
       ),
       body: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 2), child: Row(children: [
+          Expanded(child: Text('Üye işlemleri', style: Theme.of(context).textTheme.headlineSmall)),
+          const Icon(Icons.badge_outlined, color: AppTheme.orange),
+        ])),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
           child: TextField(
@@ -189,9 +198,9 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               hintText: 'Üye adı veya telefonla ara',
               filled: true,
               fillColor: AppTheme.panel,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppTheme.surfaceBorder)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppTheme.lime)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl), borderSide: const BorderSide(color: AppTheme.surfaceBorder)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusControl), borderSide: const BorderSide(color: AppTheme.lime)),
             ),
           ),
         ),
@@ -212,10 +221,10 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
                 final member = members[index];
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(17), border: Border.all(color: AppTheme.surfaceBorder)),
+                  decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(AppTheme.radiusCard), border: Border.all(color: AppTheme.surfaceBorder)),
                   child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-                  leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person_outline, color: AppTheme.lime)),
+                  leading: ProfileAvatar(userId: member['id'].toString()),
                   title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                   subtitle: Text(member['phone'] as String? ?? 'Telefon yok'),
                   trailing: const Icon(Icons.chevron_right),
@@ -224,20 +233,19 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               },
             )),
       ]),
-      bottomNavigationBar: RoleNavigationBar(
         currentIndex: 0,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.people), selectedIcon: Icon(Icons.people), label: 'Üyeler'),
           NavigationDestination(icon: Icon(Icons.fact_check), selectedIcon: Icon(Icons.fact_check), label: 'Dersler'),
           NavigationDestination(icon: Icon(Icons.analytics), selectedIcon: Icon(Icons.analytics), label: 'Raporlar'),
+          NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Takvim'),
         ],
         onSelected: (index) {
           final page = index == 1 ? const GroupAttendanceScreen()
             : index == 2 ? const OperationsReportsScreen()
-            : null;
+            : index == 3 ? const OwnerStaffCalendarScreen(ownerControls: false) : null;
           if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
         },
-      ),
     );
   }
 }

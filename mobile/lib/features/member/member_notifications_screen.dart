@@ -1,5 +1,17 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/notifications/push_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+String notificationCategory(Object? type) {
+  final event = type?.toString() ?? '';
+  if (event.startsWith('membership')) return 'Üyelik';
+  if (event.contains('appointment') || event.startsWith('class_')) return 'Randevular';
+  if (event.contains('program') || event.contains('plan')) return 'Programlar';
+  if (event.contains('message')) return 'Mesajlar';
+  if (event.contains('announcement') || event.contains('event')) return 'Duyurular';
+  return 'Diğer';
+}
 
 class NotificationInboxScreen extends StatefulWidget {
   const NotificationInboxScreen({super.key});
@@ -8,20 +20,92 @@ class NotificationInboxScreen extends StatefulWidget {
   State<NotificationInboxScreen> createState() => _NotificationInboxScreenState();
 }
 
-class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
+class _NotificationInboxScreenState extends State<NotificationInboxScreen> with WidgetsBindingObserver {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _notifications;
   String? _busyId;
+  String _category = 'Tümü';
+  bool _unreadOnly = false;
+  RealtimeChannel? _channel;
+  Timer? _refreshTimer;
+  Timer? _debounce;
+  String? _recipient;
+  bool _foreground = true;
+  bool _pushEnabled=false,_pushBusy=false;
+  Future<void> _loadPush() async {
+    final uid=_recipient;
+    if(uid==null)return;
+    final enabled=await PushService.instance.enabled(uid);
+    if(mounted)setState(()=>_pushEnabled=enabled);
+  }
+  Future<void> _togglePush() async {
+    if(_pushBusy)return;
+    setState(()=>_pushBusy=true);
+    try{
+      if(_pushEnabled){await PushService.instance.disable();}
+      else if(!await PushService.instance.enable()){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bildirim izni verilmedi.')));
+      }
+      await _loadPush();
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cihaz bildirimi ayarlanamadı.')));}
+    finally{if(mounted)setState(()=>_pushBusy=false);}
+  }
+
+
+  void _refresh() {
+    if (!mounted || !_foreground || _client.auth.currentUser?.id != _recipient) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && _foreground && _client.auth.currentUser?.id == _recipient) setState(_load);
+    });
+  }
+
+  void _startPolling() {
+    _refreshTimer?.cancel();
+    if (_foreground) _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _startPolling();
+    if (_foreground) _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _refreshTimer?.cancel();
+    _debounce?.cancel();
+    final channel = _channel;
+    if (channel != null) unawaited(_client.removeChannel(channel));
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _recipient = _client.auth.currentUser?.id;
+    _loadPush();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    final recipient = _recipient;
+    if (recipient != null) {
+      final filter = PostgresChangeFilter(type: PostgresChangeFilterType.eq,
+        column: 'recipient_id', value: recipient);
+      _channel = _client.channel('notification-inbox:$recipient:${identityHashCode(this)}')
+          .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public',
+            table: 'notification_outbox', filter: filter, callback: (_) => _refresh())
+          .onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public',
+            table: 'notification_outbox', filter: filter, callback: (_) => _refresh())
+          .subscribe();
+      _startPolling();
+    }
   }
 
   void _load() {
     final user = _client.auth.currentUser;
-    if (user == null) {
+    if (user == null || user.id != _recipient) {
       _notifications = Future.value([]);
       return;
     }
@@ -70,24 +154,34 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _notifications,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const Center(child: Text('Bildirimler yüklenemedi. Stage 11 ve 17 migration durumunu kontrol edin.'));
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Bildirimler yüklenemedi.'),
+            TextButton(onPressed: () => setState(_load), child: const Text('Tekrar dene')),
+          ]));
         }
-        final rows = snapshot.data ?? [];
-        if (rows.isEmpty) {
-          return const Center(child: Text('Henüz bildirimin bulunmuyor.'));
-        }
+        final allRows = snapshot.data ?? [];
+        final rows = allRows.where((row) => (!_unreadOnly || row['read_at'] == null) && (_category == 'Tümü' || notificationCategory(row['event_type']) == _category)).toList();
+        final unread = allRows.where((row) => row['read_at'] == null).length;
         return RefreshIndicator(
-          onRefresh: () async => setState(_load),
-          child: ListView.separated(
+          onRefresh: () async { setState(_load); try { await _notifications; } catch (_) {} },
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(12),
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
+            itemCount: rows.isEmpty ? 2 : rows.length + 1,
             itemBuilder: (context, index) {
-              final row = rows[index];
+              if (index == 0) return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$unread okunmamış bildirim', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if(PushService.instance.configured) SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Kilit ekranı bildirimleri'),subtitle:const Text('Bildirim içeriği kilit ekranında gösterilmez.'),value:_pushEnabled,onChanged:_pushBusy?null:(_)=>_togglePush()),
+                FilterChip(label: const Text('Sadece okunmamış'), selected: _unreadOnly, onSelected: (value) => setState(() => _unreadOnly = value)),
+                Wrap(spacing: 6, runSpacing: 4, children: [for (final category in ['Tümü', 'Üyelik', 'Randevular', 'Programlar', 'Mesajlar', 'Duyurular', 'Diğer']) ChoiceChip(label: Text(category), selected: _category == category, onSelected: (_) => setState(() => _category = category))]),
+              ]));
+              if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Bu filtrede bildirim bulunmuyor.')));
+              final row = rows[index - 1];
               final read = row['read_at'] != null;
               final id = row['id'] as String;
               return Card(
@@ -100,7 +194,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
                     row['title'] as String? ?? 'Bildirim',
                     style: TextStyle(fontWeight: read ? FontWeight.normal : FontWeight.bold),
                   ),
-                  subtitle: Text('${row['body'] ?? ''}\n${_date(row['created_at'])}'),
+                  subtitle: Text('${row['body'] ?? ''}\n${notificationCategory(row['event_type'])} • ${_date(row['created_at'])}'),
                   isThreeLine: true,
                   trailing: read
                       ? const Icon(Icons.check, size: 18)
@@ -116,4 +210,115 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       },
     ),
   );
+}
+
+/// Foreground notification indicator; never renders another account's data.
+class NotificationBell extends StatefulWidget {
+  const NotificationBell({super.key});
+  @override
+  State<NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<NotificationBell> with WidgetsBindingObserver {
+  final _client = Supabase.instance.client;
+  RealtimeChannel? _channel;
+  int _unread = 0;
+  bool _foreground = true;
+  bool _pushEnabled=false,_pushBusy=false;
+  Future<void> _loadPush() async {
+    final uid=_recipient;
+    if(uid==null)return;
+    final enabled=await PushService.instance.enabled(uid);
+    if(mounted)setState(()=>_pushEnabled=enabled);
+  }
+  Future<void> _togglePush() async {
+    if(_pushBusy)return;
+    setState(()=>_pushBusy=true);
+    try{
+      if(_pushEnabled){await PushService.instance.disable();}
+      else if(!await PushService.instance.enable()){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bildirim izni verilmedi.')));
+      }
+      await _loadPush();
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cihaz bildirimi ayarlanamadı.')));}
+    finally{if(mounted)setState(()=>_pushBusy=false);}
+  }
+
+  String? _recipient;
+  Timer? _timer;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _recipient = _client.auth.currentUser?.id;
+    final recipient = _recipient;
+    if (recipient == null) return;
+    final filter = PostgresChangeFilter(type: PostgresChangeFilterType.eq,
+      column: 'recipient_id', value: recipient);
+    _channel = _client.channel('notification-bell:$recipient:${identityHashCode(this)}')
+      .onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public',
+        table: 'notification_outbox', filter: filter, callback: (_) {
+          if (!mounted || !_foreground || _client.auth.currentUser?.id != recipient) return;
+          _refresh();
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(content: Text('Yeni bildirimin var.')));
+        })
+      .onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public',
+        table: 'notification_outbox', filter: filter, callback: (_) => _refresh())
+      .subscribe();
+    _refresh();
+    _startTimer();
+  }
+
+  Future<void> _refresh() async {
+    final recipient = _recipient;
+    if (!mounted || !_foreground || recipient == null || _client.auth.currentUser?.id != recipient) return;
+    final request = ++_request;
+    try {
+      final rows = await _client.from('notification_outbox').select('id')
+        .eq('recipient_id', recipient).isFilter('read_at', null).limit(100);
+      if (mounted && request == _request && _client.auth.currentUser?.id == recipient) {
+        setState(() => _unread = rows.length);
+      }
+    } catch (_) { /* Existing unread count remains available. */ }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    if (_foreground && _recipient != null) {
+      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _startTimer();
+    if (_foreground) _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    final channel = _channel;
+    if (channel != null) unawaited(_client.removeChannel(channel));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _client.auth.currentUser?.id == _recipient ? _unread : 0;
+    return IconButton(
+      tooltip: count == 0 ? 'Bildirimler' : 'Bildirimler, ${count == 100 ? '99 üzeri' : count} okunmamış',
+      icon: Badge(label: Text(count >= 100 ? '99+' : '$count'),
+        isLabelVisible: count > 0, child: const Icon(Icons.notifications_outlined)),
+      onPressed: () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()));
+        if (mounted) _refresh();
+      },
+    );
+  }
 }

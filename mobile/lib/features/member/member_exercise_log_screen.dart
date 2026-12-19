@@ -1,7 +1,14 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/premium_widgets.dart';
+import '../../core/widgets/settled_dialog.dart';
+import 'workout_history_data.dart';
+import 'offline_workout_queue.dart';
 
 class MemberExerciseLogScreen extends StatefulWidget {
   const MemberExerciseLogScreen({super.key});
@@ -17,12 +24,15 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
   late Future<List<Map<String, dynamic>>> _history;
   String _group = 'Tümü';
   bool _saving = false;
+  OfflineWorkoutQueue? _queue;
+  bool _cachedCatalogue=false;
 
   @override
   void initState() {
     super.initState();
     _exercises = _loadExercises();
     _history = _loadHistory();
+    _initQueue();
   }
 
   @override
@@ -32,18 +42,55 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadExercises() async {
-    final rows = await _client.from('exercises')
+    final prefs=kIsWeb?null:await SharedPreferences.getInstance();
+    try {
+      final rows = await _client.from('exercises')
         .select('id,name,muscle_group,instructions')
         .order('muscle_group')
-        .order('name');
-    return List<Map<String, dynamic>>.from(rows);
+        .order('name').timeout(const Duration(seconds:12));
+      if(prefs!=null)await prefs.setString('exercise_catalogue_cache_v1',jsonEncode(rows));
+      _cachedCatalogue=false;
+      return List<Map<String, dynamic>>.from(rows);
+    }catch(_){
+      final cached=prefs?.getString('exercise_catalogue_cache_v1');
+      if(cached==null)rethrow;
+      _cachedCatalogue=true;
+      return List<Map<String,dynamic>>.from(jsonDecode(cached) as List);
+    }
+  }
+
+  Future<void> _initQueue()async {
+    final uid=_client.auth.currentUser?.id;
+    if(kIsWeb||uid==null)return;
+    try{final queue=OfflineWorkoutQueue(prefs:await SharedPreferences.getInstance(),accountId:uid);final count=queue.records.length;if(!mounted||_client.auth.currentUser?.id!=uid)return;setState(()=>_queue=queue);if(queue.enabled&&count>0)await _syncQueue();}catch(_){}
+  }
+  Future<void> _send(List<Map<String,dynamic>> rows)async {await _client.from('workout_logs').upsert(rows,onConflict:'id',ignoreDuplicates:true).timeout(const Duration(seconds:15));}
+  Future<void> _syncQueue()async {
+    if(_saving||_queue==null)return;
+    setState(()=>_saving=true);
+    try{await _queue!.flush(currentAccount:()=>_client.auth.currentUser?.id,send:_send);if(mounted)setState(()=>_history=_loadHistory());}
+    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bekleyen kayıtlar henüz gönderilemedi.')));}
+    finally{if(mounted)setState(()=>_saving=false);}
+  }
+  Future<void> _toggleOffline(bool value)async {
+    if(_saving||_queue==null)return;
+    setState(()=>_saving=true);
+    try{
+      if(!value&&_queue!.records.isNotEmpty){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Bekleyen kayıtlar silinsin mi?'),content:const Text('Henüz sunucuya gönderilmeyen yerel kayıtlar bu cihazdan silinecek.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Sil ve kapat'))]));
+        if(confirmed!=true||!mounted)return;
+        await _queue!.discard();
+      }
+      await _queue!.setEnabled(value);if(mounted)setState((){});
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Çevrimdışı tercih kaydedilemedi.')));}
+    finally{if(mounted)setState(()=>_saving=false);}
   }
 
   Future<List<Map<String, dynamic>>> _loadHistory() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
     final rows = await _client.from('workout_logs')
-        .select('id,performed_at,set_number,reps,weight,exercises(name,muscle_group)')
+        .select('id,exercise_id,workout_item_id,performed_at,set_number,reps,weight,exercises(name,muscle_group),workout_items(exercises(name,muscle_group))')
         .eq('member_id', uid)
         .order('performed_at', ascending: false)
         .limit(40);
@@ -51,14 +98,15 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
   }
 
   Future<void> _record(Map<String, dynamic> exercise) async {
-    final sets = TextEditingController(text: '1');
-    final reps = TextEditingController(text: '10');
+    final sets = TextEditingController();
+    final reps = TextEditingController();
     final load = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
-    final accepted = await showDialog<bool>(
+    final accepted = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(exercise['name']?.toString() ?? 'Hareket kaydı'),
+        scrollable: true,
         content: Form(
           key: form,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -100,30 +148,31 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
       ),
     );
 
-    if (accepted == true) {
+    if (accepted == true && mounted) {
       setState(() => _saving = true);
       try {
         final uid = _client.auth.currentUser!.id;
         final count = int.parse(sets.text);
         final repCount = int.parse(reps.text);
         final weight = double.parse(load.text.replaceAll(',', '.'));
-        final previous = await _client.from('workout_logs')
-            .select('set_number')
-            .eq('member_id', uid)
-            .eq('exercise_id', exercise['id'])
-            .order('performed_at', ascending: false)
-            .limit(1);
-        var next = previous.isEmpty ? 1 : (previous.first['set_number'] as int) + 1;
-        final records = List.generate(count, (_) => {
+        final performedAt=DateTime.now().toUtc().toIso8601String();
+        final records = List.generate(count, (index) => <String,dynamic>{
+          'id':newWorkoutRecordId(),
           'member_id': uid,
           'exercise_id': exercise['id'],
           'workout_item_id': null,
-          'set_number': next++,
+          'set_number': index+1,
           'reps': repCount,
           'weight': weight,
+          'performed_at':performedAt,
         });
-        await _client.from('workout_logs').insert(records);
-        if (mounted) {
+        final queue=_queue;
+        var synced=true;
+        if(queue!=null&&queue.enabled&&queue.accountId==uid){
+          await queue.append(records);
+          try{await queue.flush(currentAccount:()=>_client.auth.currentUser?.id,send:_send);}catch(_){synced=false;if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Kayıt cihazında saklandı. Bağlantı geldiğinde eşitleyebilirsin.')));}
+        }else{await _send(records);}
+        if (mounted && synced) {
           setState(() => _history = _loadHistory());
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Antrenman kaydın eklendi.')));
         }
@@ -172,6 +221,13 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
+            const GymEditorialBanner(title: 'Antrenman kaydı', subtitle: 'Yaptığın hareketleri seç ve kaydet', catalogue: true),
+            if(_cachedCatalogue)const Text('Çevrimdışı hareket kütüphanesi'),
+            if(_queue!=null) Card(child:Column(children:[
+              SwitchListTile(value:_queue!.enabled,onChanged:_saving?null:_toggleOffline,title:const Text('Çevrimdışı kayıt'),subtitle:const Text('Antrenman kayıtları cihazda yerel olarak bekleyebilir. Ortak cihazlarda kapalı tut.')),
+              if(_queue!.records.isNotEmpty) ListTile(title:Text('${_queue!.records.length} bekleyen kayıt'),trailing:TextButton(onPressed:_saving?null:_syncQueue,child:const Text('Eşitle'))),
+            ])),
+            const SizedBox(height: 14),
             TextField(
               controller: _search,
               onChanged: (_) => setState(() {}),
@@ -193,18 +249,13 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
               Expanded(child: Text('Hareketler', style: Theme.of(context).textTheme.titleLarge)),
               Text('${filtered.length} hareket', style: const TextStyle(color: AppTheme.muted)),
             ]),
-            ...filtered.map((exercise) => Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.fitness_center)),
-                title: Text(exercise['name']?.toString() ?? 'Egzersiz'),
-                subtitle: Text(exercise['muscle_group']?.toString() ?? ''),
-                trailing: IconButton(
-                  tooltip: 'Antrenmana ekle',
-                  onPressed: _saving ? null : () => _record(exercise),
-                  icon: const Icon(Icons.add_circle_outline, color: AppTheme.lime),
-                ),
-                onTap: _saving ? null : () => _record(exercise),
-              ),
+            if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(18), child: Text('Eşleşen hareket yok.')),
+            ...filtered.map((exercise) => ExerciseCatalogueTile(
+              name: exercise['name']?.toString() ?? 'Egzersiz',
+              group: exercise['muscle_group']?.toString() ?? '',
+              icon: exerciseCategoryIcon(exercise['muscle_group']?.toString() ?? ''),
+              onOpen: () { if (!_saving) _record(exercise); },
+              onAdd: _saving ? null : () => _record(exercise),
             )),
             const Divider(height: 32),
             Text('Son antrenman kayıtlarım', style: Theme.of(context).textTheme.titleLarge),
@@ -215,16 +266,8 @@ class _MemberExerciseLogScreenState extends State<MemberExerciseLogScreen> {
                 if (history.hasError) return const ListTile(title: Text('Antrenman geçmişi yüklenemedi.'));
                 final rows = history.data ?? [];
                 if (rows.isEmpty) return const ListTile(title: Text('Henüz kayıt yok. Bir hareket seçerek başlayabilirsin.'));
-                return Column(children: rows.map((row) {
-                  final exercise = row['exercises'] as Map? ?? {};
-                  return ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.check_circle_outline),
-                    title: Text(exercise['name']?.toString() ?? 'Egzersiz'),
-                    subtitle: Text('${row['reps']} tekrar • ${row['weight']} kg • Set ${row['set_number']}'),
-                    trailing: Text(_date(row['performed_at']), textAlign: TextAlign.end, style: Theme.of(context).textTheme.bodySmall),
-                  );
-                }).toList());
+                final grouped=groupWorkoutHistory(rows);
+                return Column(children:[for(final day in grouped.entries)...[Padding(padding:const EdgeInsets.only(top:12),child:Text(day.key,style:Theme.of(context).textTheme.titleMedium)),for(final sets in day.value.values)ExpansionTile(title:Text(workoutExercise(sets.first)['name']?.toString()??'Egzersiz'),subtitle:Text(workoutSetSummary(sets)),children:[for(final row in sets)ListTile(dense:true,title:Text('${row['reps']} tekrar • ${row['weight']} kg'),subtitle:Text(_date(row['performed_at'])))])]]);
               },
             ),
           ],

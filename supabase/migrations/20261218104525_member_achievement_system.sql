@@ -56,7 +56,7 @@ create or replace function public.evaluate_member_achievements()
 returns integer
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_member uuid := auth.uid();

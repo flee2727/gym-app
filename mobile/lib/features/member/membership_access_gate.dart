@@ -1,3 +1,4 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -142,6 +143,7 @@ class _ExpiredMembershipScreenState extends State<ExpiredMembershipScreen> {
         ]),
       ),
       const SizedBox(height: 22),
+      TextButton(onPressed: () => signOutWithPush(_client), child: const Text('Çıkış yap')),
       Text('ÜYELİK PAKETLERİ', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppTheme.lime, fontWeight: FontWeight.w900)),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _packages,

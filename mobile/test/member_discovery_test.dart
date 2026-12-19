@@ -16,7 +16,7 @@ void main() {
 
   testWidgets('movement library opens while the exercise catalogue loads', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MovementLibraryScreen()));
-    expect(find.text('HAREKET KÜTÜPHANESİ'), findsOneWidget);
+    expect(find.text('Hareket kütüphanesi'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 

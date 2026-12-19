@@ -6,12 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/startup_splash.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 
 // Kept for the app lifetime so the auth deep-link listener stays subscribed.
 // ignore: unused_element
 StreamSubscription<Uri>? _deepLinkSubscription;
+final _handledAuthLinks = <int>{};
 
 bool _isPasswordRecoveryLink(Uri uri) {
   final parameters = <String, String>{...uri.queryParameters};
@@ -27,6 +30,7 @@ bool _isPasswordRecoveryLink(Uri uri) {
 
 Future<void> _handleAuthLink(Uri uri) async {
   if (uri.scheme != 'h2hfitness' || uri.host != 'login-callback') return;
+  if (!_handledAuthLinks.add(uri.toString().hashCode)) return;
   final isRecovery = _isPasswordRecoveryLink(uri);
   if (isRecovery) AuthRepository.passwordRecoveryPending = true;
   try {
@@ -40,20 +44,70 @@ Future<void> _handleAuthLink(Uri uri) async {
   }
 }
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+Future<void> _initializeApp() async {
+  // Start the native link lookup alongside Supabase initialization.
+  final appLinks = AppConfig.isConfigured ? AppLinks() : null;
+  final initial = appLinks?.getInitialLink().then<Uri?>((value) => value,
+    onError: (Object _, StackTrace __) => null);
   await AppConfig.initializeSupabase();
-
-  if (AppConfig.isConfigured) {
-    final appLinks = AppLinks();
-    _deepLinkSubscription = appLinks.uriLinkStream.listen(_handleAuthLink);
-    try {
-      final initialLink = await appLinks.getInitialLink();
-      if (initialLink != null) await _handleAuthLink(initialLink);
-    } catch (_) {
-      // A missing initial link is normal when the app is opened directly.
+  if (appLinks != null) {
+    _deepLinkSubscription ??= appLinks.uriLinkStream.listen(_handleAuthLink);
+    if (initial != null) {
+      final link = await initial.timeout(const Duration(milliseconds: 750), onTimeout: () => null);
+      if (link != null) {
+        await _handleAuthLink(link);
+      } else {
+        // If the platform responds late, still process a recovery link.
+        unawaited(initial.then((uri) async { if (uri != null) await _handleAuthLink(uri); }));
+      }
     }
   }
-
-  runApp(const ProviderScope(child: GymApp()));
 }
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ProviderScope(child: _Bootstrap()));
+}
+
+class _Bootstrap extends StatefulWidget {
+  const _Bootstrap();
+  @override
+  State<_Bootstrap> createState() => _BootstrapState();
+}
+
+class _BootstrapState extends State<_Bootstrap> {
+  late final Future<void> initialization = _initializeApp();
+  bool _introComplete = false;
+  bool _introScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introScheduled) return;
+    _introScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ??
+          WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+      if (!reduceMotion) await Future<void>.delayed(const Duration(milliseconds: 850));
+      if (mounted) setState(() => _introComplete = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: initialization,
+    builder: (context, snapshot) {
+      if (_introComplete && snapshot.connectionState == ConnectionState.done && !snapshot.hasError) return const GymApp();
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.dark,
+        home: StartupSplash(
+          message: snapshot.hasError ? 'Başlatılamadı. Bağlantını kontrol et.' : 'Bağlantı hazırlanıyor…',
+          failed: snapshot.hasError,
+        ),
+      );
+    },
+  );
+}
+

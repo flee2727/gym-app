@@ -1,4 +1,6 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -26,12 +28,12 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
-  void _refresh() => setState(() => _applications = _loadApplications());
+  void _refresh() => setState(() { _applications = _loadApplications(); });
 
   Future<void> _review(Map<String, dynamic> application, String decision) async {
     final note = TextEditingController();
     final isReject = decision == 'rejected';
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(isReject ? 'Başvuruyu reddet' : 'Başvuruyu onayla'),
@@ -102,7 +104,7 @@ class _PlatformAdminScreenState extends State<PlatformAdminScreen> {
       title: const Text('PLATFORM YÖNETİMİ', style: TextStyle(fontWeight: FontWeight.w900)),
       actions: [
         IconButton(onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-        IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış'),
+        IconButton(onPressed: () => signOutWithPush(_client), icon: const Icon(Icons.logout), tooltip: 'Çıkış'),
       ],
     ),
     body: FutureBuilder<List<Map<String, dynamic>>>(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/notifications/push_service.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/auth_screen.dart';
@@ -55,40 +57,139 @@ class _AppGate extends StatelessWidget {
         final isPlatformAdmin = session.user.appMetadata['platform_admin'] == true ||
             session.user.appMetadata['platform_admin'] == 'true';
         if (isPlatformAdmin) return const PlatformAdminScreen();
-        return FutureBuilder<Map<String, dynamic>?>(
-          future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
-          builder: (context, profile) {
-            if (profile.connectionState != ConnectionState.done) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
-            }
-            if (profile.hasError || profile.data == null) {
-              return const Scaffold(body: Center(child: Text('Profil yüklenemedi. Veritabanı kurulumunu kontrol et.')));
-            }
-            final role = profile.data!['role'] as String?;
-            final destination = resolveAppDestination(role: role);
-            if (destination == null) {
-              return const Scaffold(body: Center(child: Text('Hesap rolü tanınmıyor. Erişim güvenlik nedeniyle durduruldu.')));
-            }
-            if (destination == AppDestination.owner) return const OwnerDashboardScreen();
-            if (destination == AppDestination.personalTrainer || destination == AppDestination.dietitian) {
-              return StaffDashboardScreen(role: role!);
-            }
-            if (destination == AppDestination.reception) return const ReceptionDashboardScreen();
-            return FutureBuilder<bool>(
-              future: OnboardingRepository(client).isComplete(),
-              builder: (context, onboarding) {
-                if (onboarding.connectionState != ConnectionState.done) {
-                  return const Scaffold(body: Center(child: CircularProgressIndicator()));
-                }
-                if (onboarding.hasError) {
-                  return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
-                }
-                return onboarding.data == true ? const MembershipAccessGate() : const OnboardingScreen();
-              },
-            );
-          },
-        );
+        return _SessionGate(key: ValueKey(session.user.id), userId: session.user.id);
       },
     );
   }
+}
+
+// A single profile lookup per signed-in account; token refreshes no longer
+// recreate pending requests or temporarily hide the role dashboard.
+class _SessionGate extends StatefulWidget {
+  const _SessionGate({super.key, required this.userId});
+  final String userId;
+
+  @override
+  State<_SessionGate> createState() => _SessionGateState();
+}
+
+class _SessionGateState extends State<_SessionGate> {
+  late Future<Map<String, dynamic>?> _profile;
+  Future<bool>? _onboarding;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = _loadProfile();
+    _onboarding = _loadOnboarding();
+    PushService.instance.restore(widget.userId);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerNotifications());
+  }
+
+  Future<void> _offerNotifications() async {
+    try {
+      final service = PushService.instance;
+      if (!service.configured || await service.enabled(widget.userId)) return;
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'push_prompt_seen_${widget.userId}';
+      if (!mounted || prefs.getBool(key) == true) return;
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.notifications_active_outlined, color: Color(0xFFFF7518)),
+          title: const Text('Bildirimleri etkinleştir'),
+          content: const Text('Mesajlar, randevular ve salon duyurularından haberdar ol.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Şimdi değil')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('İzin ver')),
+          ],
+        ),
+      );
+      if (!mounted || accepted == null || Supabase.instance.client.auth.currentUser?.id != widget.userId) return;
+      await prefs.setBool(key, true);
+      if (accepted) {
+        final enabled = await service.enable();
+        if (!enabled && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirimleri ayarlardan etkinleştirebilirsin.')));
+        }
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim kaydı tamamlanamadı. Ayarlardan tekrar deneyebilirsin.')));
+    }
+  }
+
+  Future<Map<String, dynamic>?> _loadProfile() async =>
+      Supabase.instance.client.from('profiles').select('role')
+          .eq('id', widget.userId).maybeSingle().timeout(const Duration(seconds: 15));
+
+  Future<bool> _loadOnboarding() {
+    final future = OnboardingRepository(Supabase.instance.client).isComplete().timeout(const Duration(seconds: 15));
+    // Attach an error listener immediately while the profile request is pending.
+    future.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return future;
+  }
+
+  void _retry() => setState(() {
+    _profile = _loadProfile();
+
+  });
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
+    future: _profile,
+    builder: (context, profile) {
+      if (profile.connectionState != ConnectionState.done) {
+        return const _GateStatus(message: 'Hesabın doğrulanıyor…');
+      }
+      if (profile.hasError || profile.data == null) {
+        return _GateStatus(message: 'Profil yüklenemedi.', retry: _retry);
+      }
+      final role = profile.data!['role'] as String?;
+      final destination = resolveAppDestination(role: role);
+      if (destination == null) {
+        return _GateStatus(message: 'Hesap rolü doğrulanamadı.', retry: _retry);
+      }
+      if (destination == AppDestination.owner) return const OwnerDashboardScreen();
+      if (destination == AppDestination.personalTrainer || destination == AppDestination.dietitian) {
+        return StaffDashboardScreen(key: ValueKey(role), role: role!);
+      }
+      if (destination == AppDestination.reception) return const ReceptionDashboardScreen();
+      return FutureBuilder<bool>(
+        future: _onboarding ??= _loadOnboarding(),
+        builder: (context, onboarding) {
+          if (onboarding.connectionState != ConnectionState.done) {
+            return const _GateStatus(message: 'Üyelik bilgilerin hazırlanıyor…');
+          }
+          if (onboarding.hasError) {
+            return _GateStatus(message: 'Üyelik bilgileri yüklenemedi.', retry: _retry);
+          }
+          return onboarding.data == true ? const MembershipAccessGate() : OnboardingScreen(onCompleted: _retry);
+        },
+      );
+    },
+  );
+}
+
+class _GateStatus extends StatelessWidget {
+  const _GateStatus({required this.message, this.retry});
+  final String message;
+  final VoidCallback? retry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.bolt, size: 40),
+        const SizedBox(height: 16),
+        Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        if (retry == null) const CircularProgressIndicator()
+        else ...[
+          FilledButton(onPressed: retry, child: const Text('Yeniden dene')),
+          TextButton(onPressed: () => signOutWithPush(Supabase.instance.client), child: const Text('Giriş ekranına dön')),
+        ],
+      ]),
+    )),
+  );
 }

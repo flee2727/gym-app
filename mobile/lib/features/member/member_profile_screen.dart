@@ -1,8 +1,15 @@
+import '../../core/notifications/push_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/profile_avatar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'member_profile_insights.dart';
+import 'membership_summary_card.dart';
+import 'member_profile_header.dart';
+import 'member_notifications_screen.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -16,17 +23,66 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   late Future<List<Map<String,dynamic>>> _announcements;
   late Future<Map<String,dynamic>?> _gym;
   final _name=TextEditingController(); final _phone=TextEditingController();
-  bool _saving=false;
+  bool _saving=false, _editing=false, _choosingPhoto=false;
+  Uint8List? _photo;
+  bool _photoShared=false;
+  bool _photoReady=false;
+  ProfilePhotoStore get _photoStore=>ProfilePhotoStore(Supabase.instance.client);
+  bool get _photoSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  Future<void> _loadPhoto() async {
+    final account=_uid;
+    try {
+      final photo=await _photoStore.read(account);
+      final shared=await _photoStore.shared();
+      if(mounted&&Supabase.instance.client.auth.currentUser?.id==account) setState((){_photo=photo;_photoShared=shared;_photoReady=true;});
+    }catch(_){if(mounted)setState(()=>_photoReady=false);}
+  }
+  Future<void> _choosePhoto() async {
+    if(_choosingPhoto||!_photoSupported)return;
+    final account=_uid;
+    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Profil fotoğrafı'),
+      content:const Text('Fotoğraf hesabına yüklenir ve diğer cihazlarında görünür. Yetkili personelle paylaşmak tamamen isteğe bağlıdır.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Fotoğraf seç'))],
+    ));
+    if(accepted!=true||!mounted)return;
+    setState(()=>_choosingPhoto=true);
+    try{
+      final bytes=await const MethodChannel('h2hfitness/profile_photo').invokeMethod<Uint8List>('pickPhoto');
+      if(!mounted||Supabase.instance.client.auth.currentUser?.id!=account||bytes==null)return;
+      await _photoStore.upload(bytes);
+      if(mounted&&Supabase.instance.client.auth.currentUser?.id==account) await _loadPhoto();
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Fotoğraf yüklenemedi. Tekrar dene.')));}
+    finally{if(mounted)setState(()=>_choosingPhoto=false);}
+  }
+  Future<void> _setPhotoShared(bool enabled) async {
+    setState(()=>_choosingPhoto=true);
+    try{await _photoStore.setShared(enabled);if(mounted)setState(()=>_photoShared=enabled);}
+    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Görünürlük güncellenemedi.')));}
+    finally{if(mounted)setState(()=>_choosingPhoto=false);}
+  }
+  Future<void> _removePhoto() async {
+    setState(()=>_choosingPhoto=true);
+    try{await _photoStore.remove();if(mounted)setState((){_photo=null;_photoShared=false;});}
+    catch(_){if(mounted){await _loadPhoto();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Fotoğraf kaldırılamadı.')));}}
+    finally{if(mounted)setState(()=>_choosingPhoto=false);}
+  }
+
   String get _uid=>Supabase.instance.client.auth.currentUser!.id;
-  @override void initState(){super.initState();_load();}
-  @override void dispose(){_name.dispose();_phone.dispose();super.dispose();}
+  @override void initState(){super.initState();_load();_loadPhoto();}
+  final _pageRevision = ValueNotifier<int>(0);
+  @override void dispose(){_pageRevision.dispose();_name.dispose();_phone.dispose();super.dispose();}
   void _load(){
     final client=Supabase.instance.client;
-    _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){_name.text=row['full_name']??'';_phone.text=row['phone']??'';return Map<String,dynamic>.from(row);});
+    _profile=client.from('profiles').select('full_name,phone,role').eq('id',_uid).single().then((row){if(mounted){_name.text=row['full_name']??'';_phone.text=row['phone']??'';}return Map<String,dynamic>.from(row);});
     _freezes=client.from('freeze_requests').select('starts_on,ends_on,status,created_at').eq('member_id',_uid).order('created_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _memberships=client.from('memberships').select('starts_at,ends_at,status,membership_packages(name)').eq('member_id',_uid).order('ends_at',ascending:false).limit(5).then((rows)=>List<Map<String,dynamic>>.from(rows));
     _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
     _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
+    for (final future in <Future<dynamic>>[_profile,_freezes,_memberships,_gym,_announcements]) {
+      future.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    }
+    _pageRevision.value++;
   }
   Future<void> _callGym(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
@@ -41,7 +97,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   }
   Future<void> _save() async{
     setState(()=>_saving=true);
-    try{await Supabase.instance.client.from('profiles').update({'full_name':_name.text.trim(),'phone':_phone.text.trim()}).eq('id',_uid);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellendi.')));}
+    try{await Supabase.instance.client.from('profiles').update({'full_name':_name.text.trim(),'phone':_phone.text.trim()}).eq('id',_uid);if(mounted){setState((){_editing=false;_load();});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellendi.')));}}
     catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellenemedi.')));}
     finally{if(mounted)setState(()=>_saving=false);}
   }
@@ -57,7 +113,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Talep gönder'))],
     )));
-    if(ok==true&&end.isBefore(start)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bitiş tarihi başlangıçtan önce olamaz.')));}else if(ok==true){try{await Supabase.instance.client.from('freeze_requests').insert({'member_id':_uid,'starts_on':start.toIso8601String().substring(0,10),'ends_on':end.toIso8601String().substring(0,10),'reason':reason.text.trim()});if(mounted){setState(_load);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Dondurma talebin işletmeye iletildi.')));}}catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Talep gönderilemedi: $error')));}}
+    if(ok==true&&end.isBefore(start)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bitiş tarihi başlangıçtan önce olamaz.')));}else if(ok==true){try{await Supabase.instance.client.from('freeze_requests').insert({'member_id':_uid,'starts_on':start.toIso8601String().substring(0,10),'ends_on':end.toIso8601String().substring(0,10),'reason':reason.text.trim()});if(mounted){setState(_load);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Dondurma talebin işletmeye iletildi.')));}}catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Talep gönderilemedi. Tekrar dene.')));}}
     reason.dispose();
   }
   Future<void> _complaint() async{
@@ -82,75 +138,67 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   );
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 7,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Row(children: [
-          Icon(Icons.bolt, color: AppTheme.lime),
-          SizedBox(width: 8),
-          Text('HESABIM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6)),
-        ]),
-        actions: [
-          IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
-        ],
-        bottom: const TabBar(
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: [
-            Tab(icon: Icon(Icons.person_outline), text: 'Kişisel'),
-            Tab(icon: Icon(Icons.card_membership), text: 'Üyelik'),
-            Tab(icon: Icon(Icons.fitness_center), text: 'Antrenman'),
-            Tab(icon: Icon(Icons.straighten), text: 'Ölçümler'),
-            Tab(icon: Icon(Icons.health_and_safety_outlined), text: 'Sağlık'),
-            Tab(icon: Icon(Icons.support_agent), text: 'Destek'),
-            Tab(icon: Icon(Icons.campaign_outlined), text: 'Duyurular'),
-          ],
-        ),
-      ),
-      body: TabBarView(children: [
-        _personalTab(),
-        _membershipTab(),
-        const MemberWorkoutHistoryTab(),
-        const MemberMeasurementsTab(),
-        const MemberHealthSummaryTab(),
-        _supportTab(),
-        _announcementsTab(),
-      ]),
-    ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Hesabım'), actions: [
+      IconButton(tooltip: 'Yenile', onPressed: () {setState(_load);_loadPhoto();}, icon: const Icon(Icons.refresh)),
+    ]),
+    body: _personalTab(),
   );
+
+  void _openProfilePage(BuildContext context, String title, Widget Function() body) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
+      appBar: AppBar(title: Text(title)), body: ValueListenableBuilder<int>(
+        valueListenable: _pageRevision, builder: (_, __, ___) => body(),
+      ),
+    )));
+  }
 
   Widget _personalTab() => FutureBuilder<Map<String,dynamic>>(
     future: _profile,
     builder: (context, s) {
       if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       if (s.hasError) return const Center(child: Text('Profil bilgileri yüklenemedi. Yenile butonunu kullan.'));
-      final profile = s.data!;
       return ListView(padding: const EdgeInsets.all(18), children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF263B50), Color(0xFF142236)]),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppTheme.lime.withValues(alpha: .28)),
-          ),
-          child: Row(children: [
-            CircleAvatar(radius: 34, backgroundColor: AppTheme.accentSoft,
-              child: const Icon(Icons.person, size: 36, color: AppTheme.lime)),
-            const SizedBox(width: 16),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_name.text.isEmpty ? 'H2H FITNESS ÜYESİ' : _name.text,
-                maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 5),
-              Text((profile['role'] ?? 'member').toString().toUpperCase(),
-                style: const TextStyle(color: AppTheme.lime, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-              const SizedBox(height: 3),
-              Text(Supabase.instance.client.auth.currentUser?.email ?? 'E-posta bilgisi yok', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-            ])),
-          ]),
+        MemberProfileHeader(
+          name: s.data?['full_name']?.toString() ?? '',
+          email: Supabase.instance.client.auth.currentUser?.email,
+          photo: _photo,
+          onEdit: () => setState(() => _editing = !_editing),
+          onPhoto: _photoSupported && !_choosingPhoto ? _choosePhoto : null,
+          onRemovePhoto: _choosingPhoto ? null : _removePhoto,
         ),
+        if (_photoReady && _photo != null) SwitchListTile(
+          title:const Text('Yetkili personelle paylaş'),
+          subtitle:const Text('Yönetici, resepsiyon ve sana atanmış uzmanlarla.'),
+          value:_photoShared,onChanged:_choosingPhoto?null:_setPhotoShared),
+        if (!_photoReady) TextButton(onPressed:_loadPhoto,child:const Text('Fotoğrafı yeniden yükle')),
+
+        const SizedBox(height: 16),
+        FutureBuilder<List<Map<String,dynamic>>>(
+          future: _memberships,
+          builder: (context, membership) {
+            if (membership.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            if (membership.hasError) {
+              return const Card(child: ListTile(title: Text('Üyelik bilgileri yüklenemedi.')));
+            }
+            final rows = membership.data ?? [];
+            if (rows.isEmpty) {
+              return const Card(child: ListTile(title: Text('Henüz üyelik kaydı yok.')));
+            }
+            final m = rows.first;
+            final package = m['membership_packages'] as Map? ?? {};
+            return MembershipSummaryCard(
+              title: package['name']?.toString() ?? 'Üyelik paketi',
+              status: (m['status'] ?? '').toString(),
+              start: DateTime.tryParse(m['starts_at']?.toString() ?? ''),
+              end: DateTime.tryParse(m['ends_at']?.toString() ?? ''),
+              onOpen: () => _openProfilePage(context, 'Üyelik', _membershipTab),
+            );
+          },
+        ),
+        if (_editing) ...[
         _sectionTitle('Kişisel bilgiler', 'İletişim bilgilerini güncel tut.', Icons.badge_outlined),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
           TextField(controller: _name, textCapitalization: TextCapitalization.words,
@@ -165,16 +213,38 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
             label: Text(_saving ? 'Kaydediliyor…' : 'Bilgilerimi kaydet'),
           )),
         ]))),
-        _sectionTitle('Hesap güvenliği', 'E-posta adresin giriş hesabından alınır ve burada değiştirilemez.', Icons.shield_outlined),
+        ],
+        const SizedBox(height: 16),
+        const Text('Hesabım', style: TextStyle(color: AppTheme.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Card(child: Column(children: [
+          _profileMenu(context, Icons.history, 'Antrenman geçmişi', () => const MemberWorkoutHistoryTab()),
+          _profileMenu(context, Icons.health_and_safety_outlined, 'Sağlık bilgileri', () => const MemberHealthSummaryTab()),
+          _profileMenu(context, Icons.straighten, 'Ölçümler', () => const MemberMeasurementsTab()),
+          _profileMenu(context, Icons.campaign_outlined, 'Duyurular', _announcementsTab),
+          ListTile(leading: const Icon(Icons.notifications_none), title: const Text('Bildirimler'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
+          _profileMenu(context, Icons.support_agent, 'Destek', _supportTab),
+        ])),
+        const SizedBox(height: 12),
         Card(child: ListTile(
-          leading: const Icon(Icons.verified_user_outlined, color: AppTheme.lime),
-          title: const Text('Hesap yetkisi'),
-          subtitle: const Text('Uygulama erişimin hesabındaki salon rolüne göre belirlenir.'),
-          trailing: const Icon(Icons.lock_outline, color: AppTheme.muted),
+          leading: const Icon(Icons.logout, color: AppTheme.danger),
+          title: const Text('Çıkış yap', style: TextStyle(color: AppTheme.danger)),
+          onTap: () async {
+            final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+              title: const Text('Oturum kapatılsın mı?'),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Çıkış yap'))],
+            ));
+            if (accepted == true && mounted) await signOutWithPush(Supabase.instance.client);
+          },
         )),
       ]);
     },
   );
+
+  Widget _profileMenu(BuildContext context, IconData icon, String label, Widget Function() page) =>
+    ListTile(leading: Icon(icon), title: Text(label), trailing: const Icon(Icons.chevron_right),
+      onTap: () => _openProfilePage(context, label, page));
 
   Widget _membershipTab() => ListView(padding: const EdgeInsets.all(18), children: [
     _sectionTitle('Üyelik bilgilerim', 'Paketlerini ve üyelik sürecini takip et.', Icons.card_membership),
@@ -188,21 +258,12 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         return Column(children: rows.map((m) {
           final p = m['membership_packages'] as Map? ?? {};
           final status = (m['status'] ?? '').toString();
-          final active = status == 'active';
-          return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.workspace_premium_outlined, color: AppTheme.lime, size: 28),
-              const SizedBox(width: 10),
-              Expanded(child: Text(p['name'] as String? ?? 'Üyelik paketi', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: active ? AppTheme.success.withValues(alpha:.12) : AppTheme.panelRaised, borderRadius: BorderRadius.circular(20)),
-                child: Text(active ? 'Aktif' : status, style: TextStyle(color: active ? AppTheme.success : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w800))),
-            ]),
-            const Divider(height: 22),
-            _infoLine(Icons.play_circle_outline, 'Başlangıç', _dateLabel(m['starts_at'])),
-            const SizedBox(height: 8),
-            _infoLine(Icons.event_available_outlined, 'Bitiş', _dateLabel(m['ends_at'])),
-          ])));
+          final start = DateTime.tryParse(m['starts_at']?.toString() ?? '');
+          final end = DateTime.tryParse(m['ends_at']?.toString() ?? '');
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: MembershipSummaryCard(title: p['name']?.toString() ?? 'Üyelik paketi', status: status, start: start, end: end),
+          );
         }).toList());
       },
     ),
@@ -222,13 +283,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         ));
       },
     ),
-  ]);
-
-  Widget _infoLine(IconData icon, String label, String value) => Row(children: [
-    Icon(icon, size: 18, color: AppTheme.muted),
-    const SizedBox(width: 9),
-    Text('$label: ', style: const TextStyle(color: AppTheme.muted)),
-    Expanded(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700))),
   ]);
 
   String _dateLabel(dynamic value) {

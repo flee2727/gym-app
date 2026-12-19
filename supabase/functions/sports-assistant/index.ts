@@ -8,7 +8,6 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...cors, "Content-Type": "application/json" },
 });
-const requests = new Map<string, { startedAt: number; count: number }>();
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -17,7 +16,8 @@ Deno.serve(async (request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const aiKey = Deno.env.get("GROQ_API_KEY");
-  if (!url || !anon) return reply({ error: "Server configuration missing" }, 500);
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return reply({ error: "Server configuration missing" }, 500);
   if (!aiKey) return reply({ error: "Free AI provider is not configured" }, 503);
 
   const authorization = request.headers.get("Authorization");
@@ -38,6 +38,8 @@ Deno.serve(async (request) => {
     .eq("member_id", authData.user.id)
     .eq("staff_role", "pt")
     .eq("active", true)
+    .lte("starts_on", new Date().toISOString().slice(0,10))
+    .or(`ends_on.is.null,ends_on.gte.${new Date().toISOString().slice(0,10)}`)
     .limit(1)
     .maybeSingle();
   if (ptAssignmentError || !ptAssignment) {
@@ -57,16 +59,23 @@ Deno.serve(async (request) => {
     return reply({ error: "An active membership is required to use the assistant." }, 403);
   }
 
-  const now = Date.now();
-  const bucket = requests.get(authData.user.id);
-  if (bucket && now - bucket.startedAt < 60_000 && bucket.count >= 4) {
-    return reply({ error: "Rate limit reached. Please wait a minute." }, 429);
-  }
-  if (!bucket || now - bucket.startedAt >= 60_000) requests.set(authData.user.id, { startedAt: now, count: 1 });
-  else requests.set(authData.user.id, { ...bucket, count: bucket.count + 1 });
-
+  const maxBytes = 16 * 1024;
+  if (Number(request.headers.get('content-length') || 0) > maxBytes) return reply({ error: 'Request too large' }, 413);
   let body: { message?: string } = {};
-  try { body = await request.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return reply({ error: "Invalid JSON" }, 400);
+    let size = 0; const decoder = new TextDecoder(); let raw = "";
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); return reply({ error: "Request too large" }, 413); }
+      raw += decoder.decode(part.value, { stream: true });
+    }
+    body = JSON.parse(raw + decoder.decode());
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Invalid JSON" }, 400);
+  } catch { return reply({ error: "Invalid JSON" }, 400); }
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message || message.length > 1200) return reply({ error: "Message must be 1–1200 characters" }, 400);
 
@@ -90,6 +99,11 @@ Deno.serve(async (request) => {
     recent_workout_logs: logsResult.error ? [] : (logsResult.data ?? []),
     active_workout_program: programResult.error ? null : programResult.data,
   });
+
+  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
+  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
+  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
+  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
 
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {

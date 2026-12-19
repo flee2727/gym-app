@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class OwnerMembershipScreen extends StatefulWidget {
@@ -41,7 +43,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     final name = TextEditingController();
     final days = TextEditingController(text: '30');
     final price = TextEditingController(text: '0');
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Üyelik paketi oluştur'),
@@ -78,7 +80,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     final name = TextEditingController(text: package['name']?.toString() ?? '');
     final days = TextEditingController(text: package['duration_days']?.toString() ?? '30');
     final price = TextEditingController(text: package['price']?.toString() ?? '0');
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Üyelik paketini düzenle'),
@@ -143,7 +145,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     String? memberId = members.first['id'] as String;
     String? packageId = packages.first['id'] as String;
     DateTime starts = DateTime.now();
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
         title: const Text('Üyelik tanımla'),
@@ -292,7 +294,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
           final rows = snapshot.data ?? [];
           return Column(children: rows.map((m) => ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
+            leading: ProfileAvatar(userId: m['id'].toString()),
             title: Text(m['full_name'] as String? ?? 'Üye'),
             subtitle: Text(m['phone'] as String? ?? 'Telefon yok'),
           )).toList());

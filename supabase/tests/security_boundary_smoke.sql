@@ -304,6 +304,9 @@ begin
   if has_function_privilege('anon','public.get_member_strength_leaderboard(uuid,integer)','EXECUTE') then
     raise exception 'Anonymous users must not access the strength leaderboard';
   end if;
+  if has_function_privilege('authenticated','public.get_member_strength_leaderboard(uuid,integer)','EXECUTE') then
+    raise exception 'Legacy strength comparison must not be callable by clients';
+  end if;
   if not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='get_member_strength_leaderboard'
@@ -663,3 +666,299 @@ begin
   end if;
 end;
 $$;
+
+-- Salon toplulugu, etkinlikler, katilim ve PT gorusme talepleri.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.community_messages'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.community_events'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.community_event_attendees'::regclass) then
+    raise exception 'Community tables must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.community_messages','SELECT')
+     or has_table_privilege('anon','public.community_messages','INSERT')
+     or has_table_privilege('anon','public.community_events','SELECT')
+     or has_table_privilege('anon','public.community_events','INSERT')
+     or has_table_privilege('anon','public.community_event_attendees','SELECT')
+     or has_table_privilege('anon','public.community_event_attendees','INSERT') then
+    raise exception 'Anonymous users must not access community data';
+  end if;
+  if has_table_privilege('authenticated','public.community_messages','SELECT')
+     or has_table_privilege('authenticated','public.community_messages','INSERT')
+     or has_table_privilege('authenticated','public.community_messages','UPDATE')
+     or has_table_privilege('authenticated','public.community_messages','DELETE')
+     or exists (
+       select 1 from pg_policies where schemaname='public'
+         and tablename='community_messages'
+     ) then
+    raise exception 'Shared salon chat must remain disabled for authenticated clients';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_events' and policyname='community_events_staff_create'
+      and cmd='INSERT'
+  ) then
+    raise exception 'Only authorized staff may create community events';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_event_attendees' and policyname='community_event_attendees_join_self'
+      and cmd='INSERT' and coalesce(with_check,'') like '%auth.uid%'
+  ) then
+    raise exception 'Event registration must be self-service and identity-bound';
+  end if;
+  if not exists (
+    select 1 from pg_trigger where tgname='community_event_capacity_guard' and not tgisinternal
+  ) then
+    raise exception 'Atomic event capacity guard is missing';
+  end if;
+  if has_function_privilege('anon','public.community_prepare_message()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_message()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_message()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_message()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_capacity()','EXECUTE') then
+    raise exception 'Trigger-only community SECURITY DEFINER functions must not be callable through the Data API';
+  end if;
+  if has_table_privilege('authenticated','public.notification_outbox','INSERT')
+     or has_table_privilege('authenticated','public.notification_outbox','UPDATE')
+     or has_table_privilege('authenticated','public.notification_outbox','DELETE') then
+    raise exception 'Community notifications must be queued by trusted database triggers, not client writes';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='member_request_pt_appointment'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%a.starts_on <= appointment_start::date%'
+      and pg_get_functiondef(p.oid) like '%m.status%'
+  ) then
+    raise exception 'PT meeting request RPC must enforce valid assignment dates and active membership';
+  end if;
+  if exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public'
+      and tablename='community_messages'
+  ) then
+    raise exception 'Shared salon chat must not be included in Supabase Realtime publication';
+  end if;
+end;
+$$;
+
+-- Community event date, capacity, attendee identity and PT request boundaries.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.community_messages'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.community_events'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.community_event_attendees'::regclass) then
+    raise exception 'Community tables must have RLS enabled';
+  end if;
+  if has_table_privilege('anon','public.community_messages','SELECT')
+     or has_table_privilege('anon','public.community_messages','INSERT')
+     or has_table_privilege('anon','public.community_events','SELECT')
+     or has_table_privilege('anon','public.community_events','INSERT')
+     or has_table_privilege('anon','public.community_event_attendees','SELECT')
+     or has_table_privilege('anon','public.community_event_attendees','INSERT') then
+    raise exception 'Anonymous users must not access community data';
+  end if;
+  if has_table_privilege('authenticated','public.community_messages','SELECT')
+     or has_table_privilege('authenticated','public.community_messages','INSERT')
+     or has_table_privilege('authenticated','public.community_messages','UPDATE')
+     or has_table_privilege('authenticated','public.community_messages','DELETE')
+     or exists (
+       select 1 from pg_policies where schemaname='public'
+         and tablename='community_messages'
+     ) then
+    raise exception 'Shared salon chat must remain disabled for authenticated clients';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_events' and policyname='community_events_staff_create'
+      and cmd='INSERT'
+  ) then
+    raise exception 'Only authorized staff may create community events';
+  end if;
+  if not exists (
+    select 1 from pg_policies where schemaname='public'
+      and tablename='community_event_attendees' and policyname='community_event_attendees_join_self'
+      and cmd='INSERT' and coalesce(with_check,'') like '%auth.uid%'
+  ) then
+    raise exception 'Event registration must be self-service and identity-bound';
+  end if;
+  if not exists (
+    select 1 from pg_trigger where tgname='community_event_capacity_guard' and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger where tgname='community_event_dates_guard' and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger where tgname='community_event_attendee_prepare' and not tgisinternal
+  ) then
+    raise exception 'Community event date, capacity and attendee identity triggers are required';
+  end if;
+  if has_function_privilege('anon','public.community_prepare_message()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_message()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_message()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_message()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('anon','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_dates()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_dates()','EXECUTE') then
+    raise exception 'Trigger-only community functions must not be callable through the Data API';
+  end if;
+  if has_table_privilege('authenticated','public.notification_outbox','INSERT')
+     or has_table_privilege('authenticated','public.notification_outbox','UPDATE')
+     or has_table_privilege('authenticated','public.notification_outbox','DELETE') then
+    raise exception 'Community notifications must be queued by trusted database triggers, not client writes';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='member_request_pt_appointment'
+      and p.prosecdef and pg_get_functiondef(p.oid) like '%a.starts_on <= appointment_start::date%'
+      and pg_get_functiondef(p.oid) like '%m.status%'
+  ) then
+    raise exception 'PT meeting request RPC must enforce valid assignment dates and active membership';
+  end if;
+  if exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public'
+      and tablename='community_messages'
+  ) then
+    raise exception 'Shared salon chat must not be included in Supabase Realtime publication';
+  end if;
+end;
+$$;
+
+-- Public pricing is exposed through a narrow read-only RPC, never direct table access.
+do $$
+begin
+  if not has_function_privilege('anon','public.get_public_membership_catalogue()','EXECUTE') then
+    raise exception 'Anonymous visitors must be able to read the public membership catalogue';
+  end if;
+  if has_table_privilege('anon','public.membership_packages','SELECT')
+     or has_table_privilege('anon','public.gym_settings','SELECT') then
+    raise exception 'Anonymous visitors must not receive direct table access for public pricing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='get_public_membership_catalogue'
+      and p.prosecdef
+  ) then
+    raise exception 'Public catalogue must use a narrowly scoped SECURITY DEFINER function';
+  end if;
+end;
+$$;
+
+-- Regression checks for public SECURITY DEFINER RPC exposure and removed salon chat.
+do $$
+begin
+  if has_function_privilege('anon','public.current_app_role()','EXECUTE')
+     or has_function_privilege('anon','public.is_owner()','EXECUTE') then
+    raise exception 'Anonymous users must not execute role/owner helper RPCs';
+  end if;
+  if not has_function_privilege('authenticated','public.current_app_role()','EXECUTE')
+     or not has_function_privilege('authenticated','public.is_owner()','EXECUTE') then
+    raise exception 'Authenticated RLS role helpers must remain executable';
+  end if;
+  if has_function_privilege('anon','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_capacity()','EXECUTE')
+     or has_function_privilege('anon','public.community_guard_event_dates()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_guard_event_dates()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_event()','EXECUTE')
+     or has_function_privilege('anon','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_notify_rsvp()','EXECUTE')
+     or has_function_privilege('anon','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('authenticated','public.community_prepare_attendee()','EXECUTE')
+     or has_function_privilege('anon','public.enqueue_appointment_notification()','EXECUTE')
+     or has_function_privilege('authenticated','public.enqueue_appointment_notification()','EXECUTE')
+     or has_function_privilege('anon','public.enqueue_booking_notification()','EXECUTE')
+     or has_function_privilege('authenticated','public.enqueue_booking_notification()','EXECUTE')
+     or has_function_privilege('anon','public.enqueue_freeze_review_notification()','EXECUTE')
+     or has_function_privilege('authenticated','public.enqueue_freeze_review_notification()','EXECUTE')
+     or has_function_privilege('anon','public.guard_class_booking_capacity()','EXECUTE')
+     or has_function_privilege('authenticated','public.guard_class_booking_capacity()','EXECUTE')
+     or has_function_privilege('anon','public.handle_new_auth_user()','EXECUTE')
+     or has_function_privilege('authenticated','public.handle_new_auth_user()','EXECUTE') then
+    raise exception 'Trigger-only SECURITY DEFINER functions must not be directly executable by API roles';
+  end if;
+  if not has_function_privilege('anon','public.get_public_membership_catalogue()','EXECUTE')
+     or not has_function_privilege('anon','public.submit_owner_application(text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Intentionally public catalogue and owner-application RPCs must remain available';
+  end if;
+  if has_table_privilege('anon','public.community_messages','SELECT')
+     or has_table_privilege('authenticated','public.community_messages','SELECT')
+     or has_table_privilege('anon','public.community_messages','INSERT')
+     or has_table_privilege('authenticated','public.community_messages','INSERT') then
+    raise exception 'Shared salon group chat must remain inaccessible';
+  end if;
+  if exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public'
+      and tablename='community_messages'
+  ) then
+    raise exception 'Shared salon chat must remain excluded from Realtime';
+  end if;
+  if not has_table_privilege('anon','public.exercises','SELECT')
+     or has_table_privilege('anon','public.exercises','INSERT')
+     or has_table_privilege('anon','public.exercises','UPDATE')
+     or has_table_privilege('anon','public.exercises','DELETE') then
+    raise exception 'Public exercise catalogue must remain read-only';
+  end if;
+  if exists (
+    select 1 from pg_tables t
+    join pg_class c on c.relname=t.tablename
+    join pg_namespace n on n.oid=c.relnamespace and n.nspname=t.schemaname
+    where t.schemaname='public' and not c.relrowsecurity
+  ) then
+    raise exception 'Every public table must have RLS enabled';
+  end if;
+end;
+$$;
+
+-- Weekly salon schedules: members may read only their own rows; client edits cannot alter ownership.
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid='public.weekly_service_plans'::regclass)
+    or has_table_privilege('anon','public.weekly_service_plans','SELECT')
+    or has_column_privilege('authenticated','public.weekly_service_plans','created_by','INSERT')
+    or has_column_privilege('authenticated','public.weekly_service_plans','member_id','UPDATE')
+    or has_column_privilege('authenticated','public.weekly_service_plans','week_start','UPDATE')
+    or not has_column_privilege('authenticated','public.weekly_service_plans','days','UPDATE')
+    or not has_column_privilege('authenticated','public.weekly_service_plans','member_id','INSERT')
+    or has_table_privilege('authenticated','public.weekly_service_plans','DELETE') then
+    raise exception 'Weekly plan security boundary is invalid';
+  end if;
+end;
+$$;
+
+do $$
+declare body text := pg_get_functiondef('public.create_individual_workout_program(uuid,text,date,jsonb)'::regprocedure);
+begin
+  if has_function_privilege('anon','public.create_individual_workout_program(uuid,text,date,jsonb)','EXECUTE')
+    or not has_function_privilege('authenticated','public.create_individual_workout_program(uuid,text,date,jsonb)','EXECUTE')
+    or body not like '%public.is_owner()%'
+    or body not like '%public.has_active_assignment(target_member%'
+    or body not like '%Target member account required%' then
+    raise exception 'Workout assignment authorization is missing';
+  end if;
+end;
+$$;
+
+-- Persistent AI budget is inaccessible to all mobile clients.
+do $$
+begin
+  if has_table_privilege('anon','public.ai_request_budget','SELECT') or
+     has_table_privilege('authenticated','public.ai_request_budget','SELECT') or
+     has_function_privilege('anon','public.reserve_ai_request(uuid)','EXECUTE') or
+     has_function_privilege('authenticated','public.reserve_ai_request(uuid)','EXECUTE') or
+     not has_function_privilege('service_role','public.reserve_ai_request(uuid)','EXECUTE') then
+    raise exception 'AI usage budget permissions are unsafe';
+  end if;
+end $$;

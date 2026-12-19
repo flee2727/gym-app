@@ -14,3 +14,20 @@ verify_jwt = true
 
 [functions.owner-assistant]
 verify_jwt = true
+
+# Local test defaults; hosted Auth settings must be verified separately.
+[auth]
+jwt_expiry = 3600
+
+[auth.email]
+otp_expiry = 3600
+
+[auth.rate_limit]
+# Keep local and CI authentication smoke tests deterministic while still
+# allowing normal development sign-ins. Hosted projects must mirror this
+# protection in their Auth rate-limit settings.
+sign_in_sign_ups = 5
+
+# Email/password is the only supported login method.
+[auth.sms]
+enabled = false

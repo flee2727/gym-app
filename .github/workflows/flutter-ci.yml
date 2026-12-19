@@ -2,13 +2,27 @@ name: H2HFİTNESS CI and Android APK
 
 on:
   push:
-    branches: [main, master, "feature/h2hfitness-role-workout-chat-reports-20261217"]
+    branches: [main, master, "feature/h2hfitness-role-workout-chat-reports-20261217", "feature/h2hfitness-community-events-pt-requests-20261217"]
   pull_request:
     branches: [main, master, "feature/sporty-role-workspaces-20261216", "feature/member-directory-staff-access-20261216", "feature/exercise-library-daily-workout-20261217", "feature/h2hfitness-role-workout-chat-reports-20261217"]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build APK only after all update work is complete'
+        type: boolean
+        default: false
+      publish_web:
+        description: 'Build web preview on feature branch; publish verified panel from main only'
+        type: boolean
+        default: false
+      verify_ios:
+        description: 'Compile unsigned iOS runner without Apple credentials'
+        type: boolean
+        default: false
 
 concurrency:
-  group: h2h-${{ github.workflow }}-${{ github.ref }}
+  # Push and pull_request events for the same feature branch share one slot.
+  group: h2h-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -21,6 +35,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan reachable Git history for known private credential patterns
+        run: |
+          pattern='sb_secret_[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{30,}'
+          hits=$(git log --all --format=%H -G "$pattern" -- .)
+          if [ -n "$hits" ]; then
+            echo 'Private credential pattern found in reachable history. Rotate affected credentials and inspect privately.'
+            exit 1
+          fi
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
@@ -32,6 +57,11 @@ jobs:
           deno check supabase/functions/meal-analysis/index.ts
           deno check supabase/functions/sports-assistant/index.ts
           deno check supabase/functions/owner-assistant/index.ts
+          deno check supabase/functions/push-dispatch/index.ts
+          deno test supabase/functions/push-dispatch/payload_test.ts
+
+      - name: Verify generated iOS runner configuration
+        run: python3 -m unittest discover -s mobile/tools -p test_prepare_ios_runner.py
 
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
@@ -52,6 +82,15 @@ jobs:
         run: |
           eval "$(supabase status -o env)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_isolation_integration.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/notification_delivery_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_calendar_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/avatar_push_smoke.sql
+
+      - name: Verify one-time recovery and cross-account access locally
+        run: |
+          eval "$(supabase status -o env)"
+          SUPABASE_TEST_DB_URL="$DB_URL" SUPABASE_TEST_URL="$API_URL" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" SUPABASE_TEST_ANON_KEY="$ANON_KEY" python3 supabase/tests/auth_security_smoke.py
 
   flutter:
     name: Flutter analysis, tests and Android debug APK
@@ -69,7 +108,7 @@ jobs:
 
       - name: Prepare Android runner project
         run: |
-          flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          flutter create --platforms=android,web --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
           # Health 13.3.x uses Health Connect 1.2.0-alpha02; compile against API 36.
           python3 - <<'PY'
           from pathlib import Path
@@ -111,44 +150,73 @@ jobs:
           '''
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
-          queries = '''
-          <queries>
-              <package android:name="com.google.android.apps.healthdata" />
-              <intent>
-                  <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
-              </intent>
-          </queries>
-          '''
-          if '<queries>' not in content:
-              content = content.replace('<application', queries + '\\n    <application', 1)
+          # Flutter's generated manifest already has a queries block.
+          if 'com.google.android.apps.healthdata' not in content:
+              package_query = '    <package android:name="com.google.android.apps.healthdata" />'
+              if '<queries>' in content:
+                  content = content.replace('<queries>', '<queries>\n    ' + package_query, 1)
+              else:
+                  content = content.replace('<application', '<queries>\n' + package_query + '\n</queries>\n    <application', 1)
           permissions = [
               '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
               '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
-              '    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />',
               '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
+              '    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
+              '    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />',
+              '    <uses-permission android:name="android.permission.health.READ_SLEEP" />',
+              '    <uses-permission android:name="android.permission.health.READ_EXERCISE" />',
           ]
           for permission in permissions:
               name = permission.split('name="')[1].split('"')[0]
               if name not in content:
                   content = content.replace('<application', permission + '\n    <application', 1)
-          rationale_filter = '''
+          rationale_activity = '''
+              <activity android:name=".HealthPrivacyActivity" android:exported="true">
                   <intent-filter>
                       <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
                   </intent-filter>
+              </activity>
+              <activity-alias android:name=".ViewPermissionUsageActivity"
+                  android:exported="true"
+                  android:targetActivity=".HealthPrivacyActivity"
+                  android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                      <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+                  </intent-filter>
+              </activity-alias>
           '''
-          if 'androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE' not in content:
-              content = content.replace('</activity>', rationale_filter + '\n        </activity>', 1)
+          if 'ViewPermissionUsageActivity' not in content:
+              content = content.replace('</application>', rationale_activity + '\n    </application>', 1)
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(content)
+          ns = '{http://schemas.android.com/apk/res/android}'
+          assert root.find("./queries/package[@%sname='com.google.android.apps.healthdata']" % ns) is not None
+          assert root.find("./application/activity-alias[@%sname='.ViewPermissionUsageActivity']" % ns) is not None
+          content = content.replace('</application>', '<meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />\n    </application>', 1)
           manifest.write_text(content)
           main_activity = next(Path('/tmp/h2hfitness/android/app/src/main/kotlin').rglob('MainActivity.kt'))
           kotlin = main_activity.read_text()
-          kotlin = kotlin.replace('import io.flutter.embedding.android.FlutterActivity', 'import io.flutter.embedding.android.FlutterFragmentActivity')
-          kotlin = kotlin.replace('FlutterActivity()', 'FlutterFragmentActivity()')
-          main_activity.write_text(kotlin)
+          package = next(line for line in kotlin.splitlines() if line.startswith('package '))
+          main_activity.write_text(package + '\n' + Path('mobile/android_support/MainActivity.kt').read_text())
+          privacy = main_activity.with_name('HealthPrivacyActivity.kt')
+          privacy.write_text(next(line for line in kotlin.splitlines() if line.startswith('package ')) + '\n' + Path('mobile/android_support/HealthPrivacyActivity.kt').read_text())
           PY
 
       - name: Install dependencies
         working-directory: /tmp/h2hfitness
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
+
+      - name: Verify resolved Dart dependencies against OSV
+        working-directory: /tmp/h2hfitness
+        run: python3 "$GITHUB_WORKSPACE/mobile/tools/audit_dependencies.py"
+
+      - name: Preserve resolved Dart lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-resolved-dependencies
+          path: /tmp/h2hfitness/pubspec.lock
 
       - name: Generate Android launcher icons
         working-directory: /tmp/h2hfitness
@@ -162,7 +230,12 @@ jobs:
         working-directory: /tmp/h2hfitness
         run: flutter test --no-pub
 
+      - name: Verify web compatibility without deployment
+        working-directory: /tmp/h2hfitness
+        run: flutter build web --no-pub
+
       - name: Validate Supabase build configuration
+        if: (github.event_name == 'workflow_dispatch' && (inputs.build_apk || inputs.publish_web)) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -180,14 +253,62 @@ jobs:
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
 
+      - name: Build production web panel
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/main'
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build web --no-pub --release --base-href=/gym-app/ \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Upload web release artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/h2hfitness/build/web
+
+      - name: Build Cloudflare PWA preview
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217'
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('web/manifest.json')
+          m = json.loads(p.read_text())
+          m.update(name='H2HFITNESS', short_name='H2HFITNESS', start_url='./', scope='./', display='standalone', theme_color='#171717', background_color='#171717')
+          p.write_text(json.dumps(m, indent=2))
+          PY
+          rsvg-convert -w 192 -h 192 assets/branding/gym_logo.svg -o web/icons/Icon-192.png
+          rsvg-convert -w 512 -h 512 assets/branding/gym_logo.svg -o web/icons/Icon-512.png
+          flutter build web --no-pub --release --base-href=/ --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          test -f build/web/manifest.json
+          test -f build/web/index.html
+
+      - name: Upload Cloudflare PWA preview artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217'
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-cloudflare-pwa
+          path: /tmp/h2hfitness/build/web
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Reject privileged Supabase keys in mobile source
         run: |
-          if grep -R -n -E 'sb_secret_[A-Za-z0-9_-]{20,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
+          if grep -R -q -E 'sb_secret_[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{30,}' mobile/lib mobile/assets mobile/.env* 2>/dev/null; then
             echo "Privileged Supabase credential detected in mobile client source/config. Use only SUPABASE_PUBLISHABLE_KEY."
             exit 1
           fi
 
       - name: Install Android NDK with retry
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         run: |
           for attempt in 1 2 3; do
             set +o pipefail
@@ -203,20 +324,150 @@ jobs:
           done
           exit 1
 
+      - name: Cache Gradle dependencies
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Build H2HFİTNESS debug APK
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_API_KEY: ${{ vars.FCM_API_KEY }}
+          FCM_APP_ID: ${{ vars.FCM_APP_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+          REQUIRE_FCM_CONFIG: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[push-test]') }}
         run: |
-          flutter build apk --debug --no-pub \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          python3 - <<'PYCONFIG'
+          import os
+          from pathlib import Path
+          from xml.etree.ElementTree import Element, SubElement, ElementTree
+          mapping = {'google_app_id':'FCM_APP_ID','gcm_defaultSenderId':'FCM_SENDER_ID',
+                     'google_api_key':'FCM_API_KEY','project_id':'FCM_PROJECT_ID'}
+          values = {k:os.environ.get(v,'') for k,v in mapping.items()}
+          if any(values.values()) and not all(values.values()):
+              raise SystemExit('Incomplete public Firebase client configuration')
+          if os.environ.get('REQUIRE_FCM_CONFIG') == 'true' and not all(values.values()):
+              raise SystemExit('Device notification test requires all four Firebase client variables')
+          if all(values.values()):
+              root = Element('resources')
+              for key,value in values.items():
+                  SubElement(root,'string',{'name':key,'translatable':'false'}).text = value
+              path=Path('android/app/src/main/res/values/firebase_config.xml')
+              path.parent.mkdir(parents=True,exist_ok=True)
+              ElementTree(root).write(path,encoding='utf-8',xml_declaration=True)
+          PYCONFIG
+          for attempt in 1 2 3; do
+            if flutter build apk --debug --no-pub \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+              --dart-define=FCM_PROJECT_ID="$FCM_PROJECT_ID" \
+              --dart-define=FCM_API_KEY="$FCM_API_KEY" \
+              --dart-define=FCM_APP_ID="$FCM_APP_ID" \
+              --dart-define=FCM_SENDER_ID="$FCM_SENDER_ID"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 45))
+              echo "Android dependency/build network failure; retrying in $delay seconds (attempt $((attempt + 1))/3)."
+              sleep "$delay"
+            fi
+          done
+          exit 1
 
       - name: Upload H2HFİTNESS debug APK
+        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         uses: actions/upload-artifact@v4
         with:
           name: h2hfitness-debug-apk
           path: /tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  ios-preflight:
+    name: iOS unsigned compile (no Apple signing)
+    needs: supabase-security
+    if: (github.event_name == 'workflow_dispatch' && inputs.verify_ios) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[ios-check]'))
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create and configure unsigned iOS runner
+        env:
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+          FCM_IOS_APP_ID: ${{ vars.FCM_IOS_APP_ID }}
+          FCM_IOS_API_KEY: ${{ vars.FCM_IOS_API_KEY }}
+          FCM_IOS_BUNDLE_ID: ${{ vars.FCM_IOS_BUNDLE_ID }}
+        run: |
+          flutter create --no-pub --platforms=ios --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness-ios
+          cp -R mobile/lib /tmp/h2hfitness-ios/
+          cp -R mobile/assets /tmp/h2hfitness-ios/
+          cp mobile/pubspec.yaml mobile/pubspec.lock mobile/analysis_options.yaml /tmp/h2hfitness-ios/
+          python3 mobile/tools/prepare_ios_runner.py /tmp/h2hfitness-ios
+      - name: Resolve pinned iOS dependencies
+        working-directory: /tmp/h2hfitness-ios
+        run: flutter pub get --enforce-lockfile
+      - name: Compile iOS without signing or distribution
+        working-directory: /tmp/h2hfitness-ios
+        env:
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+          FCM_IOS_APP_ID: ${{ vars.FCM_IOS_APP_ID }}
+          FCM_IOS_API_KEY: ${{ vars.FCM_IOS_API_KEY }}
+          FCM_IOS_BUNDLE_ID: ${{ vars.FCM_IOS_BUNDLE_ID }}
+        run: |
+          flutter build ios --debug --no-codesign --no-pub \
+            --dart-define=FCM_PROJECT_ID="$FCM_PROJECT_ID" \
+            --dart-define=FCM_SENDER_ID="$FCM_SENDER_ID" \
+            --dart-define=FCM_IOS_APP_ID="$FCM_IOS_APP_ID" \
+            --dart-define=FCM_IOS_API_KEY="$FCM_IOS_API_KEY" \
+            --dart-define=FCM_IOS_BUNDLE_ID="$FCM_IOS_BUNDLE_ID"
+
+  deploy-web:
+    name: Publish management panel
+    needs: [supabase-security, flutter]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_web && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check hosted privacy prerequisites
+        env:
+          WEB_RELEASE_DB_URL: ${{ secrets.WEB_RELEASE_DB_URL }}
+        run: |
+          if [ -z "$WEB_RELEASE_DB_URL" ]; then
+            echo "Hosted privacy preflight is not configured; release blocked."
+            exit 1
+          fi
+          result=$(psql "$WEB_RELEASE_DB_URL" -XAtq -v ON_ERROR_STOP=1 -c "
+          select case when to_regclass('public.adult_measurement_eligibility') is not null
+            and to_regclass('public.measurement_consent') is not null
+            and exists(select 1 from pg_policies where schemaname='public' and tablename='body_metrics' and policyname='body_metrics_verified_read')
+            and exists(select 1 from pg_policies where schemaname='public' and tablename='body_metrics' and policyname='body_metrics_verified_staff_insert')
+            and not has_table_privilege('anon','public.body_metrics','SELECT')
+            then 'ready' else 'blocked' end;")
+          test "$result" = ready || { echo "Hosted privacy prerequisites missing; release blocked."; exit 1; }
+      - name: Deploy web
+        id: deployment
+        uses: actions/deploy-pages@v4

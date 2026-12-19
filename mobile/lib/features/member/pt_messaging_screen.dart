@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'chat_order.dart';
 
 class PtMessagingScreen extends StatefulWidget {
   const PtMessagingScreen({super.key});
@@ -60,7 +61,7 @@ class _PtMessagingScreenState extends State<PtMessagingScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Mesajlaşma yüklenemedi: ${snapshot.error}',
+                    'Mesajlaşma yüklenemedi. Tekrar dene.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -175,9 +176,10 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
         .select('id,sender_id,message,created_at,read_at')
         .eq('pt_id', widget.ptId)
         .eq('member_id', widget.memberId)
-        .order('created_at')
+        .order('created_at', ascending: false)
+        .order('id', ascending: false)
         .limit(200);
-    return List<Map<String, dynamic>>.from(rows);
+    return newestMessagesFirst(List<Map<String, dynamic>>.from(rows));
   }
 
   void _reloadMessages() {
@@ -200,7 +202,11 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
             column: 'pt_id',
             value: widget.ptId,
           ),
-          callback: (_) => _reloadMessages(),
+          callback: (payload) {
+            final row = payload.newRecord;
+            if (row.isNotEmpty && row['member_id'] != widget.memberId) return;
+            _reloadMessages();
+          },
         )
         .subscribe();
   }
@@ -237,8 +243,12 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
         'target_member': widget.memberId,
         'message_body': message,
       });
-      _input.clear();
+      if (!mounted) return;
+      if (_input.text.trim() == message) _input.clear();
       _reloadMessages();
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -250,7 +260,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Mesaj gönderilemedi: $error',
+                    'Mesaj gönderilemedi. Tekrar dene.',
                     style: const TextStyle(color: Color(0xFFF0D8CF)),
                   ),
                 ),
@@ -275,7 +285,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _messages,
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+                if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
@@ -288,6 +298,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                   );
                 }
                 return ListView.builder(
+                  reverse: true,
                   controller: _scrollController,
                   padding: const EdgeInsets.all(14),
                   itemCount: rows.length,
@@ -295,6 +306,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                     final row = rows[index];
                     final mine = row['sender_id'] == myId;
                     return Align(
+                      key: ValueKey(row['id']),
                       alignment:
                           mine ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
@@ -307,8 +319,13 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: mine ? AppTheme.accentSoft : AppTheme.panel,
-                          borderRadius: BorderRadius.circular(16),
+                          color: mine ? AppTheme.white : AppTheme.panel,
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(16),
+                            topRight: const Radius.circular(16),
+                            bottomLeft: Radius.circular(mine ? 16 : 4),
+                            bottomRight: Radius.circular(mine ? 4 : 16),
+                          ),
                           border: Border.all(color: AppTheme.surfaceBorder),
                         ),
                         child: Column(
@@ -316,17 +333,17 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                           children: [
                             Text(
                               row['message']?.toString() ?? '',
-                              style: const TextStyle(height: 1.4),
+                              style: TextStyle(color: mine ? AppTheme.navy : AppTheme.white, height: 1.4),
                             ),
                             const SizedBox(height: 4),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
                                   _time(row['created_at']),
-                                  style: const TextStyle(
-                                    color: AppTheme.muted,
-                                    fontSize: 10,
+                                  style: TextStyle(
+                                    color: mine ? const Color(0xFF505256) : AppTheme.muted,
+                                    fontSize: 11,
                                   ),
                                 ),
                                 if (mine && row['read_at'] != null) ...[
@@ -334,14 +351,14 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                                   const Icon(
                                     Icons.done_all,
                                     size: 13,
-                                    color: AppTheme.white,
+                                    color: AppTheme.navy,
                                   ),
                                   const SizedBox(width: 3),
                                   const Text(
                                     'Görüldü',
                                     style: TextStyle(
-                                      color: AppTheme.muted,
-                                      fontSize: 10,
+                                      color: Color(0xFF505256),
+                                      fontSize: 11,
                                     ),
                                   ),
                                 ],

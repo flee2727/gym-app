@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../staff/staff_application_screen.dart';
 
 class OwnerStaffManagementScreen extends StatefulWidget {
   const OwnerStaffManagementScreen({super.key});
@@ -247,6 +248,8 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
       IconButton(onPressed: _busy ? null : () => setState(_refresh), icon: const Icon(Icons.refresh)),
     ]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
+      OutlinedButton.icon(onPressed: _busy ? null : () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen(review: true))); if (mounted) setState(_refresh); }, icon: const Icon(Icons.inbox_outlined), label: const Text('Personel başvuruları')),
+      const SizedBox(height: 8),
       FilledButton.icon(
         onPressed: _busy ? null : _authorizeStaff,
         icon: const Icon(Icons.verified_user_outlined),

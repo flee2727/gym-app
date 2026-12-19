@@ -1,12 +1,23 @@
+import '../../core/notifications/push_service.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/role_navigation_bar.dart';
+import '../../core/widgets/premium_widgets.dart';
+import '../../core/widgets/adaptive_role_scaffold.dart';
 import 'owner_membership_screen.dart';
+import '../staff/weekly_service_plan_screen.dart';
+import '../staff/pt_program_editor_screen.dart';
 import 'owner_staff_management_screen.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 import 'owner_ai_assistant_screen.dart';
+import 'owner_audit_history_screen.dart';
+import 'owner_staff_calendar_screen.dart';
+import '../staff/member_shared_activity_screen.dart';
+import '../staff/pt_member_progress_screen.dart';
+import '../community/community_hub_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -17,12 +28,14 @@ class OwnerDashboardScreen extends StatefulWidget {
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _members;
   late Future<int?> _occupancy;
+  int _desktopIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _members = _loadMembers();
-    _occupancy = _loadOccupancy();
+    _members = _loadMembers().timeout(const Duration(seconds: 15));
+    _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15));
+    _observeLoads();
   }
 
   Future<List<Map<String, dynamic>>> _loadMembers() async {
@@ -54,7 +67,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     return value as int?;
   }
 
-  void _refresh() => setState(() { _members = _loadMembers(); _occupancy = _loadOccupancy(); });
+  void _observeLoads() {
+    _members.then<void>((_) {}, onError:(Object _,StackTrace __) {});
+    _occupancy.then<void>((_) {}, onError:(Object _,StackTrace __) {});
+  }
+  void _refresh() => setState(() { _members = _loadMembers().timeout(const Duration(seconds: 15)); _occupancy = _loadOccupancy().timeout(const Duration(seconds: 15)); _observeLoads(); });
 
 
   Future<void> _showMemberActions(Map<String, dynamic> member) async {
@@ -67,7 +84,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -92,6 +109,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.assignment_outlined),
+                title: const Text('Antrenman programı ata'),
+                subtitle: const Text('Haftanın günlerine göre program düzenle'),
+                onTap: () => Navigator.pop(sheetContext, 'workout'),
+              ),
+              ListTile(leading:const Icon(Icons.directions_walk),title:const Text('Paylaşılan sağlık aktiviteleri'),onTap:()=>Navigator.pop(sheetContext,'activity')),
+              ListTile(leading:const Icon(Icons.fact_check_outlined),title:const Text('İzinli ölçüm kayıtları'),onTap:()=>Navigator.pop(sheetContext,'measurements')),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.calendar_view_week),
+                title: const Text('Aylık program ata'),
+                subtitle: const Text('Aylık randevu planı'),
+                onTap: () => Navigator.pop(sheetContext, 'weekly'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.pause_circle_outline),
                 title: const Text('Dondurma talebi oluştur'),
                 subtitle: const Text('Bu üye adına incelemeye gönder'),
@@ -107,7 +140,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 ),
             ],
           ),
-        ),
+        )),
       ),
     );
 
@@ -115,10 +148,25 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     if (action == 'membership') {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen()));
       if (mounted) _refresh();
+    } else if (action == 'activity') {
+      await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>MemberSharedActivityScreen(memberId:member['id'] as String,memberName:name)));
+    } else if (action == 'measurements') {
+      await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>PtMemberProgressScreen(memberId:member['id'] as String,memberName:name)));
+    } else if (action == 'workout') {
+      final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PtProgramEditorScreen(
+        memberId: member['id'] as String, memberName: name,
+      )));
+      if (mounted && changed == true) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Program danışana atandı.')));
+      }
+    } else if (action == 'weekly') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WeeklyServicePlanScreen(
+        memberId: member['id'] as String, memberName: name, canEdit: true,
+      )));
     } else if (action == 'freeze') {
       await _createFreezeRequest(member);
     } else if (action == 'end' && membership != null) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showSettledDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Üyeliği sonlandır?'),
@@ -161,7 +209,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     DateTime start = DateTime.now().add(const Duration(days: 1));
     DateTime end = start.add(const Duration(days: 6));
     final reason = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialog) => AlertDialog(
@@ -247,37 +295,44 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     ),
   );
 
+  Widget? _desktopPage(int index) => switch(index) {
+    1 => const OwnerMembershipScreen(),
+    2 => const OwnerOperationsScreen(),
+    3 => const OwnerStaffManagementScreen(),
+    4 => const OwnerStaffCalendarScreen(),
+    5 => const OwnerAuditHistoryScreen(),
+    _ => null,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 900;
+    return AdaptiveRoleScaffold(
     appBar: AppBar(
-      title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Text('H2H YÖNETİM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8))]),
+      title: const Row(children: [Icon(Icons.bolt, color: AppTheme.lime), SizedBox(width: 8), Expanded(child: Text('H2H YÖNETİM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)))]),
       actions: [
-        IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
+        const NotificationBell(),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-        IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
+        IconButton(onPressed: () => signOutWithPush(Supabase.instance.client),
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
       ],
     ),
-    body: FutureBuilder<List<Map<String, dynamic>>>(
+    body: (desktop ? _desktopPage(_desktopIndex) : null) ?? FutureBuilder<List<Map<String, dynamic>>>(
       future: _members,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) return const Center(child: Text('Üye listesi yüklenemedi. Yetkileri kontrol et.'));
-        final members = snapshot.data ?? [];
+        final membersReady = snapshot.connectionState == ConnectionState.done && !snapshot.hasError;
+        final members = membersReady ? snapshot.data ?? <Map<String, dynamic>>[] : <Map<String, dynamic>>[];
         return ListView(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
           children: [
-            const Text('KONTROL MERKEZİ', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.8, fontSize: 11)),
-            const SizedBox(height: 6),
-            Text('Genel bakış', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+
+            const GymEditorialBanner(title: 'Salon yönetimi', subtitle: 'Üyelikler ve salon operasyonları', imageAsset: 'assets/branding/salon_interior_user.webp'),
             const SizedBox(height: 18),
             FutureBuilder<int?>(
               future: _occupancy,
               builder: (context, occupancy) => Card(
                 child: ListTile(
-                  leading: const Icon(Icons.groups_2, color: AppTheme.white, size: 30),
+                  leading: const Icon(Icons.groups_2_outlined, color: AppTheme.white, size: 24),
                   title: const Text('Anlık salon doluluğu'),
                   subtitle: Text(occupancy.hasError ? 'Doluluğa şu an ulaşılamıyor.' : occupancy.data == null ? 'Salon kapasitesi tanımlanmamış.' : 'Kapasitenin ${occupancy.data}%’i dolu'),
                   trailing: occupancy.connectionState == ConnectionState.waiting
@@ -290,7 +345,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             Card(
               child: ListTile(
                 leading: const CircleAvatar(
-                  backgroundColor: AppTheme.accentSoft,
+                  backgroundColor: AppTheme.panelRaised,
                   child: Icon(Icons.auto_awesome, color: AppTheme.lime),
                 ),
                 title: const Text('Yönetim AI asistanı'),
@@ -302,35 +357,42 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            const Text('HIZLI ERİŞİM', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
+            const PremiumSectionTitle('Üyelik özeti'),
             const SizedBox(height: 10),
             Row(children: [
-              Expanded(child: _overviewStat('Toplam üye', '${members.length}', Icons.groups_outlined)),
+              Expanded(child: _overviewStat('Toplam üye', membersReady ? '${members.length}' : '—', Icons.groups_outlined)),
               const SizedBox(width: 8),
-              Expanded(child: _overviewStat('Aktif üyelik', '${members.where((m) {
+              Expanded(child: _overviewStat('Aktif üyelik', membersReady ? '${members.where((m) {
                 final membership = m['membership'] as Map<String, dynamic>?;
                 if (membership == null || membership['status'] != 'active') return false;
                 final start = DateTime.tryParse(membership['starts_at']?.toString() ?? '');
                 final end = DateTime.tryParse(membership['ends_at']?.toString() ?? '');
                 final now = DateTime.now();
                 return (start == null || !start.isAfter(now)) && (end == null || end.isAfter(now));
-              }).length}', Icons.verified_outlined)),
+              }).length}' : '—', Icons.verified_outlined)),
               const SizedBox(width: 8),
-              Expanded(child: _overviewStat('İşlem bekleyen', '${members.where((m) => m['membership'] == null || (m['membership'] as Map<String, dynamic>)['status'] != 'active').length}', Icons.pending_actions_outlined)),
+              Expanded(child: _overviewStat('İşlem bekleyen', membersReady ? '${members.where((m) => m['membership'] == null || (m['membership'] as Map<String, dynamic>)['status'] != 'active').length}' : '—', Icons.pending_actions_outlined)),
             ]),
             const SizedBox(height: 20),
             Text('Yönetim kısayolları', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             _quickAction(context, Icons.people_alt_outlined, 'Üyelik ve paketler', 'Üye listesi, paket ve üyelik işlemleri', const OwnerMembershipScreen()),
             _quickAction(context, Icons.badge_outlined, 'Personel ve PT takibi', 'Salon durumu, danışan atamaları ve personel', const OwnerStaffManagementScreen()),
+            _quickAction(context, Icons.event_outlined, 'Salon etkinlikleri', 'Etkinlik oluşturma ve katılım yönetimi', const CommunityHubScreen()),
             _quickAction(context, Icons.tune, 'Salon işlemleri', 'Yoklama, talepler ve operasyon raporları', const OwnerOperationsScreen()),
-            _quickAction(context, Icons.auto_awesome, 'Yönetim AI asistanı', 'Salon verileri hakkında destek al', const OwnerAiAssistantScreen()),
+            _quickAction(context, Icons.history, 'İşlem geçmişi', 'Yönetim işlemlerini ve tarihlerini incele', const OwnerAuditHistoryScreen()),
+            _quickAction(context, Icons.calendar_month, 'Personel takvimi', 'Vardiya, izin, ders ve randevuları birlikte gör', const OwnerStaffCalendarScreen()),
+
             const SizedBox(height: 10),
-            Card(
+            if (!membersReady) Card(child: ListTile(
+              title: Text(snapshot.hasError ? 'Üye listesi yüklenemedi.' : 'Üye listesi yükleniyor…'),
+              trailing: snapshot.hasError ? IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)) : const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+            )),
+            if (membersReady) Card(
               child: ExpansionTile(
                 leading: const Icon(Icons.groups_outlined),
                 title: const Text('Üye listesini görüntüle'),
-                subtitle: Text('${members.length} kayıtlı üye • Ana ekranı sade tutmak için kapalı'),
+                subtitle: Text('${members.length} kayıtlı üye'),
                 children: members.map((member) {
                   final membership = member['membership'] as Map<String, dynamic>?;
                   final start = membership == null ? null : DateTime.tryParse(membership['starts_at'] as String);
@@ -342,7 +404,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       (start != null && start.isAfter(now) ? 'Başlangıç bekliyor' :
                         (end == null || end.isBefore(now) ? 'Süresi dolmuş' : '$remaining gün kaldı')));
                   return ListTile(
-                    leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .14), child: const Icon(Icons.person, color: AppTheme.lime)),
+                    leading: ProfileAvatar(userId: member['id'].toString()),
                     title: Text(member['full_name'] as String? ?? 'İsimsiz üye'),
                     subtitle: Text('${member['phone'] ?? 'Telefon yok'} • $status'),
                     trailing: const Icon(Icons.chevron_right),
@@ -355,21 +417,20 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         );
       },
     ),
-    bottomNavigationBar: RoleNavigationBar(
-      currentIndex: 0,
-      destinations: const [
+      currentIndex: desktop ? _desktopIndex : 0,
+      destinations: [
         NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Genel'),
         NavigationDestination(icon: Icon(Icons.card_membership), selectedIcon: Icon(Icons.card_membership), label: 'Üyelikler'),
         NavigationDestination(icon: Icon(Icons.tune), selectedIcon: Icon(Icons.tune), label: 'İşlemler'),
-        NavigationDestination(icon: Icon(Icons.groups), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+        const NavigationDestination(icon: Icon(Icons.groups), selectedIcon: Icon(Icons.groups), label: 'Personel'),
+        if(desktop) const NavigationDestination(icon:Icon(Icons.calendar_month),label:'Takvim'),
+        if(desktop) const NavigationDestination(icon:Icon(Icons.history),label:'İşlem geçmişi'),
       ],
       onSelected: (index) {
-        final page = index == 1 ? const OwnerMembershipScreen()
-          : index == 2 ? const OwnerOperationsScreen()
-          : index == 3 ? const OwnerStaffManagementScreen()
-          : null;
+        if(desktop) {setState(()=>_desktopIndex=index); if(index==0)_refresh(); return;}
+        final page = _desktopPage(index);
         if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
       },
-    ),
   );
+  }
 }
