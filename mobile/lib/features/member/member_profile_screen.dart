@@ -27,6 +27,22 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
     _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
   }
+  bool _withdrawing=false;
+  Future<void> _withdrawHealthConsent() async {
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Sağlık verisi açık rızasını geri çek'),
+      content:const Text('Sağlık beyanındaki hassas cevaplar kaldırılır ve personelin bu beyana erişimi durdurulur. Üyeliğin devam eder.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Rızamı geri çek'))],
+    ));
+    if(confirmed!=true||!mounted)return;
+    setState(()=>_withdrawing=true);
+    try {
+      await Supabase.instance.client.rpc('withdraw_health_consent');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sağlık verisi rızan geri çekildi.')));
+    } catch (_) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İşlem tamamlanamadı. Tekrar deneyin.')));
+    } finally {if(mounted)setState(()=>_withdrawing=false);}
+  }
   Future<void> _callGym(String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
     try {
@@ -103,6 +119,8 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     }),
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
     OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
+    const Divider(height:32),const Text('Gizlilik ve açık rıza'),
+    OutlinedButton.icon(onPressed:_withdrawing?null:_withdrawHealthConsent,icon:const Icon(Icons.privacy_tip_outlined),label:Text(_withdrawing?'İşleniyor…':'Sağlık verisi rızamı geri çek')),
     const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_announcements,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Henüz duyuru yok.'));return Column(children:rows.map((a)=>Card(child:ListTile(leading:const Icon(Icons.campaign),title:Text(a['title'] as String),subtitle:Text(a['body'] as String)))).toList());}),
   ]));
