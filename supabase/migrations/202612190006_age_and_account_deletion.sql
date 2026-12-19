@@ -1,0 +1,20 @@
+begin;
+create or replace function public.has_active_assignment(target_member uuid, allowed_roles public.app_role[] default array['pt','dietitian']::public.app_role[]) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.pt_assignments a join public.profiles p on p.id=a.staff_id and p.role=a.staff_role where a.staff_id=auth.uid() and a.member_id=target_member and a.active and a.staff_role=any(allowed_roles) and a.starts_on<=current_date and (a.ends_on is null or a.ends_on>=current_date)) $$;
+alter table public.profiles add constraint profiles_birth_date_valid check(birth_date is null or (birth_date>=date '1900-01-01' and birth_date<=current_date)) not valid;
+create table public.age_verification (user_id uuid primary key references public.profiles(id) on delete cascade, verified_birth_date date not null check(verified_birth_date>=date '1900-01-01' and verified_birth_date<=current_date), verified_at timestamptz not null default now(), guardian_verified_at timestamptz, revoked_at timestamptz);
+alter table public.age_verification enable row level security;
+revoke all on public.age_verification from public,anon,authenticated;
+grant select on public.age_verification to authenticated;
+create policy age_verification_self on public.age_verification for select to authenticated using(user_id=auth.uid());
+create table public.account_deletion_requests (user_id uuid primary key references public.profiles(id) on delete cascade, requested_at timestamptz not null default now(), status text not null default 'pending' check(status in ('pending','reviewing','cancelled','completed')));
+alter table public.account_deletion_requests enable row level security;
+revoke all on public.account_deletion_requests from public,anon,authenticated;
+grant select on public.account_deletion_requests to authenticated;
+create policy deletion_request_self on public.account_deletion_requests for select to authenticated using(user_id=auth.uid());
+create function public.request_my_account_deletion() returns void language plpgsql security definer set search_path='' as $$ declare u uuid:=auth.uid(); begin
+if u is null or not exists(select 1 from public.profiles where id=u) then raise exception 'Authentication required' using errcode='42501'; end if;
+insert into public.account_deletion_requests(user_id) values(u) on conflict(user_id) do nothing;
+end $$;
+revoke all on function public.request_my_account_deletion() from public,anon;
+grant execute on function public.request_my_account_deletion() to authenticated;
+commit;
