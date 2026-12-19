@@ -315,6 +315,7 @@ jobs:
           FCM_API_KEY: ${{ vars.FCM_API_KEY }}
           FCM_APP_ID: ${{ vars.FCM_APP_ID }}
           FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+          REQUIRE_FCM_CONFIG: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[push-test]') }}
         run: |
           python3 - <<'PYCONFIG'
           import os
@@ -325,6 +326,8 @@ jobs:
           values = {k:os.environ.get(v,'') for k,v in mapping.items()}
           if any(values.values()) and not all(values.values()):
               raise SystemExit('Incomplete public Firebase client configuration')
+          if os.environ.get('REQUIRE_FCM_CONFIG') == 'true' and not all(values.values()):
+              raise SystemExit('Device notification test requires all four Firebase client variables')
           if all(values.values()):
               root = Element('resources')
               for key,value in values.items():
