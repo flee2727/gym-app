@@ -1,0 +1,8 @@
+begin;
+create policy health_consent_guard_metrics on public.body_metrics as restrictive for all to authenticated using (member_id=auth.uid() or public.has_current_health_consent(member_id)) with check (public.has_current_health_consent(member_id));
+create policy health_consent_guard_meals on public.meals as restrictive for all to authenticated using (member_id=auth.uid() or public.has_current_health_consent(member_id)) with check (public.has_current_health_consent(member_id));
+create policy health_consent_guard_water on public.water_logs as restrictive for all to authenticated using (member_id=auth.uid() or (public.has_active_assignment(member_id) and public.has_current_health_consent(member_id))) with check (public.has_current_health_consent(member_id));
+create policy health_consent_guard_nutrition on public.nutrition_plans as restrictive for all to authenticated using (member_id=auth.uid() or (public.has_current_health_consent(member_id) and (public.is_owner() or public.has_active_assignment(member_id)))) with check (public.has_current_health_consent(member_id) and public.has_active_assignment(member_id));
+create policy active_assignment_guard_workout on public.workout_logs as restrictive for select to authenticated using (member_id=auth.uid() or public.is_owner() or public.has_active_assignment(member_id,array['pt'::public.app_role]));
+create policy health_consent_guard_analysis on public.meal_analyses as restrictive for select to authenticated using (exists(select 1 from public.meals m where m.id=meal_id and (m.member_id=auth.uid() or public.has_current_health_consent(m.member_id))));
+commit;
