@@ -28,6 +28,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     _notifications = _client.from('notification_outbox')
         .select('id,event_type,title,body,created_at,read_at')
         .eq('recipient_id', user.id)
+        .lte('scheduled_at', DateTime.now().toUtc().toIso8601String())
         .order('created_at', ascending: false)
         .limit(100)
         .then((rows) => List<Map<String, dynamic>>.from(rows));
