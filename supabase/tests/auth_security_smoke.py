@@ -80,25 +80,6 @@ try:
     require(400 <= status < 500, "Expired recovery token was not rejected")
     print("PASS: expired recovery token rejected")
 
-    # Only a reserved fictional number and an ephemeral local CI test OTP.
-    # No SMS provider or delivery charge is involved.
-    sms_otp = os.environ.get('SUPABASE_TEST_SMS_OTP')
-    if sms_otp:
-        phone = '+12025550123'
-        status, _ = call('/auth/v1/otp', anon, 'POST', {'phone': phone, 'create_user': True, 'data': {'full_name': 'CI SMS'}})
-        require(status in (200, 201), 'Local SMS OTP request failed')
-        wrong = '000001' if sms_otp == '000000' else '000000'
-        status, _ = call('/auth/v1/verify', anon, 'POST', {'phone': phone, 'token': wrong, 'type': 'sms'})
-        require(400 <= status < 500, 'Wrong SMS OTP accepted')
-        status, session = call('/auth/v1/verify', anon, 'POST', {'phone': phone, 'token': sms_otp, 'type': 'sms'})
-        require(status == 200 and isinstance(session, dict) and bool(session.get('access_token')), 'Local correct SMS OTP rejected')
-        phone_user = session.get('user', {}).get('id')
-        require(bool(phone_user), 'SMS session has no user ID')
-        users.append((phone_user, phone))
-        status, _ = call('/auth/v1/verify', anon, 'POST', {'phone': phone, 'token': sms_otp, 'type': 'sms'})
-        require(400 <= status < 500, 'SMS OTP could be reused')
-        print('PASS: local phone OTP rejects wrong and reused codes')
-
     # Bounded negative authentication test, against local Auth only.
     blocked = False
     for _ in range(35):

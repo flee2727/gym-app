@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/premium_widgets.dart';
 import 'auth_providers.dart';
-import 'phone_auth_screen.dart';
 import '../member/member_sport_features_screen.dart';
 import '../member/member_pricing_screen.dart';
 import '../demo/demo_mode_screen.dart';
@@ -26,7 +25,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _gymPhone = TextEditingController();
   final _registrationNumber = TextEditingController();
   bool _register = false, _busy = false, _ownerApply = false;
-  bool _phoneFirst = const bool.fromEnvironment('PHONE_AUTH_ENABLED', defaultValue: false);
   String? _error;
   bool _noticeIsSuccess = false;
 
@@ -106,7 +104,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => _phoneFirst ? PhoneAuthScreen(onEmail: () => setState(() => _phoneFirst = false)) : Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
       decoration: const BoxDecoration(
         color: AppTheme.navy,
@@ -225,7 +223,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             : Text(_ownerApply ? 'BAŞVURU GÖNDER' : _register ? 'HESAP OLUŞTUR' : 'GİRİŞ YAP'),
                         ),
                         const SizedBox(height: 8),
-                        TextButton(onPressed: _busy ? null : () => setState(() => _phoneFirst = true), child: const Text('Telefonla giriş')),
                         TextButton(
                           onPressed: _busy || _ownerApply ? null : () => setState(() { _register = !_register; _error = null; }),
                           child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),

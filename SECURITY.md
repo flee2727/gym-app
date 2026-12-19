@@ -12,7 +12,7 @@
 Do not run the synthetic Auth or SQL fixtures against a live database. Never store service_role, AI provider secrets, backup data, or real user personal data in Git. Security incidents should be reported privately to the salon/project owner, not in a public issue.
 
 ## Production release checklist (must be verified by the project owner)
-- Auth: confirm email/SMS setup, sign-in and OTP rate limits, token/recovery expiry, leaked-password protection, staff MFA and session revocation.
+- Auth: confirm email-only setup, sign-in and OTP rate limits, token/recovery expiry, leaked-password protection, staff MFA and session revocation.
 - Storage: no public health/personal data buckets; if file uploads are introduced, enforce size/type restrictions and RLS server-side.
 - Backups: confirm automatic schedule and retention; test restoring a backup to an isolated environment. No production backup data in CI.
 - Inspect Supabase Security Advisor warnings; document deliberate public read-only catalogue and validated public owner application exceptions.

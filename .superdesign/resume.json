@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "member-home": {
+      "targetKind": "existing-ui",
+      "projectId": "9ee49aaf-63a8-4122-8c36-718a8cee3e73",
+      "activeDraftId": "e7fca0a5-79a3-46a2-9bfb-bfd796fe5b62",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "h2h-logo",
+        "h2h-editorial-v2",
+        "h2h-catalogue-v2"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "h2h-logo",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/9ee49aaf-63a8-4122-8c36-718a8cee3e73/brand-assets/h2h-logo/gym_logo.svg",
+          "sourcePath": "mobile/assets/branding/gym_logo.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "mobile/lib/core/theme/app_theme.dart",
+        "mobile/lib/core/widgets/premium_widgets.dart",
+        "mobile/lib/core/widgets/role_navigation_bar.dart",
+        "mobile/lib/features/member/member_home_screen.dart",
+        "mobile/lib/features/member/membership_summary_card.dart",
+        "mobile/lib/features/member/member_attendance_action.dart"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "4ae0d5ba2cc1594006e023685f7e23ef912b743ea80effbf9ccf742c7d59f276",
+        "mobile/lib/core/theme/app_theme.dart": "2df929844081ba45a0e78ce444c5ec008fcad97b99b9405e619322cd8e556b05",
+        "mobile/lib/core/widgets/premium_widgets.dart": "d53cd2804b152e5a259ae606710fa7e43f3e04a813bcc46971b096d8ee392415",
+        "mobile/lib/core/widgets/role_navigation_bar.dart": "09cffaba6f617caf5b6b05ac01d37461ccf98f96c3970cc4f3b334f6d8db3dba",
+        "mobile/lib/features/member/member_home_screen.dart": "aa6ce1089e3fd56462432f68c90f0bfeaa3871c550fe11039794609fb4145563",
+        "mobile/lib/features/member/membership_summary_card.dart": "5daf2ac3c59ec66d874158161ab84e0fad0b97c02eaa6cbffe375ae023cc560c",
+        "mobile/lib/features/member/member_attendance_action.dart": "9e408a6d10f75bae047a5693c29ad12ae4e16bcb4d1bed4f45486d015235d43a"
+      },
+      "drafts": {
+        "e7fca0a5-79a3-46a2-9bfb-bfd796fe5b62": {
+          "title": "Premium Monochrome — Üye ana ekranı",
+          "visualDirection": "premium monochrome, minimal orange accent",
+          "currentVersion": 2
+        }
+      },
+      "updatedAt": "2026-12-18T17:56:01.064132+00:00"
+    }
+  }
+}

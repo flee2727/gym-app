@@ -1,4 +1,3 @@
-import '../auth/phone_auth_screen.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -95,7 +94,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
           Expanded(child: Text('Hesabım', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800))),
         ]),
         actions: [
-          const PhoneLinkButton(),
           IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
         ],
         bottom: const TabBar(
@@ -198,7 +196,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
         Card(child: ExpansionTile(
           leading: const Icon(Icons.shield_outlined, color: AppTheme.lime),
           title: const Text('Hesap ve güvenlik'),
-          children: [const ListTile(title: Text('Telefon bağlantısı'), trailing: PhoneLinkButton()), ListTile(title: const Text('Personel başvurusu'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())))],
+          children: [ListTile(title: const Text('Personel başvurusu'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffApplicationScreen())))],
         )),
       ]);
     },

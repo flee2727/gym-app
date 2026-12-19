@@ -18,10 +18,9 @@ void main() {
     await tester.ensureVisible(find.text('GİRİŞ YAP'));
     expect(find.text('GİRİŞ YAP'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Telefonla giriş'));
-    await tester.tap(find.text('Telefonla giriş'));
-    await tester.pumpAndSettle();
-    expect(find.text('Telefon numarasıyla giriş'), findsOneWidget);
+    expect(find.text('Telefonla giriş'), findsNothing);
+    await tester.ensureVisible(find.text('Şifremi unuttum'));
+    expect(find.text('Şifremi unuttum'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

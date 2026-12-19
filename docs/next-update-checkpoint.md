@@ -28,7 +28,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Nutrition weekdays: weekly daily/individual-day meal sections, monthly validity and archives in member and dietitian views. New assignments enqueue private notifications for their members. New meal plan entries no longer request calorie/macronutrient targets; legacy data retained in DB. Workout history grouping also used in the growth hub and profile date filters. Pending CI and real delivery verification.
 - Body measurement controls: adult eligibility is trusted-backend-only, protected birth date must establish adulthood, explicit member-controlled consent required before staff can read/add; existing weight comparison chart removed. Owner, reception and authorized PT/dietitian entry links added. No self-verification path. Real-world verification service not integrated, so this feature remains locked for unverified accounts, and no new measurements can be recorded for them. CI pending.
 - Nutrition journal: date picker, historical day filters, meal corrections and deletions, water-record removal and simple summary; active-PT ownership policies and cross-account deletion tests. Actual device verification pending.
-- Phone authentication: local CI generates a temporary test OTP for a reserved fictional number only (no real SMS provider); invalid/reused-code coverage and SMS rate limit configuration added. Hosted provider, real SMS delivery, existing account link verification and enabling phone-first production default remain blocked on hosted setup/verification; no paid SMS service activated.
+- Authentication: email/password only. Phone login and linking screens, build flag, provider fixtures and local phone verification tests removed on user request. Existing contact phone fields retained; hosted provider setting must be checked independently.
 
 ## Release checklist (implementation vs verification)
 
@@ -41,7 +41,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 7. Revocable step sharing implemented; other optional device metrics not included, no calorie tracking. Device/CI pending.
 8. Meal/water journal date filters and correction controls implemented; device/CI pending.
 9. Profile and workout grouping improved, time filters implemented; visual acceptance pending.
-10. Phone/e-mail flow exists. CI initially failed because the CLI disabled phone login when no provider was enabled. The next CI run uses nonfunctional provider identifiers and an ephemeral reserved test-number OTP in the local runner only; test result pending. Hosted SMS provider, limits, account linking and phone-first release flag remain pending. No paid service started.
+10. Email/password only retained; phone authentication removed at the user’s request. Email recovery, account isolation and rate-limit tests retained. Hosted settings verification pending.
 11. Android restores OS grants, Apple restores per-account setup only; physical-device permission revoke/re-auth tests pending.
 12. Responsive owner/reception dashboards implemented; web build check added, hosted deployment and desktop acceptance pending.
 13. Owner audit UI and immutable client boundary implemented; coverage review and testing pending.
