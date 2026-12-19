@@ -80,9 +80,10 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   }
   Future<void> _ageStatus() async {
     try {
-      final row=await Supabase.instance.client.from('age_verification').select('verified_at,guardian_verified_at,revoked_at').eq('user_id',_uid).maybeSingle();
+      final status=await Supabase.instance.client.rpc('my_age_review_status');
       if(!mounted)return;
-      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yaş ve veli doğrulaması'),content:Text(row==null||row['revoked_at']!=null?'Doğrulama bekleniyor. Salon yetkilisine başvur.': 'Yaş doğrulama kaydı mevcut. Veli doğrulaması: ${row['guardian_verified_at']==null?'Kayıt yok':'Kayıtlı'}.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Kapat'))]));
+      final message=status=='adult_review_recorded'?'Yetişkin yaş incelemesi kayıtlı.':status=='guardian_review_recorded'?'Yaş ve veli incelemesi kayıtlı.':'Doğrulama bekleniyor. Salon yetkilisine başvur.';
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yaş ve veli doğrulaması'),content:Text(message),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Kapat'))]));
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Doğrulama durumu alınamadı.')));}
   }
   Future<void> _callGym(String phone) async {
