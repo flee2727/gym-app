@@ -51,6 +51,9 @@ insert into public.health_forms(member_id,answers,risk_level) values
 insert into public.notification_outbox(id,recipient_id,event_type,title,body,dedupe_key) values
  ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','ci','CI A','synthetic','security-ci-a'),
  ('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000002','ci','CI B','synthetic','security-ci-b');
+insert into public.announcements(id,title,body,published) values
+ ('c3000000-0000-4000-8000-000000000001','CI published','synthetic',true),
+ ('c3000000-0000-4000-8000-000000000002','CI draft','synthetic',false);
 insert into public.pt_assignments(staff_id,member_id,staff_role,active,starts_on,ends_on) values
  ('c1000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','pt',true,current_date-1,current_date+1);
 insert into public.pt_member_messages(pt_id,member_id,sender_id,message) values
@@ -70,6 +73,20 @@ begin
     raise exception 'User-controlled metadata escalated privileges';
   end if;
   if public.member_has_active_pt() then raise exception 'Unassigned member passed PT gate'; end if;
+  insert into public.announcement_reads(announcement_id) values('c3000000-0000-4000-8000-000000000001');
+  if not exists(select 1 from public.announcement_reads where member_id=a) then
+    raise exception 'Own announcement acknowledgement not readable';
+  end if;
+  begin
+    insert into public.announcement_reads(announcement_id,member_id) values('c3000000-0000-4000-8000-000000000001',b);
+    raise exception 'Forged announcement acknowledgement allowed';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.announcement_reads(announcement_id) values('c3000000-0000-4000-8000-000000000002');
+    raise exception 'Draft announcement acknowledgement allowed';
+  exception when insufficient_privilege then null;
+  end;
   begin
     insert into public.water_logs(member_id,amount_ml) values(a,250);
     raise exception 'Unassigned member can write water log';
@@ -122,6 +139,10 @@ select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-00000000
 do $$
 begin
   if not public.member_has_active_pt() then raise exception 'Assigned member denied PT gate'; end if;
+  if exists(select 1 from public.announcement_reads where member_id <> auth.uid()) then
+    raise exception 'Cross-account announcement receipt leaked';
+  end if;
+  insert into public.announcement_reads(announcement_id) values('c3000000-0000-4000-8000-000000000001');
   insert into public.meals(member_id,meal_type,description) values(auth.uid(),'lunch','CI meal');
   insert into public.water_logs(member_id,amount_ml) values(auth.uid(),250);
   if not exists(select 1 from public.meals where member_id=auth.uid() and description='CI meal')

@@ -16,6 +16,7 @@ import '../staff/weekly_service_plan_screen.dart';
 import 'member_exercise_log_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'pt_messaging_screen.dart';
+import 'announcement_prompt.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
@@ -68,6 +69,7 @@ class MemberHomeScreen extends ConsumerWidget {
         loading:()=>const Center(child:CircularProgressIndicator()),
         error:(e,_)=>Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Ana sayfa yüklenemedi.'),TextButton(onPressed:()=>ref.invalidate(memberDashboardProvider),child:const Text('Tekrar dene'))])),
         data:(data)=>RefreshIndicator(onRefresh:()async=>ref.invalidate(memberDashboardProvider),child:ListView(padding:const EdgeInsets.fromLTRB(18,12,18,28),children:[
+          const AnnouncementPrompt(),
           GymEditorialBanner(title: 'Merhaba, ${data.name}', subtitle: 'Salonun ve programların'),
           const SizedBox(height: 12),
           MembershipSummaryCard(status: data.membershipStatus, start: data.membershipStart, end: data.membershipEnd,

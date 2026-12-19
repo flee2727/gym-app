@@ -16,6 +16,7 @@ Baseline: f3de978d3ca08a8a315d97fef2910b8e0969a983 (36 passing Flutter tests and
 - Workout display: active versus archived plans, nested weekday sections and muscle-group headings, a single nested query instead of individual requests per plan; prevent logging against archived plans, and use settled dialog to avoid premature controller disposal.
 - Notification inbox: unread-only and category filters, accessible retry state, refresh waits for completion; regression tests for category mapping and program grouping.
 - Monthly expiry enforcement, notification delivery and device testing remain unfinished.
+- Announcement prompt: on home entry, show most recent unread published announcement and save acknowledgement per account; list remains below. New scoped receipt table and isolation tests; migration not yet deployed or verified in CI.
 
 ## Remaining scope (not yet complete)
 
