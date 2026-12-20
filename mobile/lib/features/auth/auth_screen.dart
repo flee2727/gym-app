@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
 
@@ -45,17 +46,33 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   String _friendlyError(Object e) {
-    final s = e.toString().toLowerCase();
-    if (s.contains('invalid login credentials')) return 'E-posta veya şifre hatalı.';
-    if (s.contains('user already registered')) return 'Bu e-posta zaten kayıtlı.';
-    if (s.contains('password should be')) return 'Şifre en az 8 karakter olmalı.';
-    if (s.contains('email address not authorized')) {
+    final code = e is AuthException ? e.code : null;
+    final message = e is AuthException ? e.message.toLowerCase() : '';
+    if (code == 'invalid_credentials' || message.contains('invalid login credentials')) {
+      return 'E-posta veya şifre hatalı.';
+    }
+    if (code == 'email_not_confirmed') {
+      return 'Giriş yapmadan önce e-postandaki doğrulama bağlantısını aç.';
+    }
+    if (code == 'user_already_exists' || message.contains('user already registered')) {
+      return 'Bu e-posta zaten kayıtlı.';
+    }
+    if (code == 'weak_password' || message.contains('password should be')) {
+      return 'Daha güçlü bir şifre seçip tekrar dene.';
+    }
+    if (code == 'email_address_not_authorized' || message.contains('email address not authorized')) {
       return 'Supabase deneme e-posta servisi bu adresi kabul etmiyor. Şimdilik yalnızca proje ekibindeki doğrulanmış adreslere e-posta gönderebiliyor.';
     }
-    if (s.contains('email rate limit') || s.contains('over_email_send_rate_limit')) {
+    if (code == 'over_email_send_rate_limit' || message.contains('email rate limit')) {
       return 'E-posta gönderim sınırına ulaşıldı. Bir süre bekleyip tekrar dene.';
     }
-    return 'İşlem tamamlanamadı. İnternet bağlantısını ve Supabase e-posta ayarlarını kontrol et.';
+    if (message.contains('error sending') && message.contains('email')) {
+      return 'Doğrulama e-postası gönderilemedi. Bir süre sonra tekrar dene veya salon yönetimine bildir.';
+    }
+    if (e is AuthRetryableFetchException || code == 'request_timeout') {
+      return 'Sunucudan yanıt alınamadı. Bağlantını kontrol edip tekrar dene.';
+    }
+    return 'İşlem tamamlanamadı. Tekrar dene. Sorun sürerse salon yönetimine bildir.';
   }
 
   @override
