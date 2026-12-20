@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 
-import '../member/member_tabs_screen.dart';
 import 'onboarding_repository.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({super.key, required this.onCompleted});
+  final VoidCallback onCompleted;
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
@@ -81,6 +81,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     setState(() { _busy = true; _error = null; });
+    var completed = false;
     try {
       final answers = <String, dynamic>{'sport_history': _sportHistory};
       if (_healthConsent) {
@@ -98,16 +99,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         contractVersion: _contractVersion!,
         signedName: _signature.text,
       );
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MemberTabsScreen()),
-        );
-      }
+      completed = true;
     } catch (_) {
       if (mounted) setState(() => _error = 'Kayıt tamamlanamadı. Bağlantını ve veritabanı kurulumunu kontrol et.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (completed && mounted) widget.onCompleted();
   }
 
   Widget _healthOption(String key, String title, String subtitle, IconData icon) {

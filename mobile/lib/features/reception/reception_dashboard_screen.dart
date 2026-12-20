@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/membership_selection.dart';
+import '../auth/auth_repository.dart';
 import '../staff/group_attendance_screen.dart';
 import '../owner/operations_reports_screen.dart';
 import '../member/member_notifications_screen.dart';
@@ -59,9 +61,9 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
     final rows = await _client.from('memberships')
         .select('id,status,starts_at,ends_at,membership_packages(name)')
         .eq('member_id', memberId)
-        .order('ends_at', ascending: false)
-        .limit(1);
-    return rows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(rows.first);
+        .order('ends_at', ascending: false);
+    final selected = selectPreferredMembership(List<Map<String, dynamic>>.from(rows));
+    return selected == null ? <String, dynamic>{} : Map<String, dynamic>.from(selected);
   }
 
   Future<Map<String, dynamic>?> _openCheckin(String memberId) async {
@@ -175,7 +177,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
           IconButton(tooltip: 'Grup dersi katılımı', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen())), icon: const Icon(Icons.fact_check)),
           IconButton(tooltip: 'Günlük raporlar', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen())), icon: const Icon(Icons.analytics)),
           IconButton(onPressed: _loading ? null : _loadMembers, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-          IconButton(onPressed: () => _client.auth.signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
+          IconButton(onPressed: () => AuthRepository(_client).signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
         ],
       ),
       body: Column(children: [

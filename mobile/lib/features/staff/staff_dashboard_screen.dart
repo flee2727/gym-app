@@ -7,6 +7,7 @@ import 'dietitian_plan_editor_screen.dart';
 import 'dietitian_plan_history_screen.dart';
 import 'pt_member_progress_screen.dart';
 import 'staff_availability_manage_screen.dart';
+import '../auth/auth_repository.dart';
 import '../member/member_notifications_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
@@ -164,7 +165,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available)),
         IconButton(
         tooltip: 'Çıkış yap',
-        onPressed: () => Supabase.instance.client.auth.signOut(),
+        onPressed: () => AuthRepository(Supabase.instance.client).signOut(),
         icon: const Icon(Icons.logout),
       )],
     ),

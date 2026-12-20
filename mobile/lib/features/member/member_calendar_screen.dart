@@ -15,7 +15,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
   @override void initState(){super.initState();_refresh();}
   void _refresh(){
     final client=Supabase.instance.client;
-    final now=DateTime.now().toIso8601String();
+    final now=DateTime.now().toUtc().toIso8601String();
     _classes=client.from('group_classes').select('id,title,description,starts_at,ends_at,capacity')
       .eq('active',true).gte('starts_at',now).order('starts_at').limit(50)
       .then((rows)=>List<Map<String,dynamic>>.from(rows));

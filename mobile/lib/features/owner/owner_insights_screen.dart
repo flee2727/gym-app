@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/utils/membership_selection.dart';
+
 class OwnerInsightsScreen extends StatefulWidget {
   const OwnerInsightsScreen({super.key});
   @override
@@ -23,14 +25,17 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
         .eq('role', 'member')
         .order('full_name');
     final result = <Map<String, dynamic>>[];
-    final since = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
+    final since = DateTime.now()
+        .subtract(const Duration(days: 30))
+        .toUtc()
+        .toIso8601String();
     for (final profile in profiles) {
       final id = profile['id'] as String;
       final memberships = await client.from('memberships')
           .select('starts_at,ends_at,status,membership_packages(name)')
           .eq('member_id', id)
-          .order('ends_at', ascending: false)
-          .limit(1);
+          .order('ends_at', ascending: false);
+      final membershipRows = List<Map<String, dynamic>>.from(memberships);
       final checkins = await client.from('checkins')
           .select('checked_in_at')
           .eq('member_id', id)
@@ -39,7 +44,7 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
           .limit(1);
       result.add({
         ...Map<String, dynamic>.from(profile),
-        'membership': memberships.isEmpty ? null : memberships.first,
+        'membership': selectPreferredMembership(membershipRows),
         'last_checkin': checkins.isEmpty ? null : checkins.first['checked_in_at'],
       });
     }

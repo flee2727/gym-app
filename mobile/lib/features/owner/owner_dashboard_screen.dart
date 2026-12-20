@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/membership_selection.dart';
+import '../auth/auth_repository.dart';
 import 'owner_operations_screen.dart';
 import '../member/member_notifications_screen.dart';
 
@@ -33,15 +35,19 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     final membershipRows = await client.from('memberships')
       .select('member_id,starts_at,ends_at,status')
       .inFilter('member_id', ids)
-      .order('starts_at', ascending: false);
-    final latestByMember = <String, Map<String, dynamic>>{};
+      .order('ends_at', ascending: false);
+    final rowsByMember = <String, List<Map<String, dynamic>>>{};
     for (final row in membershipRows) {
       final memberId = row['member_id'] as String;
-      latestByMember.putIfAbsent(memberId, () => Map<String, dynamic>.from(row));
+      (rowsByMember[memberId] ??= <Map<String, dynamic>>[])
+          .add(Map<String, dynamic>.from(row));
     }
-    return profileRows.map((profile) => {
-      ...profile,
-      'membership': latestByMember[profile['id']],
+    return profileRows.map((profile) {
+      final rows = rowsByMember[profile['id']] ?? const <Map<String, dynamic>>[];
+      return {
+        ...profile,
+        'membership': selectPreferredMembership(rows),
+      };
     }).toList();
   }
 
@@ -60,7 +66,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         IconButton(tooltip: 'Bildirimler', icon: const Icon(Icons.notifications_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen()))),
         IconButton(tooltip: 'Operasyonlar', icon: const Icon(Icons.admin_panel_settings), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerOperationsScreen()))),
         IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Yenile'),
-        IconButton(onPressed: () => Supabase.instance.client.auth.signOut(),
+        IconButton(onPressed: () => AuthRepository(Supabase.instance.client).signOut(),
           icon: const Icon(Icons.logout), tooltip: 'Çıkış yap'),
       ],
     ),

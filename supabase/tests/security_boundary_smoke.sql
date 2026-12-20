@@ -58,8 +58,10 @@ begin
     where schemaname='public' and tablename='notification_outbox'
       and cmd in ('INSERT','UPDATE','DELETE','ALL')
       and 'authenticated' = any(roles)
+      and (coalesce(qual,'') not like '%is_owner%'
+        or coalesce(with_check,'') not like '%is_owner%')
   ) then
-    raise exception 'Clients have a write policy on notification_outbox';
+    raise exception 'Only owner-gated writes are allowed on notification_outbox';
   end if;
   if exists (
     select 1 from pg_policies
@@ -105,6 +107,38 @@ begin
     where table_schema='public' and table_name='notification_outbox' and column_name='read_at'
   ) then
     raise exception 'In-app notification read receipt column is missing';
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='notification_outbox' and column_name='priority'
+  ) then
+    raise exception 'Notification priority column is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_notification_status' and p.prosecdef
+  ) then
+    raise exception 'Owner notification status RPC is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='owner_retry_notice' and p.prosecdef
+  ) then
+    raise exception 'Owner notification retry RPC is missing';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='member_has_active_pt' and p.prosecdef
+  ) then
+    raise exception 'Member nutrition assignment helper is missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='freeze_requests'
+      and cmd='SELECT' and 'authenticated' = any(roles)
+      and coalesce(qual,'') like '%reception%'
+  ) then
+    raise exception 'Reception cannot read approved freezes';
   end if;
   if not exists (
     select 1 from pg_trigger where tgname='freeze_request_notification' and not tgisinternal
@@ -196,17 +230,22 @@ begin
 
   if has_table_privilege('anon', 'public.push_devices', 'SELECT')
      or has_table_privilege('authenticated', 'public.push_devices', 'TRUNCATE')
+     or has_table_privilege('authenticated', 'public.push_devices', 'INSERT')
+     or has_table_privilege('authenticated', 'public.push_devices', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.push_devices', 'DELETE')
      or not exists (
        select 1 from pg_class
        where oid = 'public.push_devices'::regclass and relrowsecurity
      ) then
-    raise exception 'Push device registrations must remain private and row-scoped';
+    raise exception 'Push device writes must use the registration RPC boundary';
   end if;
 
   if has_function_privilege('anon', 'public.platform_admin_review_owner_application(uuid,text,text)', 'EXECUTE')
      or has_function_privilege('anon', 'public.pt_check_in()', 'EXECUTE')
-     or has_function_privilege('anon', 'public.pt_check_out()', 'EXECUTE') then
-    raise exception 'Staff and platform review functions must require authentication';
+     or has_function_privilege('anon', 'public.pt_check_out()', 'EXECUTE')
+     or has_function_privilege('anon', 'public.register_push_device(text,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.unregister_push_device(text)', 'EXECUTE') then
+    raise exception 'Staff, platform review and push registration functions must require authentication';
   end if;
 
 end;

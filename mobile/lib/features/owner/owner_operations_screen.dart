@@ -41,7 +41,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
     final title=TextEditingController();final body=TextEditingController();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yeni duyuru'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:const InputDecoration(labelText:'Başlık')),TextField(controller:body,maxLines:4,decoration:const InputDecoration(labelText:'Duyuru metni'))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Yayınla'))]));
     if(ok==true&&title.text.trim().isNotEmpty&&body.text.trim().isNotEmpty){
-      try{await Supabase.instance.client.from('announcements').insert({'title':title.text.trim(),'body':body.text.trim(),'published':true,'published_at':DateTime.now().toIso8601String(),'created_by':Supabase.instance.client.auth.currentUser!.id});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Duyuru yayınlandı.')));}
+      try{await Supabase.instance.client.from('announcements').insert({'title':title.text.trim(),'body':body.text.trim(),'published':true,'published_at':DateTime.now().toUtc().toIso8601String(),'created_by':Supabase.instance.client.auth.currentUser!.id});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Duyuru yayınlandı.')));}
       catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Duyuru yayınlanamadı.')));}
     }
     title.dispose();body.dispose();
@@ -56,7 +56,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
       ListTile(title:const Text('Başlangıç'),subtitle:Text(starts.toString()),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)),initialDate:starts);if(d!=null){final t=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(starts));if(t!=null)setDialog(()=>starts=DateTime(d.year,d.month,d.day,t.hour,t.minute));}}),
     ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Oluştur'))])));
     if(ok==true&&title.text.trim().isNotEmpty&&int.tryParse(cap.text)!=null){
-      try{await Supabase.instance.client.from('group_classes').insert({'title':title.text.trim(),'description':desc.text.trim(),'starts_at':starts.toIso8601String(),'ends_at':starts.add(const Duration(hours:1)).toIso8601String(),'capacity':int.parse(cap.text),'active':true});if(mounted)setState(_refresh);}
+      try{await Supabase.instance.client.from('group_classes').insert({'title':title.text.trim(),'description':desc.text.trim(),'starts_at':starts.toUtc().toIso8601String(),'ends_at':starts.add(const Duration(hours:1)).toUtc().toIso8601String(),'capacity':int.parse(cap.text),'active':true});if(mounted)setState(_refresh);}
       catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ders oluşturulamadı. Kontenjanı kontrol et.')));}
     }
     title.dispose();desc.dispose();cap.dispose();

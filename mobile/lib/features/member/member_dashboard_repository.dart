@@ -43,19 +43,23 @@ class MemberDashboardRepository {
     }
 
     try {
+      final now = DateTime.now();
+      final nowIso = now.toUtc().toIso8601String();
       final memberships = await _client
           .from('memberships')
           .select('ends_at,status')
           .eq('member_id', user.id)
           .eq('status', 'active')
-          .order('ends_at', ascending: false)
+          .lte('starts_at', nowIso)
+          .gt('ends_at', nowIso)
+          .order('ends_at', ascending: true)
           .limit(1);
 
       if (memberships.isNotEmpty) {
         final rawEnd = memberships.first['ends_at'];
         if (rawEnd is String) {
           final end = DateTime.parse(rawEnd).toLocal();
-          remaining = end.difference(DateTime.now()).inDays;
+          remaining = end.difference(now).inDays;
           if (remaining < 0) remaining = 0;
         }
       }

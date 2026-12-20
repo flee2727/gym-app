@@ -30,9 +30,14 @@ class GymApp extends StatelessWidget {
   }
 }
 
-class _AppGate extends StatelessWidget {
+class _AppGate extends StatefulWidget {
   const _AppGate();
 
+  @override
+  State<_AppGate> createState() => _AppGateState();
+}
+
+class _AppGateState extends State<_AppGate> {
   @override
   Widget build(BuildContext context) {
     if (!AppConfig.isConfigured) {
@@ -79,7 +84,9 @@ class _AppGate extends StatelessWidget {
                 if (onboarding.hasError) {
                   return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
                 }
-                return onboarding.data == true ? const MemberTabsScreen() : const OnboardingScreen();
+                return onboarding.data == true
+                    ? const MemberTabsScreen()
+                    : OnboardingScreen(onCompleted: () => setState(() {}));
               },
             );
           },

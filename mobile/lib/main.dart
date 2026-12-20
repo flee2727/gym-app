@@ -9,12 +9,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
 import 'core/services/firebase_startup.dart';
+import 'core/services/password_recovery_store.dart';
 import 'core/services/push_device_service.dart';
 import 'core/services/push_background.dart';
 import 'core/services/push_navigation.dart';
 import 'features/auth/auth_repository.dart';
 
 StreamSubscription<Uri>? _deepLinkSubscription;
+final Set<String> _handledAuthLinks = <String>{};
 
 bool _isPasswordRecoveryLink(Uri uri) {
   final parameters = <String, String>{...uri.queryParameters};
@@ -30,16 +32,26 @@ bool _isPasswordRecoveryLink(Uri uri) {
 
 Future<void> _handleAuthLink(Uri uri) async {
   if (uri.scheme != 'h2hfitness' || uri.host != 'login-callback') return;
-  final isRecovery = _isPasswordRecoveryLink(uri);
+  // app_links can surface the initial link both from the stream and getInitialLink.
+  if (!_handledAuthLinks.add(uri.toString())) return;
+
+  var isRecovery = _isPasswordRecoveryLink(uri);
+  if (!isRecovery) {
+    try {
+      isRecovery = await PasswordRecoveryStore.isPending();
+    } catch (_) {}
+  }
   if (isRecovery) AuthRepository.passwordRecoveryPending = true;
   try {
     await Supabase.instance.client.auth.getSessionFromUrl(uri);
-  } on AuthException {
-    if (isRecovery) AuthRepository.passwordRecoveryPending = false;
-    // Invalid or expired confirmation links are handled by the normal sign-in flow.
   } catch (_) {
     if (isRecovery) AuthRepository.passwordRecoveryPending = false;
-    // Do not crash app startup if an email link is expired or malformed.
+    // Invalid or expired confirmation links are handled by the normal sign-in flow.
+  }
+  if (isRecovery) {
+    try {
+      await PasswordRecoveryStore.clear();
+    } catch (_) {}
   }
 }
 
@@ -49,7 +61,12 @@ Future<void> main() async {
 
   if (AppConfig.isConfigured) {
     final appLinks = AppLinks();
-    _deepLinkSubscription = appLinks.uriLinkStream.listen(_handleAuthLink);
+    _deepLinkSubscription = appLinks.uriLinkStream.listen(
+      _handleAuthLink,
+      onError: (Object error, StackTrace stack) {
+        debugPrint('Deep link error: $error');
+      },
+    );
     try {
       final initialLink = await appLinks.getInitialLink();
       if (initialLink != null) await _handleAuthLink(initialLink);
