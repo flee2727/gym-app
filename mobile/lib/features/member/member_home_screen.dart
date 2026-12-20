@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_providers.dart';
@@ -10,27 +8,6 @@ import 'member_notifications_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key});
-
-  Future<void> _showQr(BuildContext context) async {
-    try {
-      final response = await Supabase.instance.client.functions.invoke('qr-gateway', body: {'action': 'create'});
-      if (response.status != 200 || response.data is! Map || response.data['token'] == null) throw StateError('QR oluşturulamadı.');
-      final token = response.data['token'] as String;
-      if (!context.mounted) return;
-      await showDialog<void>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Giriş QR kodun'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          QrImageView(data: token, size: 220, backgroundColor: Colors.white),
-          const SizedBox(height: 12),
-          const Text('Bu kod 30 saniye geçerlidir ve yalnızca bir kez kullanılabilir.'),
-        ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat'))],
-      ));
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('QR oluşturulamadı. Aktif üyeliğini ve QR servisini kontrol et.')));
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,12 +54,6 @@ class MemberHomeScreen extends ConsumerWidget {
                 Text(data.remainingDays == null ? 'Aktif üyelik yok' : '${data.remainingDays}', style: const TextStyle(fontSize: 42, height: 1, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 5),
                 Text(data.remainingDays == null ? 'Üyelik bilgisi bulunamadı' : 'gün kaldı', style: const TextStyle(color: Colors.white70)),
-                const SizedBox(height: 20),
-                SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: () => _showQr(context),
-                  icon: const Icon(Icons.qr_code_2),
-                  label: const Text('SALONA GİRİŞ QR KODU'),
-                )),
               ]),
             ),
             const SizedBox(height: 16),

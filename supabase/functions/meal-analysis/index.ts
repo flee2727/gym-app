@@ -28,14 +28,11 @@ Deno.serve(async (request) => {
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
   const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","draft-v1").maybeSingle();
   if (permission.error || permission.data?.accepted !== true || Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI transfer permission required"},403);
-  return reply({error:"Verified adult eligibility required"},403);
   const { data: profile, error: profileError } = await userClient.from("profiles")
-    .select("role,birth_date").eq("id", authData.user.id).single();
+    .select("role").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
-  const birth = profile.birth_date;
-  const cutoff = new Date();
-  cutoff.setUTCFullYear(cutoff.getUTCFullYear()-18);
-  if (typeof birth !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth > cutoff.toISOString().slice(0,10)) return reply({error:"Adult eligibility required"},403);
+  const ageReview = await userClient.rpc("my_age_review_status");
+  if (ageReview.error || ageReview.data !== "adult_review_recorded") return reply({ error: "Verified adult eligibility required" }, 403);
   const consent = await userClient.rpc("has_current_health_consent",{target_member:authData.user.id});
   if (consent.error || consent.data !== true) return reply({error:"Current consent required"},403);
   const { data: ptAssignment, error: ptAssignmentError } = await userClient.from("pt_assignments")

@@ -11,7 +11,7 @@ This repository implements the Turkish-language gym management and member applic
 
 ## MVP scope (Stage 1)
 1. Flutter project skeleton and Supabase client configuration.
-2. PostgreSQL schema and Row Level Security for profiles, memberships, check-ins, QR tokens, health forms, consents and contracts.
+2. PostgreSQL schema and Row Level Security for profiles, memberships, check-ins, health forms, consents and contracts.
 3. Auth and registration screens are deliberately not included in this first delivery.
 
 ## Security invariants
@@ -21,7 +21,6 @@ This repository implements the Turkish-language gym management and member applic
 - Reception access is limited to member directory fields and check-ins.
 - Owner has no policy granting access to `messages` (private messaging is a later stage).
 - Owner health-form reads go through an audited RPC. Direct owner SELECT on health_forms is denied because PostgreSQL does not provide a normal SELECT trigger for reliable auditing.
-- QR tokens are created/redeemed by trusted Edge Functions; clients cannot read or mint them.
 - No secrets or service-role keys are committed to this repository.
 
 ## Data protection

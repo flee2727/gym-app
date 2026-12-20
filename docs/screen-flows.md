@@ -1,7 +1,7 @@
 # Screen Flows
 
 ## Member
-Home → membership status / QR entry / occupancy
+Home → membership status / occupancy
 Workout → assigned individual PT plan and workout logs
 Nutrition → individual dietitian plan, meal records and water
 Calendar → group classes and PT appointments

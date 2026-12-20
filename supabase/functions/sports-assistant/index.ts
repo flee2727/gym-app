@@ -36,6 +36,11 @@ Deno.serve(async (request) => {
     .select("role").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
 
+  const ageReview = await userClient.rpc("my_age_review_status");
+  if (ageReview.error || !["adult_review_recorded", "guardian_review_recorded"].includes(ageReview.data)) {
+    return reply({ error: "Verified age or guardian eligibility required" }, 403);
+  }
+
   const { data: ptAssignment, error: ptAssignmentError } = await userClient.from("pt_assignments")
     .select("id")
     .eq("member_id", authData.user.id)
