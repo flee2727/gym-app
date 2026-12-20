@@ -131,7 +131,7 @@ class _SessionGateState extends State<_SessionGate> {
 
   void _retry() => setState(() {
     _profile = _loadProfile();
-
+    _onboarding = null;
   });
 
   @override
