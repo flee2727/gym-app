@@ -36,5 +36,13 @@ alter table public.retention_review_runs enable row level security;
 revoke all on public.retention_review_runs from public,anon,authenticated;
 create function public.preview_retention_candidates() returns void language sql security definer set search_path='' as $$ insert into public.retention_review_runs(candidate_counts) select jsonb_build_object('inactive_devices',(select count(*) from public.push_devices where updated_at<now()-interval '30 days'),'old_notifications',(select count(*) from public.notification_outbox where scheduled_at<now()-interval '90 days'),'old_audit_records',(select count(*) from public.audit_log where created_at<now()-interval '12 months')); $$;
 revoke all on function public.preview_retention_candidates() from public,anon,authenticated;
-select cron.schedule('h2h-retention-preview','0 3 1 * *','select public.preview_retention_candidates()');
+do $cron$
+begin
+  if exists(select 1 from pg_extension where extname='pg_cron') and to_regclass('cron.job') is not null then
+    perform cron.schedule('h2h-retention-preview','0 3 1 * *','select public.preview_retention_candidates()');
+  else
+    raise notice 'pg_cron is not enabled; retention preview scheduling was skipped.';
+  end if;
+end
+$cron$;
 commit;
