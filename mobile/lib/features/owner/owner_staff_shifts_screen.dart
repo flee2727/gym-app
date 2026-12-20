@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class OwnerStaffShiftsScreen extends StatefulWidget {
  const OwnerStaffShiftsScreen({super.key});
@@ -39,25 +40,28 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
  @override
  Widget build(BuildContext context) {
    return Scaffold(
-     appBar: AppBar(
-       title: const Text('Personel vardiya ve izinleri'),
-       actions: [
-         IconButton(
-           onPressed: () => setState(_load),
-           icon: const Icon(Icons.refresh),
-         ),
-       ],
+     appBar: mix4AppBar(
+       title: 'Vardiya ve izinler',
+       eyebrow: 'SALON SAHİBİ',
+       icon: Icons.event_available_outlined,
+       actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
      ),
      floatingActionButton: FloatingActionButton.extended(
        onPressed: _addShift,
-       icon: const Icon(Icons.add),
+       icon: const Icon(Icons.add_rounded),
        label: const Text('Vardiya ekle'),
      ),
      body: ListView(
-       padding: const EdgeInsets.all(16),
+       padding: const EdgeInsets.fromLTRB(18, 12, 18, 90),
        children: [
-         Text('Vardiya takvimi ve geçmişi',
-             style: Theme.of(context).textTheme.titleLarge),
+         const Mix4PageHeader(
+           eyebrow: 'PERSONEL PLANI',
+           title: 'Vardiyalar',
+           subtitle: 'Vardiya takvimini ve izin kararlarını yönet.',
+         ),
+         const SizedBox(height: 18),
+         const Mix4SectionTitle(title: 'Vardiya takvimi ve geçmişi'),
+         const SizedBox(height: 8),
          FutureBuilder<List<Map<String, dynamic>>>(
            future: _shifts,
            builder: (context, snapshot) {
@@ -65,17 +69,17 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
                return const LinearProgressIndicator();
              }
              if (snapshot.hasError) {
-               return const ListTile(title: Text('Vardiyalar yüklenemedi.'));
+               return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Vardiyalar yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
              }
              final rows = snapshot.data ?? [];
              if (rows.isEmpty) {
-               return const ListTile(title: Text('Henüz vardiya kaydı yok.'));
+               return const Mix4EmptyState(icon: Icons.schedule_rounded, title: 'Henüz vardiya yok', message: 'Sağ alttaki butondan ilk vardiyayı ekle.');
              }
              return Column(
                children: rows.map((row) {
                  final profile = row['profiles'] as Map?;
                  return ListTile(
-                   leading: const Icon(Icons.schedule),
+                   leading: const Mix4IconBadge(icon: Icons.schedule_rounded),
                    title: Text(profile?['full_name']?.toString() ?? 'Personel'),
                    subtitle: Text(
                      '${_fmt(row['starts_at'])} – ${_fmt(row['ends_at'])}',
@@ -85,19 +89,12 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
              );
            },
          ),
-         const Divider(),
+         const SizedBox(height: 22),
          Row(
            mainAxisAlignment: MainAxisAlignment.spaceBetween,
            children: [
-             Expanded(
-               child: Text('İzin kayıtları ve karar geçmişi',
-                   style: Theme.of(context).textTheme.titleLarge),
-             ),
-             TextButton.icon(
-               onPressed: _addLeave,
-               icon: const Icon(Icons.add),
-               label: const Text('İzin ekle'),
-             ),
+             const Expanded(child: Mix4SectionTitle(title: 'İzin kayıtları')),
+             TextButton.icon(onPressed: _addLeave, icon: const Icon(Icons.add_rounded), label: const Text('İzin ekle')),
            ],
          ),
          FutureBuilder<List<Map<String, dynamic>>>(
@@ -107,11 +104,11 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
                return const LinearProgressIndicator();
              }
              if (snapshot.hasError) {
-               return const ListTile(title: Text('İzin kayıtları yüklenemedi.'));
+               return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'İzin kayıtları yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
              }
              final rows = snapshot.data ?? [];
              if (rows.isEmpty) {
-               return const ListTile(title: Text('İzin kaydı yok.'));
+               return const Mix4EmptyState(icon: Icons.beach_access_outlined, title: 'İzin kaydı yok', message: 'Personel izin talepleri burada listelenecek.');
              }
              return Column(
                children: rows.map((row) {

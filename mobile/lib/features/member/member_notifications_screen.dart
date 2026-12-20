@@ -4,6 +4,9 @@ import '../../core/services/firebase_startup.dart';
 import '../../core/services/push_device_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/mix4_ui.dart';
+
 class NotificationInboxScreen extends StatefulWidget {
   const NotificationInboxScreen({super.key});
 
@@ -79,15 +82,13 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Bildirimler'),
+    appBar: mix4AppBar(
+      title: 'Bildirimler',
+      eyebrow: 'H2H FITNESS',
+      icon: Icons.notifications_none_rounded,
       actions: [
-        IconButton(tooltip: 'Bildirim ayarları', onPressed: _permissions, icon: const Icon(Icons.settings)),
-        IconButton(
-          tooltip: 'Yenile',
-          onPressed: () => setState(_load),
-          icon: const Icon(Icons.refresh),
-        ),
+        IconButton(tooltip: 'Bildirim ayarları', onPressed: _permissions, icon: const Icon(Icons.settings_outlined)),
+        IconButton(tooltip: 'Yenile', onPressed: () => setState(_load), icon: const Icon(Icons.refresh_rounded)),
       ],
     ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -97,19 +98,27 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const Center(child: Text('Bildirimler yüklenemedi. Stage 11 ve 17 migration durumunu kontrol edin.'));
+          return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Bildirimler yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
         }
         final rows = snapshot.data ?? [];
         if (rows.isEmpty) {
-          return const Center(child: Text('Henüz bildirimin bulunmuyor.'));
+          return const Mix4EmptyState(icon: Icons.notifications_none_rounded, title: 'Henüz bildirim yok', message: 'Yeni bildirimler geldiğinde burada görünecek.');
         }
         final unread = rows.where((row) => row['read_at'] == null).length;
         return Column(children: [
-          Padding(padding: const EdgeInsets.all(12), child: Text('$unread okunmamış bildirim (son 100 kayıt)')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+            child: Mix4PageHeader(
+              eyebrow: 'SON 100 KAYIT',
+              title: 'Bildirimler',
+              subtitle: 'Okunmamış bildirimleri takip et ve tek dokunuşla okundu işaretle.',
+              trailing: Mix4Badge(label: '$unread YENİ'),
+            ),
+          ),
           Expanded(child: RefreshIndicator(
           onRefresh: () async => setState(_load),
           child: ListView.separated(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
             itemCount: rows.length,
             separatorBuilder: (_, __) => const SizedBox(height: 6),
             itemBuilder: (context, index) {
@@ -118,9 +127,9 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
               final id = row['id'] as String;
               return Card(
                 child: ListTile(
-                  leading: Icon(
-                    read ? Icons.notifications_none : Icons.notifications_active,
-                    color: read ? null : Theme.of(context).colorScheme.secondary,
+                  leading: Mix4IconBadge(
+                    icon: read ? Icons.notifications_none_rounded : Icons.notifications_active_rounded,
+                    color: read ? AppTheme.muted : AppTheme.lime,
                   ),
                   title: Text(
                     row['title'] as String? ?? 'Bildirim',

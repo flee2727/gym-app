@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class PtProgramEditorScreen extends StatefulWidget {
   const PtProgramEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -116,16 +117,27 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('${widget.memberName} • Kişisel program')),
+    appBar: mix4AppBar(
+      title: 'Kişisel program',
+      eyebrow: widget.memberName,
+      icon: Icons.fitness_center_rounded,
+    ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _exercises,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Egzersiz kataloğu yüklenemedi.'));
+        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Egzersiz kataloğu yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
         final exercises = snapshot.data ?? [];
-        return ListView(padding: const EdgeInsets.all(16), children: [
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          Mix4PageHeader(
+            eyebrow: 'PT · PROGRAM',
+            title: 'Yeni program',
+            subtitle: 'Program yalnızca bu danışana atanır. Günleri ve egzersizleri birlikte planla.',
+            trailing: Mix4Badge(label: '${_days.length} GÜN'),
+          ),
+          const SizedBox(height: 16),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Program sadece bu danışana atanır', style: Theme.of(context).textTheme.titleMedium),
+            const Mix4SectionTitle(title: 'Program bilgisi'),
             const SizedBox(height: 8),
             TextField(controller: _name, decoration: const InputDecoration(labelText: 'Program adı', border: OutlineInputBorder())),
             const SizedBox(height: 8),

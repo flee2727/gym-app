@@ -2,7 +2,7 @@ name: H2HFİTNESS CI and Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, design/mix4]
   pull_request:
     branches: [main, master]
   workflow_dispatch:

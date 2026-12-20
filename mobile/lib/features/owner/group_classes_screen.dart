@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class GroupClassesScreen extends StatefulWidget {
   const GroupClassesScreen({super.key});
@@ -72,17 +73,31 @@ class _GroupClassesScreenState extends State<GroupClassesScreen> {
   }
   void _message(String value) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Grup dersleri'), actions: [IconButton(onPressed: _saving ? null : () => setState(_load), icon: const Icon(Icons.refresh))]),
-    floatingActionButton: FloatingActionButton.extended(onPressed: _saving ? null : () => _edit(), icon: const Icon(Icons.add), label: const Text('Yeni ders')),
+    appBar: mix4AppBar(
+      title: 'Grup dersleri',
+      eyebrow: 'SALON SAHİBİ',
+      icon: Icons.event_rounded,
+      actions: [IconButton(onPressed: _saving ? null : () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
+    ),
+    floatingActionButton: FloatingActionButton.extended(onPressed: _saving ? null : () => _edit(), icon: const Icon(Icons.add_rounded), label: const Text('Yeni ders')),
     body: FutureBuilder<List<Map<String,dynamic>>>(future: _future, builder: (context,snapshot) {
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (snapshot.hasError) return const Center(child: Text('Grup dersleri yüklenemedi.'));
+      if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Dersler yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
       final rows = snapshot.data ?? [];
-      if (rows.isEmpty) return const Center(child: Text('Henüz grup dersi eklenmemiş.'));
-      return ListView.separated(padding: const EdgeInsets.fromLTRB(18,16,18,88), itemCount: rows.length, separatorBuilder: (_,__) => const SizedBox(height: 8), itemBuilder: (context,index) {
-        final row = rows[index];
+      if (rows.isEmpty) return const Mix4EmptyState(icon: Icons.event_rounded, title: 'Henüz ders yok', message: 'Sağ alttaki butondan ilk grup dersini oluştur.');
+      return ListView.separated(padding: const EdgeInsets.fromLTRB(18,12,18,88), itemCount: rows.length + 1, separatorBuilder: (_,__) => const SizedBox(height: 8), itemBuilder: (context,index) {
+        if (index == 0) return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Mix4PageHeader(
+            eyebrow: 'SALON SAHİBİ · DERSLER',
+            title: 'Grup dersleri',
+            subtitle: 'Ders oluştur, kontenjanı yönet ve yayın durumunu değiştir.',
+            trailing: Mix4Badge(label: '${rows.length} DERS'),
+          ),
+        );
+        final row = rows[index - 1];
         return Card(child: ListTile(
-          leading: CircleAvatar(backgroundColor:const Color(0x22A6FF00),child:Icon(row['active'] == true ? Icons.groups : Icons.event_busy,color:const Color(0xFFA6FF00))),
+          leading: Mix4IconBadge(icon: row['active'] == true ? Icons.groups_rounded : Icons.event_busy_rounded),
           title: Text(row['title'] as String? ?? 'Grup dersi'),
           subtitle: Text('${_date(DateTime.tryParse(row['starts_at']?.toString() ?? '')?.toLocal() ?? DateTime.now())} • ${row['capacity']} kişi • ${row['active'] == true ? 'Yayında' : 'Pasif'}${(row['description'] as String?)?.isNotEmpty == true ? '\n${row['description']}' : ''}'),
           isThreeLine: true,

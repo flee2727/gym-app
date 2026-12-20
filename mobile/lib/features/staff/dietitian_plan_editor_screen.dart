@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class DietitianPlanEditorScreen extends StatefulWidget {
   const DietitianPlanEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -70,14 +71,20 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('${widget.memberName} • Beslenme planı')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Bu plan yalnızca seçilen danışana atanır.'),
-      const SizedBox(height: 8),
+    appBar: mix4AppBar(title: 'Beslenme planı', eyebrow: widget.memberName, icon: Icons.restaurant_menu_rounded),
+    body: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+      const Mix4PageHeader(
+        eyebrow: 'DİYETİSYEN',
+        title: 'Yeni plan',
+        subtitle: 'Bu plan yalnızca seçilen danışana atanır. Öğünleri ekleyip planı gönder.',
+      ),
+      const SizedBox(height: 18),
       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Plan adı', border: OutlineInputBorder())),
       const SizedBox(height: 8),
       TextField(controller: _notes, maxLines: 3, decoration: const InputDecoration(labelText: 'Genel diyetisyen notu', border: OutlineInputBorder())),
-      const SizedBox(height: 16), Text('Öğünler', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 18),
+      const Mix4SectionTitle(title: 'Öğünler'),
+      const SizedBox(height: 8),
       ..._items.asMap().entries.map((entry) { final item = entry.value; final labels = {'breakfast':'Kahvaltı','lunch':'Öğle','dinner':'Akşam','snack':'Ara öğün'}; return Card(child: ListTile(leading: const Icon(Icons.restaurant_menu), title: Text('${labels[item.type]} • ${item.title}'), subtitle: Text('${item.description}\n${item.calories == null ? '' : '${item.calories} kcal'}'), isThreeLine: true, trailing: IconButton(onPressed: () => setState(() => _items.removeAt(entry.key)), icon: const Icon(Icons.delete_outline)))); }),
       OutlinedButton.icon(onPressed: _addMeal, icon: const Icon(Icons.add), label: const Text('Öğün ekle')),
       const SizedBox(height: 12),

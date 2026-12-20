@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class PtAppointmentsScreen extends StatefulWidget {
   const PtAppointmentsScreen({super.key});
@@ -35,17 +36,28 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Birebir PT randevuları'), actions: [
-      IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
-    ]),
+    appBar: mix4AppBar(
+      title: 'PT randevuları',
+      eyebrow: 'BİREBİR SEANS',
+      icon: Icons.event_available_rounded,
+      actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
+    ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _appointments,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Randevular yüklenemedi.'));
+        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Randevular yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
         final rows = snapshot.data ?? [];
-        if (rows.isEmpty) return const Center(child: Text('Henüz randevu talebi yok.'));
-        return ListView(padding: const EdgeInsets.all(16), children: rows.map((row) {
+        if (rows.isEmpty) return const Mix4EmptyState(icon: Icons.event_available_rounded, title: 'Henüz randevu yok', message: 'Üyelerden gelen birebir PT talepleri burada görünecek.');
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          Mix4PageHeader(
+            eyebrow: 'PT PANELİ',
+            title: 'Randevular',
+            subtitle: 'Talepleri onayla, reddet veya tamamlandı olarak işaretle.',
+            trailing: Mix4Badge(label: '${rows.length} TALEP'),
+          ),
+          const SizedBox(height: 18),
+          ...rows.map((row) {
           final member = row['profiles'] as Map? ?? {};
           final status = row['status'] as String? ?? 'pending';
           return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -63,7 +75,8 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
               if (status == 'confirmed') FilledButton.tonal(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'completed'), child: const Text('Tamamlandı')),
             ]),
           ])));
-        }).toList());
+        }),
+        ]);
       },
     ),
   );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class OperationsReportsScreen extends StatefulWidget {
   const OperationsReportsScreen({super.key});
@@ -25,12 +26,25 @@ class _OperationsReportsScreenState extends State<OperationsReportsScreen>{
     final selected=await showDatePicker(context:context,initialDate:day,firstDate:DateTime.now().subtract(const Duration(days:365)),lastDate:DateTime.now());
     if(selected!=null){setState(()=>day=selected);setState(_load);}
   }
-  Widget _metric(String title,dynamic value,IconData icon)=>Expanded(child:Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[Icon(icon),const SizedBox(height:6),Text('${value??0}',style:Theme.of(context).textTheme.headlineSmall),Text(title,textAlign:TextAlign.center)]))));
+  Widget _metric(String title,dynamic value,IconData icon)=>Expanded(child:SizedBox(height:116,child:Mix4StatCard(label:title,value:'${value??0}',icon:icon)));
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Günlük operasyon raporları'),actions:[IconButton(onPressed:_pickDay,icon:const Icon(Icons.calendar_month)),IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh))]),
-    body:ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:ListTile(leading:const Icon(Icons.today),title:Text('Seçilen gün: ${_date(day)}'),subtitle:const Text('Günlük giriş/çıkış ve grup dersi özeti'),onTap:_pickDay)),
-      Text('Resepsiyon',style:Theme.of(context).textTheme.titleLarge),
+    appBar:mix4AppBar(
+      title: 'Günlük raporlar',
+      eyebrow: 'OPERASYON',
+      icon: Icons.analytics_outlined,
+      actions:[IconButton(onPressed:_pickDay,icon:const Icon(Icons.calendar_month_rounded)),IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh_rounded))],
+    ),
+    body:ListView(padding:const EdgeInsets.fromLTRB(18,12,18,28),children:[
+      Mix4PageHeader(
+        eyebrow: 'GÜNLÜK ÖZET',
+        title: 'Raporlar',
+        subtitle: 'Giriş, çıkış ve grup dersi katılımını tek bakışta gör.',
+        trailing: Mix4Badge(label: _date(day)),
+      ),
+      const SizedBox(height: 16),
+      Card(child:ListTile(leading:const Icon(Icons.today_rounded),title:Text('Seçilen gün: ${_date(day)}'),subtitle:const Text('Günlük giriş/çıkış ve grup dersi özeti'),onTap:_pickDay)),
+      const SizedBox(height: 18),
+      const Mix4SectionTitle(title: 'Resepsiyon'),
       FutureBuilder<Map<String,dynamic>>(future:daily,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Günlük rapor alınamadı. Stage 11 migration ve yetkileri kontrol edin.'));
@@ -42,8 +56,8 @@ class _OperationsReportsScreenState extends State<OperationsReportsScreen>{
           _metric('Şu an içeride',r['currently_inside'],Icons.groups),
         ]);
       }),
-      const Divider(height:32),
-      Text('Grup dersleri katılımı',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
+      const SizedBox(height: 22),
+      const Mix4SectionTitle(title: 'Grup dersleri katılımı'),
       FutureBuilder<List<Map<String,dynamic>>>(future:classes,builder:(c,s){
         if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
         if(s.hasError)return const ListTile(title:Text('Grup dersi raporu alınamadı.'));

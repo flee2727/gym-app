@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class DietitianPlanHistoryScreen extends StatefulWidget {
   const DietitianPlanHistoryScreen({super.key, required this.memberId, required this.memberName});
@@ -17,15 +18,25 @@ class _DietitianPlanHistoryScreenState extends State<DietitianPlanHistoryScreen>
   }
   String _date(Object? value){final d=DateTime.tryParse(value as String? ?? '')?.toLocal();return d==null?'Tarih yok':'${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}.${d.year}';}
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text('${widget.memberName} • Plan geçmişi'),actions:[IconButton(onPressed:()=>setState(()=>_history=_load()),icon:const Icon(Icons.refresh))]),
+    appBar: mix4AppBar(
+      title: 'Plan geçmişi',
+      eyebrow: widget.memberName,
+      icon: Icons.history_rounded,
+      actions: [IconButton(onPressed:()=>setState(()=>_history=_load()),icon:const Icon(Icons.refresh_rounded))],
+    ),
     body:FutureBuilder<List<Map<String,dynamic>>>(future:_history,builder:(context,s){
       if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
-      if(s.hasError)return const Center(child:Text('Plan geçmişi yüklenemedi.'));
+      if(s.hasError)return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Plan geçmişi yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
       final rows=s.data??[];
-      if(rows.isEmpty)return const Center(child:Text('Henüz beslenme planı geçmişi yok.'));
-      return ListView(padding:const EdgeInsets.all(16),children:[
-        Text('Plan sürümleri',style:Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height:8),
+      if(rows.isEmpty)return const Mix4EmptyState(icon: Icons.history_rounded, title: 'Henüz plan geçmişi yok', message: 'Bu danışana ait oluşturulmuş bir beslenme planı bulunmuyor.');
+      return ListView(padding:const EdgeInsets.fromLTRB(18,12,18,28),children:[
+        Mix4PageHeader(
+          eyebrow: 'DİYETİSYEN',
+          title: 'Plan sürümleri',
+          subtitle: '${widget.memberName} için oluşturulmuş planların geçmişi.',
+          trailing: Mix4Badge(label: '${rows.length} PLAN'),
+        ),
+        const SizedBox(height:18),
         ...rows.map((p){
           final items=List<Map<String,dynamic>>.from(p['nutrition_plan_items']??[]);
           return Card(child:ExpansionTile(

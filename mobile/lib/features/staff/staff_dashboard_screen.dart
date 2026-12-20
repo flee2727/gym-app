@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 import '../../core/theme/app_theme.dart';
 import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
@@ -98,31 +99,31 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Row(children: [const Icon(Icons.bolt, color: AppTheme.lime), const SizedBox(width: 8), Text(_isPt ? 'H2H ANTRENÖR' : 'H2H DİYETİSYEN', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5))]),
+    appBar: mix4AppBar(
+      title: _isPt ? 'Antrenör' : 'Diyetisyen',
+      eyebrow: 'H2H PERSONEL',
+      icon: _isPt ? Icons.fitness_center_rounded : Icons.restaurant_menu_rounded,
       actions: [
-        IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_outlined)),
-        IconButton(tooltip: 'Üyelere açık çalışma saatlerim', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())), icon: const Icon(Icons.schedule)),
-        if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available)),
-        IconButton(
-        tooltip: 'Çıkış yap',
-        onPressed: () => AuthRepository(Supabase.instance.client).signOut(),
-        icon: const Icon(Icons.logout),
-      )],
+        IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_none_rounded)),
+        IconButton(tooltip: 'Üyelere açık çalışma saatlerim', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())), icon: const Icon(Icons.schedule_rounded)),
+        if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available_rounded)),
+        IconButton(tooltip: 'Çıkış yap', onPressed: () => AuthRepository(Supabase.instance.client).signOut(), icon: const Icon(Icons.logout_rounded)),
+      ],
     ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _students,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Öğrenci listesi yüklenemedi. Atamaları kontrol et.'));
+        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Danışanlar yüklenemedi', message: 'Atamaları ve bağlantını kontrol edip yeniden dene.');
         final students = snapshot.data ?? [];
-        if (students.isEmpty) return const Center(child: Text('Henüz sana atanmış öğrenci yok.'));
-        return ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 28), children: [
-          const Text('PROFESYONEL PANEL', style: TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w800, letterSpacing: 1.6, fontSize: 11)),
-          const SizedBox(height: 6),
-          Text(_isPt ? 'Öğrencilerim' : 'Danışanlarım', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 5),
-          Text('${students.length} aktif danışan', style: const TextStyle(color: AppTheme.muted)),
+        if (students.isEmpty) return const Mix4EmptyState(icon: Icons.people_outline_rounded, title: 'Henüz danışan yok', message: 'Salon sahibi sana üye atadığında burada görünecek.');
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          Mix4PageHeader(
+            eyebrow: _isPt ? 'PT PANELİ' : 'DİYETİSYEN PANELİ',
+            title: _isPt ? 'Öğrencilerim' : 'Danışanlarım',
+            subtitle: _isPt ? 'Program, gelişim ve antrenman kayıtlarını tek yerden yönet.' : 'Beslenme planlarını ve öğün kayıtlarını tek yerden yönet.',
+            trailing: Mix4Badge(label: '${students.length} AKTİF'),
+          ),
           const SizedBox(height: 18),
           if (_isPt) ...[
             Card(child: Padding(

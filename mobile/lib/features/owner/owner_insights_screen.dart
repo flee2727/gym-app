@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 import '../../core/utils/membership_selection.dart';
 
@@ -60,14 +61,17 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Üye takibi'), actions: [
-      IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
-    ]),
+    appBar: mix4AppBar(
+      title: 'Üye takibi',
+      eyebrow: 'SALON SAHİBİ',
+      icon: Icons.insights_rounded,
+      actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
+    ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Üye takip verileri yüklenemedi.'));
+        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Takip verileri yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
         final rows = snapshot.data ?? [];
         final now = DateTime.now();
         final expired = <Map<String, dynamic>>[];
@@ -85,13 +89,9 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
           final visit = DateTime.tryParse(row['last_checkin']?.toString() ?? '');
           if (visit == null || now.difference(visit).inDays >= 14) inactive.add(row);
         }
-        Widget metric(String title, int count, IconData icon) => Expanded(child: Card(
-          child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-            Icon(icon), const SizedBox(height: 6),
-            Text('$count', style: Theme.of(context).textTheme.headlineSmall),
-            Text(title, textAlign: TextAlign.center),
-          ])),
-        ));
+        Widget metric(String title, int count, IconData icon) => Expanded(
+          child: SizedBox(height: 116, child: Mix4StatCard(label: title, value: '$count', icon: icon)),
+        );
         Widget section(String title, List<Map<String, dynamic>> members, String empty) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -105,11 +105,20 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             )),
           ],
         );
-        return ListView(padding: const EdgeInsets.all(16), children: [
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          Mix4PageHeader(
+            eyebrow: 'ÜYE SAĞLIĞI',
+            title: 'Takip',
+            subtitle: 'Üyelik süresi ve salon ziyaretlerine göre riskli üyeleri gör.',
+            trailing: Mix4Badge(label: '${rows.length} ÜYE'),
+          ),
+          const SizedBox(height: 16),
           Row(children: [
-            metric('Süresi dolan / üyeliği olmayan', expired.length, Icons.event_busy),
-            metric('7 gün içinde bitecek', ending.length, Icons.warning_amber),
-            metric('14+ gündür gelmeyen', inactive.length, Icons.person_off),
+            metric('Süresi dolan', expired.length, Icons.event_busy_rounded),
+            const SizedBox(width: 8),
+            metric('7 gün içinde', ending.length, Icons.warning_amber_rounded),
+            const SizedBox(width: 8),
+            metric('14+ gün gelmeyen', inactive.length, Icons.person_off_rounded),
           ]),
           section('Üyeliği bitmek üzere', ending, 'Yakında bitecek üyelik yok.'),
           section('Üyeliği sona eren / olmayan', expired, 'Bu grupta üye yok.'),

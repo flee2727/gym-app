@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class OwnerMembershipScreen extends StatefulWidget {
   const OwnerMembershipScreen({super.key});
@@ -175,33 +176,41 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Üyelik ve paket yönetimi'),
-      actions: [IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh))],
+    appBar: mix4AppBar(
+      title: 'Üyelik',
+      eyebrow: 'SALON SAHİBİ',
+      icon: Icons.card_membership_rounded,
+      actions: [IconButton(onPressed: () => setState(_refresh), icon: const Icon(Icons.refresh_rounded))],
     ),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
+    body: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+      const Mix4PageHeader(
+        eyebrow: 'ÜYELİK YÖNETİMİ',
+        title: 'Paketler',
+        subtitle: 'Paket oluştur, üyeye tanımla ve aktif üyelikleri yönet.',
+      ),
+      const SizedBox(height: 16),
       FilledButton.icon(
         onPressed: _busy ? null : _assignMembership,
-        icon: const Icon(Icons.card_membership),
+        icon: const Icon(Icons.card_membership_rounded),
         label: const Text('Üyeye paket tanımla'),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: _busy ? null : _createPackage,
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Yeni paket oluştur'),
       ),
-      const Divider(height: 32),
-      Text('Paketler', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 22),
+      const Mix4SectionTitle(title: 'Paketler'),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _packages,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-          if (snapshot.hasError) return const ListTile(title: Text('Paketler yüklenemedi.'));
+          if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Paketler yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
           final rows = snapshot.data ?? [];
-          if (rows.isEmpty) return const ListTile(title: Text('Henüz paket oluşturulmadı.'));
+          if (rows.isEmpty) return const Mix4EmptyState(icon: Icons.loyalty_outlined, title: 'Henüz paket yok', message: 'Yeni paket oluşturarak başla.');
           return Column(children: rows.map((p) => Card(child: ListTile(
-            leading: const Icon(Icons.loyalty),
+            leading: const Mix4IconBadge(icon: Icons.loyalty_rounded),
             title: Text(p['name'] as String),
             subtitle: Text('${p['duration_days']} gün • ${p['price']} ₺'),
             trailing: Switch(
@@ -211,15 +220,15 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
           ))).toList());
         },
       ),
-      const Divider(height: 32),
-      Text('Aktif üyelikler', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 22),
+      const Mix4SectionTitle(title: 'Aktif üyelikler'),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _activeMemberships,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-          if (snapshot.hasError) return const ListTile(title: Text('Aktif üyelikler yüklenemedi.'));
+          if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Aktif üyelikler yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
           final rows = snapshot.data ?? [];
-          if (rows.isEmpty) return const ListTile(title: Text('Aktif üyelik bulunamadı.'));
+          if (rows.isEmpty) return const Mix4EmptyState(icon: Icons.card_membership_rounded, title: 'Aktif üyelik yok', message: 'Üyeye paket tanımladığında burada görünecek.');
           return Column(children: rows.map((m) {
             final profile = m['profiles'] as Map? ?? {};
             final pack = m['membership_packages'] as Map? ?? {};
@@ -233,15 +242,15 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
           }).toList());
         },
       ),
-      const Divider(height: 32),
-      Text('Üye listesi', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 22),
+      const Mix4SectionTitle(title: 'Üye listesi'),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _members,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
           final rows = snapshot.data ?? [];
           return Column(children: rows.map((m) => ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
+            leading: const Mix4IconBadge(icon: Icons.person_outline_rounded),
             title: Text(m['full_name'] as String? ?? 'Üye'),
             subtitle: Text(m['phone'] as String? ?? 'Telefon yok'),
           )).toList());
