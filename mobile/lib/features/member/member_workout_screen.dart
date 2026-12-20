@@ -92,7 +92,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                           onTap: () => Navigator.of(context)
                               .push(MaterialPageRoute<void>(
                             builder: (_) =>
-                                _WorkoutProgramScreen(program: program),
+                                WorkoutProgramScreen(program: program),
                           )),
                         ),
                       ),
@@ -101,16 +101,19 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       );
 }
 
-class _WorkoutProgramScreen extends StatefulWidget {
-  const _WorkoutProgramScreen({required this.program});
+class WorkoutProgramScreen extends StatefulWidget {
+  const WorkoutProgramScreen({super.key, required this.program, this.loadSets, this.saveSet});
+
+  final Future<Map<String, int>> Function()? loadSets;
+  final Future<void> Function(Map<String, dynamic> item, int reps, double weight)? saveSet;
 
   final Map<String, dynamic> program;
 
   @override
-  State<_WorkoutProgramScreen> createState() => _WorkoutProgramScreenState();
+  State<WorkoutProgramScreen> createState() => _WorkoutProgramScreenState();
 }
 
-class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
+class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
   bool _saving = false;
   late Future<Map<String, int>> _todaySets;
 
@@ -121,6 +124,7 @@ class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
   }
 
   Future<Map<String, int>> _loadTodaySets() async {
+    if (widget.loadSets != null) return widget.loadSets!();
     final client = Supabase.instance.client;
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
@@ -184,25 +188,29 @@ class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
     if (ok == true && mounted) {
       setState(() => _saving = true);
       try {
-        final client = Supabase.instance.client;
-        final uid = client.auth.currentUser!.id;
-        final existing = await client
-            .from('workout_logs')
-            .select('set_number')
-            .eq('member_id', uid)
-            .eq('workout_item_id', item['id'])
-            .order('set_number', ascending: false)
-            .limit(1);
-        final next =
-            existing.isEmpty ? 1 : (existing.first['set_number'] as int) + 1;
-        await client.from('workout_logs').insert({
-          'member_id': uid,
-          'workout_item_id': item['id'],
-          'exercise_id': item['exercise_id'],
-          'set_number': next,
-          'reps': int.parse(reps.text),
-          'weight': double.parse(weight.text.replaceAll(',', '.'))
-        });
+        if (widget.saveSet != null) {
+          await widget.saveSet!(item, int.parse(reps.text), double.parse(weight.text.replaceAll(',', '.')));
+        } else {
+          final client = Supabase.instance.client;
+          final uid = client.auth.currentUser!.id;
+          final existing = await client
+              .from('workout_logs')
+              .select('set_number')
+              .eq('member_id', uid)
+              .eq('workout_item_id', item['id'])
+              .order('set_number', ascending: false)
+              .limit(1);
+          final next =
+              existing.isEmpty ? 1 : (existing.first['set_number'] as int) + 1;
+          await client.from('workout_logs').insert({
+            'member_id': uid,
+            'workout_item_id': item['id'],
+            'exercise_id': item['exercise_id'],
+            'set_number': next,
+            'reps': int.parse(reps.text),
+            'weight': double.parse(weight.text.replaceAll(',', '.'))
+          });
+        }
         if (mounted) {
           setState(() => _todaySets = _loadTodaySets());
           ScaffoldMessenger.of(context)

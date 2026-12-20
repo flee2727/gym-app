@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_app/features/member/member_workout_screen.dart';
+import 'package:gym_app/features/owner/owner_ai_assistant_screen.dart';
+import 'package:gym_app/features/owner/owner_dashboard_screen.dart';
+
+final program = <String, dynamic>{
+  'name': 'Plan', 'active': true,
+  'days': [
+    {'day_number': 1, 'title': 'Göğüs', 'workout_items': [
+      {'id': 'item', 'exercise_id': 'exercise', 'target_sets': 3,
+       'target_reps': 10, 'exercises': {'name': 'Bench press'}},
+    ]},
+  ],
+};
+
+void main() {
+  for (final width in [320.0, 360.0]) {
+    for (final scale in [1.0, 1.5]) {
+      testWidgets('workout at $width and scale $scale', (tester) async {
+        tester.view.physicalSize = Size(width, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: WorkoutProgramScreen(program: program, loadSets: () async => {},
+            saveSet: (_, __, ___) async {}),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('Bench press'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+      testWidgets('owner assistant keeps state at $width and scale $scale', (tester) async {
+        tester.view.physicalSize = Size(width, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+          home: OwnerDashboardScreen(loadMembers: () async => [], loadOccupancy: () async => 0,
+            pages: [for (var i = 0; i < 4; i++) Center(child: Text('Sayfa $i')),
+              OwnerAiAssistantScreen(reply: (_) async => 'Yanıt hazır')]),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('Asistan'), findsOneWidget);
+        await tester.tap(find.text('Asistan'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Merhaba');
+        await tester.tap(find.byIcon(Icons.send_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Yanıt hazır'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'Taslak mesaj');
+        await tester.tap(find.text('Genel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Yanıt hazır'), findsNothing);
+        await tester.tap(find.text('Asistan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Yanıt hazır'), findsOneWidget);
+        expect(find.text('Taslak mesaj'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('sets are shown only after success and restored after reopening', (tester) async {
+    var count = 0;
+    var fail = true;
+    Widget screen() => MaterialApp(home: WorkoutProgramScreen(
+      program: program,
+      loadSets: () async => count == 0 ? {} : {'item': count},
+      saveSet: (_, __, ___) async { if (fail) throw StateError('failed'); count++; },
+    ));
+    Future<void> save() async {
+      await tester.tap(find.byTooltip('Set kaydet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+    }
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    await save();
+    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(count, 0);
+    fail = false;
+    await save();
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.textContaining('Bugün 1 set'), findsOneWidget);
+    await save();
+    expect(find.textContaining('Bugün 2 set'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.textContaining('Bugün 2 set'), findsOneWidget);
+  });
+}

@@ -11,7 +11,10 @@ import '../member/member_notifications_screen.dart';
 import 'owner_operations_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
-  const OwnerDashboardScreen({super.key});
+  const OwnerDashboardScreen({super.key, this.loadMembers, this.loadOccupancy, this.pages});
+  final Future<List<Map<String, dynamic>>> Function()? loadMembers;
+  final Future<int?> Function()? loadOccupancy;
+  final List<Widget>? pages;
   @override
   State<OwnerDashboardScreen> createState() => _OwnerDashboardScreenState();
 }
@@ -39,8 +42,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _members = _loadMembers();
-    _occupancy = _loadOccupancy();
+    _members = widget.loadMembers?.call() ?? _loadMembers();
+    _occupancy = widget.loadOccupancy?.call() ?? _loadOccupancy();
   }
 
   Future<List<Map<String, dynamic>>> _loadMembers() async {
@@ -85,7 +88,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = <Widget>[
+    final pages = widget.pages ?? <Widget>[
       _buildOverview(context),
       const OwnerOperationsScreen(),
       const OwnerStaffCalendarScreen(),

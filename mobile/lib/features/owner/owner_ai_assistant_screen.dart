@@ -4,14 +4,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 
 class OwnerAiAssistantScreen extends StatefulWidget {
-  const OwnerAiAssistantScreen({super.key});
+  const OwnerAiAssistantScreen({super.key, this.reply});
+
+  final Future<String> Function(String message)? reply;
 
   @override
   State<OwnerAiAssistantScreen> createState() => _OwnerAiAssistantScreenState();
 }
 
 class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
-  final _client = Supabase.instance.client;
   final _message = TextEditingController();
   final List<Map<String, String>> _conversation = [];
   bool _busy = false;
@@ -36,20 +37,25 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
       _message.clear();
     });
     try {
-      final response = await _client.functions.invoke(
-        'owner-assistant',
-        body: {'message': prompt},
-      );
-      final data = response.data;
-      if (response.status != 200 || data is! Map || data['answer'] is! String) {
-        throw StateError(data is Map
-            ? (data['error']?.toString() ?? 'Asistan şu anda kullanılamıyor.')
-            : 'Asistan şu anda kullanılamıyor.');
+      final String answer;
+      if (widget.reply != null) {
+        answer = await widget.reply!(prompt);
+      } else {
+        final response = await Supabase.instance.client.functions.invoke(
+          'owner-assistant', body: {'message': prompt},
+        );
+        final data = response.data;
+        if (response.status != 200 || data is! Map || data['answer'] is! String) {
+          throw StateError(data is Map
+              ? (data['error']?.toString() ?? 'Asistan şu anda kullanılamıyor.')
+              : 'Asistan şu anda kullanılamıyor.');
+        }
+        answer = data['answer'] as String;
       }
       if (mounted) {
         setState(() => _conversation.add({
           'role': 'assistant',
-          'text': data['answer'] as String,
+          'text': answer,
         }));
       }
     } catch (error) {
