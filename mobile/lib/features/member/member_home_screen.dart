@@ -18,7 +18,8 @@ import 'member_notifications_screen.dart';
 import 'member_workout_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
-  const MemberHomeScreen({super.key});
+  const MemberHomeScreen({super.key, this.attendance});
+  final Widget? attendance;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -106,7 +107,7 @@ class MemberHomeScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 _InlineError(message: data.error!),
               ],
-              const MemberAttendanceAction(),
+              attendance ?? const MemberAttendanceAction(),
               const SizedBox(height: 20),
               Text('Hızlı erişim', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 10),

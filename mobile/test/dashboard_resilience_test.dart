@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/features/staff/staff_dashboard_screen.dart';
+import 'package:gym_app/features/member/member_dashboard_provider.dart';
+import 'package:gym_app/features/member/member_dashboard_repository.dart';
+import 'package:gym_app/features/member/member_home_screen.dart';
 import 'package:gym_app/features/member/member_workout_screen.dart';
 import 'package:gym_app/features/owner/owner_ai_assistant_screen.dart';
 import 'package:gym_app/features/owner/owner_dashboard_screen.dart';
@@ -32,6 +37,38 @@ void main() {
         ));
         await tester.pumpAndSettle();
         expect(find.text('Bench press'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+      testWidgets('member home at $width and scale $scale', (tester) async {
+        tester.view.physicalSize = Size(width, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(ProviderScope(overrides: [
+          memberDashboardProvider.overrideWith((ref) async => const MemberDashboard(name: 'Üye', remainingDays: 12)),
+          memberPtAccessProvider.overrideWith((ref) async => true),
+        ], child: MaterialApp(
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+          home: const MemberHomeScreen(attendance: SizedBox.shrink()),
+        )));
+        await tester.pumpAndSettle();
+        expect(find.text('Salon doluluğu'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+      testWidgets('trainer navigation at $width and scale $scale', (tester) async {
+        tester.view.physicalSize = Size(width, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+          home: StaffDashboardScreen(role: 'pt', loadStudents: () async => [],
+            pages: [for (var i = 0; i < 5; i++) Center(child: Text('Sayfa $i'))]),
+        ));
+        await tester.pumpAndSettle();
+        for (final label in ['Danışanlar', 'Takvim', 'Randevular', 'Mesajlar', 'Bildirimler']) {
+          expect(find.text(label), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
       testWidgets('owner assistant keeps state at $width and scale $scale', (tester) async {

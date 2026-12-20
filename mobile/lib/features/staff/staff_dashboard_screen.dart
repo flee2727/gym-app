@@ -17,8 +17,10 @@ import '../auth/auth_repository.dart';
 import '../member/member_notifications_screen.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
-  const StaffDashboardScreen({super.key, required this.role});
+  const StaffDashboardScreen({super.key, required this.role, this.loadStudents, this.pages});
   final String role;
+  final Future<List<Map<String, dynamic>>> Function()? loadStudents;
+  final List<Widget>? pages;
   @override
   State<StaffDashboardScreen> createState() => _StaffDashboardScreenState();
 }
@@ -32,7 +34,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _students = _loadStudents();
+    _students = widget.loadStudents?.call() ?? _loadStudents();
   }
 
   Future<List<Map<String, dynamic>>> _loadStudents() async {
@@ -115,7 +117,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     if (!_isPt) return _studentsScreen(context);
-    final pages = <Widget>[
+    final pages = widget.pages ?? <Widget>[
       _studentsScreen(context),
       const OwnerStaffCalendarScreen(ownerControls: false, ptControls: true, availabilityControls: true),
       const PtAppointmentsScreen(),
