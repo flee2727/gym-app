@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,7 +12,7 @@ class MemberNutritionScreen extends StatefulWidget {
 }
 
 class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
-  late Future<bool> _hasActivePt;
+  late Future<({bool hasPt, bool consent})> _access;
   late Future<List<Map<String, dynamic>>> _meals;
   late Future<int> _water;
   late Future<List<Map<String, dynamic>>> _plans;
@@ -31,24 +33,60 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
   }
 
   void _refresh() {
-    _hasActivePt = _loadActivePtAssignment();
-    _meals = _loadMeals();
-    _water = _loadWater();
-    _plans = _loadPlans();
+    _access = _loadAccess();
   }
 
-  Future<bool> _loadActivePtAssignment() async {
+  Future<({bool hasPt, bool consent})> _loadAccess() async {
     final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return false;
-    final rows = await client
-        .from('pt_assignments')
-        .select('id')
-        .eq('member_id', user.id)
-        .eq('staff_role', 'pt')
-        .eq('active', true)
-        .limit(1);
-    return rows.isNotEmpty;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return (hasPt: false, consent: false);
+    final hasPt = await client.rpc<bool>('member_has_active_pt', params: {'target_member': uid});
+    if (!hasPt) return (hasPt: false, consent: false);
+    final consent = await client.rpc<bool>('has_current_health_consent', params: {'target_member': uid});
+    if (consent && mounted && client.auth.currentUser?.id == uid) {
+      _meals = _loadMeals();
+      _water = _loadWater();
+      _plans = _loadPlans();
+    }
+    return (hasPt: hasPt, consent: consent);
+  }
+
+  Future<void> _acceptConsent() async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Beslenme ve sağlık verileri'),
+        content: const Text(
+          'Su ve öğün kayıtlarının, beslenme takibini sağlamak ve yetkili salon '
+          'personelinin sana destek olabilmesi için işlenmesine açık rıza '
+          'veriyorum. Bu seçim isteğe bağlıdır. Rızanı Profil ekranından geri alabilirsin.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Açık rıza ver')),
+        ],
+      ),
+    );
+    if (!mounted || accepted != true) return;
+    setState(() => _busy = true);
+    try {
+      await Supabase.instance.client.rpc<void>('accept_member_nutrition_consent');
+      if (mounted) setState(_refresh);
+    } catch (error) {
+      if (mounted) _saveError(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _saveError(Object error) {
+    final denied = error is PostgrestException && error.code == '42501';
+    if (denied) setState(_refresh);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(denied
+          ? 'Aktif PT atamanı ve sağlık verisi iznini kontrol et.'
+          : 'İşlem tamamlanamadı. Bağlantını kontrol edip tekrar dene.'),
+    ));
   }
 
   Future<List<Map<String, dynamic>>> _loadPlans() async {
@@ -75,13 +113,15 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
 
   Future<int> _loadWater() async {
     final uid = Supabase.instance.client.auth.currentUser!.id;
-    final start = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day).toIso8601String();
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
+    final end = DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String();
     final rows = await Supabase.instance.client
         .from('water_logs')
         .select('amount_ml')
         .eq('member_id', uid)
-        .gte('logged_at', start);
-    return rows.fold<int>(0, (sum, row) => sum + (row['amount_ml'] as int));
+        .gte('logged_at', start).lt('logged_at', end);
+    return rows.fold<int>(0, (sum, row) => sum + (row['amount_ml'] as num).toInt());
   }
 
   Future<void> _addMeal() async {
@@ -95,24 +135,28 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
           .insert({'member_id': uid, 'meal_type': _type, 'description': _description.text.trim()})
           .select('id')
           .single();
+      if (!mounted) return;
       _description.clear();
-      try {
-        await client.functions.invoke('meal-analysis', body: {'meal_id': meal['id']});
-      } catch (_) {}
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Öğün kaydedildi. AI analizi etkinse sonuç birazdan görünür.')),
-        );
-      }
-      setState(_refresh);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Öğün kaydedilemedi.')),
-        );
-      }
+      setState(() => _meals = _loadMeals());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Öğün kaydedildi.')),
+      );
+      unawaited(_analyzeMeal(client, meal['id'] as String));
+    } catch (error) {
+      if (mounted) _saveError(error);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _analyzeMeal(SupabaseClient client, String mealId) async {
+    try {
+      await client.functions.invoke('meal-analysis', body: {'meal_id': mealId});
+      if (mounted && client.auth.currentUser != null) {
+        setState(() => _meals = _loadMeals());
+      }
+    } catch (_) {
+      // Saving the meal is independent of the optional analysis service.
     }
   }
 
@@ -123,13 +167,9 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
         'member_id': Supabase.instance.client.auth.currentUser!.id,
         'amount_ml': ml,
       });
-      setState(_refresh);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Su kaydı eklenemedi.')),
-        );
-      }
+      if (mounted) setState(() => _water = _loadWater());
+    } catch (error) {
+      if (mounted) _saveError(error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -155,8 +195,8 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
             ),
           ],
         ),
-        body: FutureBuilder<bool>(
-          future: _hasActivePt,
+        body: FutureBuilder<({bool hasPt, bool consent})>(
+          future: _access,
           builder: (context, assignment) {
             if (assignment.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
@@ -173,11 +213,22 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
                 ),
               );
             }
-            if (assignment.data != true) {
+            if (assignment.data?.hasPt != true) {
               return const _CenteredMessage(
                 icon: Icons.lock_outline_rounded,
                 title: 'Beslenme alanı PT üyelerine özel',
                 message: 'Aktif PT ataman olduğunda sana özel beslenme planı, öğün ve su takibi burada açılır.',
+              );
+            }
+            if (assignment.data?.consent != true) {
+              return _CenteredMessage(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Sağlık verisi izni',
+                message: 'Su ve öğün kayıtları için açık rıza gerekiyor.',
+                action: OutlinedButton(
+                  onPressed: _busy ? null : _acceptConsent,
+                  child: const Text('İzin metnini oku'),
+                ),
               );
             }
             return _buildContent(context);

@@ -24,27 +24,12 @@ class MemberHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(memberDashboardProvider);
+    final hasPt = ref.watch(memberPtAccessProvider).asData?.value == true;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 18,
         title: const _Brand(),
         actions: [
-            PopupMenuButton<Widget>(
-              tooltip: 'Diğer özellikler',
-              onSelected: (screen) => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => screen),
-              ),
-              itemBuilder: (_) => [
-                PopupMenuItem(value: CommunityHubScreen(), child: Text('Topluluk ve PT talebi')),
-                PopupMenuItem(value: PtMessagingScreen(), child: Text('PT mesajları')),
-                PopupMenuItem(value: MemberGrowthHubScreen(), child: Text('Spor ve aktivite')),
-                PopupMenuItem(value: MemberExerciseLogScreen(), child: Text('Egzersiz kaydı')),
-                PopupMenuItem(value: WeeklyServicePlanScreen(), child: Text('Haftalık plan')),
-                PopupMenuItem(value: Scaffold(appBar: AppBar(title: const Text('Antrenman geçmişi')), body: const MemberWorkoutHistoryTab()), child: const Text('Antrenman geçmişi')),
-                PopupMenuItem(value: MemberStrengthLeagueScreen(), child: Text('Kuvvet ligi')),
-                PopupMenuItem(value: MemberPricingScreen(), child: Text('Salon fiyatları')),
-              ],
-            ),
           IconButton(
             tooltip: 'Bildirimler',
             onPressed: () => Navigator.of(context).push(
@@ -56,7 +41,10 @@ class MemberHomeScreen extends ConsumerWidget {
             tooltip: 'Diğer',
             icon: const Icon(Icons.more_horiz_rounded),
             onSelected: (value) {
-              if (value == 'refresh') ref.invalidate(memberDashboardProvider);
+              if (value == 'refresh') {
+                ref.invalidate(memberDashboardProvider);
+                ref.invalidate(memberPtAccessProvider);
+              }
               if (value == 'logout') ref.read(authRepositoryProvider).signOut();
             },
             itemBuilder: (_) => [
@@ -133,8 +121,8 @@ class MemberHomeScreen extends ConsumerWidget {
               if (data.error != null) ...[
                 const SizedBox(height: 12),
                 _InlineError(message: data.error!),
-              const MemberAttendanceAction(),
               ],
+              const MemberAttendanceAction(),
               const SizedBox(height: 20),
               Text('Hızlı erişim', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 10),
@@ -147,6 +135,7 @@ class MemberHomeScreen extends ConsumerWidget {
                       onTap: () => _open(context, const MemberWorkoutScreen()),
                     ),
                   ),
+                  if (hasPt) ...[
                   const SizedBox(width: 10),
                   Expanded(
                     child: _QuickAction(
@@ -155,6 +144,7 @@ class MemberHomeScreen extends ConsumerWidget {
                       onTap: () => _open(context, const MemberNutritionScreen()),
                     ),
                   ),
+                  ],
                   const SizedBox(width: 10),
                   Expanded(
                     child: _QuickAction(
@@ -165,38 +155,32 @@ class MemberHomeScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppTheme.panel,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppTheme.line),
+              const SizedBox(height: 24),
+              Text('Diğer özellikler', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final (icon, title, screen) in [
+                (Icons.groups_outlined, 'Topluluk ve PT talebi', const CommunityHubScreen()),
+                (Icons.directions_run, 'Spor ve aktivite', const MemberGrowthHubScreen()),
+                (Icons.fitness_center_outlined, 'Egzersiz kaydı', const MemberExerciseLogScreen()),
+                (Icons.history, 'Antrenman geçmişi', Scaffold(
+                  appBar: AppBar(title: const Text('Antrenman geçmişi')),
+                  body: const MemberWorkoutHistoryTab(),
+                )),
+                (Icons.emoji_events_outlined, 'Kuvvet ligi', const MemberStrengthLeagueScreen()),
+                (Icons.sell_outlined, 'Salon fiyatları', const MemberPricingScreen()),
+                if (hasPt) ...[
+                  (Icons.chat_bubble_outline, 'PT mesajları', const PtMessagingScreen()),
+                  (Icons.calendar_view_week_outlined, 'Haftalık plan', const WeeklyServicePlanScreen()),
+                ],
+              ])
+                Card(
+                  child: ListTile(
+                    leading: Icon(icon, color: AppTheme.lime),
+                    title: Text(title),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _open(context, screen),
+                  ),
                 ),
-                child: const Row(
-                  children: [
-                    _IconBadge(icon: Icons.local_fire_department_outlined),
-                    SizedBox(width: 13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'İstikrar başarı getirir',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Antrenmanını ve gelişimini takip etmeyi unutma.',
-                            style: TextStyle(color: AppTheme.muted, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
@@ -474,22 +458,6 @@ class _QuickAction extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-class _IconBadge extends StatelessWidget {
-  const _IconBadge({required this.icon});
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 42,
-    height: 42,
-    decoration: BoxDecoration(
-      color: AppTheme.lime.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Icon(icon, color: AppTheme.lime, size: 23),
   );
 }
 

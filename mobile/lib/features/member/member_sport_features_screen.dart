@@ -27,27 +27,8 @@ class MemberGrowthHubScreen extends StatefulWidget {
 class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
   late final Future<bool> _hasPtAssignment = _loadPtAssignment();
 
-  Future<bool> _loadPtAssignment() async {
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    final rows = await _client.from('pt_assignments')
-      .select('id')
-      .eq('member_id', _memberId)
-      .eq('staff_role', 'pt')
-      .eq('active', true)
-      .lte('starts_on', today)
-      .or('ends_on.is.null,ends_on.gte.$today')
-      .limit(1);
-    if (rows.isEmpty) return false;
-    final now = DateTime.now().toUtc().toIso8601String();
-    final memberships = await _client.from('memberships')
-      .select('id')
-      .eq('member_id', _memberId)
-      .eq('status', 'active')
-      .lte('starts_at', now)
-      .gt('ends_at', now)
-      .limit(1);
-    return memberships.isNotEmpty;
-  }
+  Future<bool> _loadPtAssignment() =>
+      _client.rpc<bool>('member_has_active_pt', params: {'target_member': _memberId});
 
   void _open(BuildContext context, Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -76,22 +57,26 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
       _FeatureTile(icon: Icons.insights, title: 'Gelişim raporlarım', subtitle: 'Ölçümler ve antrenman geçmişi', onTap: () => _open(context, const DevelopmentCenterScreen())),
       _FeatureTile(icon: Icons.emoji_events_outlined, title: 'Başarılar ve rozetler', subtitle: 'Tamamladığın hedefler', onTap: () => _open(context, const MemberAchievementsScreen())),
       _FeatureTile(icon: Icons.groups_outlined, title: 'H2H Güç Ligi', subtitle: 'Salon etkinlikleri ve topluluk', onTap: () => _open(context, const MemberStrengthLeagueScreen())),
-      _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman, öğün ve su kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
+      _FeatureTile(icon: Icons.today_outlined, title: 'Günlük aktivite', subtitle: 'Bugünkü antrenman ve aktivite kayıtları', onTap: () => _open(context, const DailyActivityScreen())),
       FutureBuilder<bool>(
         future: _hasPtAssignment,
-        builder: (context, snapshot) => snapshot.data == true
-          ? _FeatureTile(
-              icon: Icons.auto_awesome,
-              title: 'PT AI spor asistanı',
+        builder: (context, snapshot) {
+          if (snapshot.data != true) return const SizedBox.shrink();
+          return Column(children: [
+            _FeatureTile(icon: Icons.auto_awesome, title: 'PT AI spor asistanı',
               subtitle: 'Sana atanmış PT programına göre antrenman desteği',
-              onTap: () => _open(context, const SportsAssistantScreen()),
-            )
-          : const SizedBox.shrink(),
+              onTap: () => _open(context, const SportsAssistantScreen())),
+            _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma',
+              subtitle: 'Sana atanmış PT ile sohbet',
+              onTap: () => _open(context, const PtMessagingScreen())),
+            _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim',
+              subtitle: 'Öğün ve su kayıtları',
+              onTap: () => _open(context, const MemberNutritionScreen())),
+          ]);
+        },
       ),
-      _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma', subtitle: 'Yalnızca sana atanmış PT ile güvenli sohbet', onTap: () => _open(context, const PtMessagingScreen())),
       _FeatureTile(icon: Icons.card_membership, title: 'Üyelik kartım', subtitle: 'Paketin ve üyelik geçerlilik tarihin', onTap: () => _open(context, const DigitalMembershipCardScreen())),
       _FeatureTile(icon: Icons.event_available_outlined, title: 'Ders ve randevu', subtitle: 'Grup dersleri ve PT randevuları', onTap: () => _open(context, const MemberCalendarScreen())),
-      _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim', subtitle: 'Öğün ve su kayıtları', onTap: () => _open(context, const MemberNutritionScreen())),
     ]),
   );
 }
@@ -235,13 +220,17 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
     final end = DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String();
+    final workouts = await _client.from('workout_logs').select('id')
+        .eq('member_id', _memberId).gte('performed_at', start).lt('performed_at', end);
+    if (!await _client.rpc<bool>('member_has_active_pt', params: {'target_member': _memberId})) {
+      return {'workouts': workouts.length};
+    }
     final results = await Future.wait([
-      _client.from('workout_logs').select('id').eq('member_id', _memberId).gte('performed_at', start).lt('performed_at', end),
       _client.from('water_logs').select('amount_ml').eq('member_id', _memberId).gte('logged_at', start).lt('logged_at', end),
       _client.from('meals').select('id').eq('member_id', _memberId).gte('eaten_at', start).lt('eaten_at', end),
     ]);
-    final water = (results[1] as List).fold<int>(0, (sum, row) => sum + ((row['amount_ml'] as num?)?.toInt() ?? 0));
-    return {'workouts': (results[0] as List).length, 'water': water, 'meals': (results[2] as List).length};
+    final water = results[0].fold<int>(0, (sum, row) => sum + (row['amount_ml'] as num).toInt());
+    return {'workouts': workouts.length, 'water': water, 'meals': results[1].length};
   }
 
   Future<void> _connectHealth() async {
@@ -361,8 +350,10 @@ class _DailyActivityScreenState extends State<DailyActivityScreen> with WidgetsB
               final water = data['water'] ?? 0;
               return Column(children: [
                 _ActivityMetric(icon: Icons.fitness_center, title: 'Antrenman kaydı', value: '${data['workouts'] ?? 0}', unit: 'kayıt'),
-                _ActivityMetric(icon: Icons.restaurant, title: 'Öğün kaydı', value: '${data['meals'] ?? 0}', unit: 'öğün'),
-                _ActivityMetric(icon: Icons.water_drop, title: 'Su takibi', value: water >= 1000 ? (water / 1000).toStringAsFixed(1) : '$water', unit: water >= 1000 ? 'litre' : 'ml'),
+                if (data.containsKey('meals'))
+                  _ActivityMetric(icon: Icons.restaurant, title: 'Öğün kaydı', value: '${data['meals'] ?? 0}', unit: 'öğün'),
+                if (data.containsKey('water'))
+                  _ActivityMetric(icon: Icons.water_drop, title: 'Su takibi', value: water >= 1000 ? (water / 1000).toStringAsFixed(1) : '$water', unit: water >= 1000 ? 'litre' : 'ml'),
               ]);
             },
           ),
