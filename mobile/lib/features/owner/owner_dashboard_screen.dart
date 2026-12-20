@@ -399,11 +399,12 @@ class _OwnerBrand extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Column(
+          const Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'H2H OWNER',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: AppTheme.displayFont,
                   fontSize: 13,
@@ -413,6 +414,7 @@ class _OwnerBrand extends StatelessWidget {
               ),
               Text(
                 'YÖNETİM',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: AppTheme.muted,
                   fontSize: 7,
@@ -421,7 +423,7 @@ class _OwnerBrand extends StatelessWidget {
                 ),
               ),
             ],
-          ),
+          )),
         ],
       );
 }
