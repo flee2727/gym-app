@@ -65,7 +65,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       if(!mounted)return;
       final withdraw=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('AI veri aktarım izni'),
-        content:Text('Durum: ${row?['accepted']==true?'İzin kayıtlı':'İzin yok'}. AI aktarımı bilgilendirme metni onaylanana kadar kapalıdır. İzin vermemen üyeliğini etkilemez.'),
+        content:Text('Durum: ${row?['accepted']==true?'İzin kayıtlı':'İzin yok'}. İsteğe bağlı yapay zekâ özelliklerini (spor asistanı, öğün analizi) kullandığınızda yalnızca ilgili veriler yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir; sağlık formu ve iletişim bilgileri gönderilmez. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.'),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzni geri çek'))],
       ));
       if(withdraw!=true||!mounted)return;

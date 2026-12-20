@@ -13,14 +13,6 @@
 
 `supabase db push` komutu Stage 1 çekirdek şema, Stage 2 antrenman/beslenme ve Stage 3 grup dersleri, rezervasyonlar, üyelik dondurma talepleri, duyurular ve şikâyet tablolarını sırayla uygular. Uygulamadan önce Supabase projesinin yedeğini al ve migration çıktısını kontrol et.
 
-## QR Edge Function
-
-`supabase functions deploy qr-gateway`
-
-`DOOR_SCANNER_SECRET` değerini uzun, rastgele ve yalnızca kapı kontrolcüsü ile Edge Function arasında bilinen bir sır olarak tanımla. Service-role anahtarını Flutter uygulamasına veya Git deposuna kesinlikle koyma.
-
-Üye QR üretimi için doğrulanmış Supabase kullanıcı oturumu gerekir. Kapı tarayıcısı `redeem` isteğini `x-door-secret` başlığıyla gönderir. Fonksiyon yalnızca yetkili giriş ve check-in sonucu döndürür; fiziksel kilidi doğrudan çalıştırmaz. Kilit kontrolcüsünün marka/modeli, ağ protokolü ve yerel güvenlik gereksinimleri belirlenmeden kapı açma komutu eklenmeyecek.
-
 ## AI öğün analizi Edge Function
 
 `supabase functions deploy meal-analysis`
@@ -110,7 +102,6 @@ Anon/public key mobil istemcide kullanılabilir; service-role key hiçbir zaman 
 - Giriş işlemi yalnızca sunucu RPC'si üzerinden yapılır; üye hesabı ve başlangıç/bitiş tarihleriyle aktif üyelik veritabanında tekrar doğrulanır.
 - Aynı üye için eşzamanlı birden fazla açık giriş kaydı veritabanı unique index'i ile engellenir.
 - Çıkış işlemi de yetkili resepsiyon/işletme hesabı tarafından sunucu RPC'si üzerinden kaydedilir. Resepsiyonun check-in tablosuna doğrudan INSERT/UPDATE yetkisi kaldırılmıştır.
-- QR doğrulaması bu panelde henüz yer almaz; Gymsoft entegrasyonu ayrıca doğrulanacaktır.
 - Canlı veritabanına uygulamadan önce yedek ve Stage 1–7 migration sırası kontrol edilmelidir.
 
 
