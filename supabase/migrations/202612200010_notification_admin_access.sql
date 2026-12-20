@@ -21,7 +21,9 @@ with check (public.is_owner());
 
 grant insert, update, delete on public.notification_outbox to authenticated;
 
-create or replace function public.owner_notification_status(ids uuid[])
+drop function if exists public.owner_notification_status(uuid[]);
+
+create function public.owner_notification_status(ids uuid[])
 returns table(
   notification_id uuid,
   accepted bigint,
