@@ -15,7 +15,6 @@ import 'core/services/push_background.dart';
 import 'core/services/push_navigation.dart';
 import 'features/auth/auth_repository.dart';
 
-StreamSubscription<Uri>? _deepLinkSubscription;
 final Set<String> _handledAuthLinks = <String>{};
 
 bool _isPasswordRecoveryLink(Uri uri) {
@@ -61,7 +60,7 @@ Future<void> main() async {
 
   if (AppConfig.isConfigured) {
     final appLinks = AppLinks();
-    _deepLinkSubscription = appLinks.uriLinkStream.listen(
+    appLinks.uriLinkStream.listen(
       _handleAuthLink,
       onError: (Object error, StackTrace stack) {
         debugPrint('Deep link error: $error');

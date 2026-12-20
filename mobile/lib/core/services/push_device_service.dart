@@ -9,8 +9,6 @@ class PushDeviceService with WidgetsBindingObserver {
   PushDeviceService._();
   static final instance = PushDeviceService._();
   SupabaseClient? _client;
-  StreamSubscription<String>? _tokens;
-  StreamSubscription<AuthState>? _auth;
   String? _registeredToken;
   String? _registeredUser;
   Future<void> _queue = Future.value();
@@ -33,8 +31,8 @@ class PushDeviceService with WidgetsBindingObserver {
     _client = client;
     _sessionUser = client.auth.currentUser?.id;
     WidgetsBinding.instance.addObserver(this);
-    _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
-    _auth = client.auth.onAuthStateChange.listen((state) {
+    FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
+    client.auth.onAuthStateChange.listen((state) {
       final nextUser = state.session?.user.id;
       if (_sessionUser != nextUser) _sessionEpoch++;
       if (_sessionUser != null && _sessionUser != nextUser) {

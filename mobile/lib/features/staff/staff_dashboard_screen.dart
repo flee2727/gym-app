@@ -19,29 +19,12 @@ class StaffDashboardScreen extends StatefulWidget {
 
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _students;
-  late Future<List<Map<String, dynamic>>> _exercises;
-  final _programName = TextEditingController();
-  final _sets = TextEditingController(text: '3');
-  final _reps = TextEditingController(text: '10-12');
-  String? _selectedExercise;
-  String? _selectedMember;
-  bool _saving = false;
-
   bool get _isPt => widget.role == 'pt';
 
   @override
   void initState() {
     super.initState();
     _students = _loadStudents();
-    _exercises = _loadExercises();
-  }
-
-  @override
-  void dispose() {
-    _programName.dispose();
-    _sets.dispose();
-    _reps.dispose();
-    super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _loadStudents() async {
@@ -59,48 +42,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       .inFilter('id', ids)
       .order('full_name');
     return List<Map<String, dynamic>>.from(profiles);
-  }
-
-  Future<List<Map<String, dynamic>>> _loadExercises() async {
-    final rows = await Supabase.instance.client.from('exercises').select('id,name,muscle_group').order('name');
-    return List<Map<String, dynamic>>.from(rows);
-  }
-
-  Future<void> _createProgram() async {
-    final memberId = _selectedMember;
-    if (memberId == null || _programName.text.trim().isEmpty || _selectedExercise == null) return;
-    setState(() => _saving = true);
-    try {
-      final client = Supabase.instance.client;
-      final program = await client.from('workout_programs').insert({
-        'pt_id': client.auth.currentUser!.id,
-        'member_id': memberId,
-        'name': _programName.text.trim(),
-      }).select('id').single();
-      final day = await client.from('workout_days').insert({
-        'program_id': program['id'],
-        'day_number': 1,
-        'title': '1. Gün',
-      }).select('id').single();
-      await client.from('workout_items').insert({
-        'day_id': day['id'],
-        'exercise_id': _selectedExercise,
-        'target_sets': int.tryParse(_sets.text) ?? 3,
-        'target_reps': _reps.text.trim().isEmpty ? '10' : _reps.text.trim(),
-      });
-      _programName.clear();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Antrenman programı oluşturuldu. Egzersizleri sonraki ekranda ekleyebilirsin.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Program oluşturulamadı. PT atamasını ve veritabanı migration durumunu kontrol et.')),
-      );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
   }
 
   Future<void> _editNutritionRules(String memberId, String memberName) async {
