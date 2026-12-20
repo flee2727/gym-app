@@ -8,6 +8,7 @@ import 'package:gym_app/features/member/member_home_screen.dart';
 import 'package:gym_app/features/member/member_workout_screen.dart';
 import 'package:gym_app/features/owner/owner_ai_assistant_screen.dart';
 import 'package:gym_app/features/owner/owner_dashboard_screen.dart';
+import 'package:gym_app/features/owner/owner_insights_screen.dart';
 
 final program = <String, dynamic>{
   'name': 'Plan', 'active': true,
@@ -103,6 +104,19 @@ void main() {
       });
     }
   }
+
+  testWidgets('member tracking distinguishes empty results and errors', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: OwnerInsightsScreen(loader: () async => [])));
+    await tester.pumpAndSettle();
+    expect(find.text('Bu grupta üye yok.'), findsWidgets);
+    expect(find.text('Takip verileri yüklenemedi'), findsNothing);
+    await tester.pumpWidget(MaterialApp(home: OwnerInsightsScreen(
+      key: const ValueKey('error'), loader: () async => throw StateError('network'),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Takip verileri yüklenemedi'), findsOneWidget);
+    expect(find.text('Bu grupta üye yok.'), findsNothing);
+  });
 
   testWidgets('sets are shown only after success and restored after reopening', (tester) async {
     var count = 0;

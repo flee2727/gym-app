@@ -6,7 +6,8 @@ import '../../core/utils/membership_selection.dart';
 import 'member_inactivity.dart';
 
 class OwnerInsightsScreen extends StatefulWidget {
-  const OwnerInsightsScreen({super.key});
+  const OwnerInsightsScreen({super.key, this.loader});
+  final Future<List<Map<String, dynamic>>> Function()? loader;
   @override
   State<OwnerInsightsScreen> createState() => _OwnerInsightsScreenState();
 }
@@ -17,7 +18,7 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
   void initState() { super.initState(); _load(); }
 
   void _load() {
-    _data = _fetch();
+    _data = widget.loader?.call() ?? _fetch();
   }
 
   Future<List<Map<String, dynamic>>> _fetch() async {
