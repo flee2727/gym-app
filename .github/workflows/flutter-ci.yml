@@ -132,6 +132,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y librsvg2-bin
           rsvg-convert -w 1024 -h 1024 /tmp/h2hfitness/assets/branding/gym_logo.svg -o /tmp/h2hfitness/assets/branding/gym_logo.png
+          python3 mobile/tools/prepare_native_splash.py android /tmp/h2hfitness
           if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
           cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
           if [ -d mobile/test ]; then cp -R mobile/test /tmp/h2hfitness/; fi
@@ -441,6 +442,7 @@ jobs:
           brew list librsvg >/dev/null 2>&1 || brew install librsvg
           rsvg-convert -w 1024 -h 1024 assets/branding/gym_logo.svg -o assets/branding/gym_logo.png
           dart run flutter_launcher_icons -f flutter_launcher_icons_ios.yaml
+          python3 "$GITHUB_WORKSPACE/mobile/tools/prepare_native_splash.py" ios /tmp/h2hfitness-ios
       - name: Build and package the unsigned iOS app
         id: build_ios
         working-directory: /tmp/h2hfitness-ios
