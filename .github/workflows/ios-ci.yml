@@ -1,35 +1,92 @@
 name: H2HFITNESS iOS unsigned build
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   ios:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Generate iOS runner
+          cache: true
+
+      - name: Generate iOS runner project
         run: |
           flutter create --platforms=ios --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
           cp -R mobile/lib mobile/assets /tmp/h2hfitness/
-          cp mobile/pubspec.yaml /tmp/h2hfitness/
-      - name: Configure Firebase
+          cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
+          cp mobile/flutter_launcher_icons_ios.yaml /tmp/h2hfitness/flutter_launcher_icons_ios.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
+          if [ -d mobile/test ]; then cp -R mobile/test /tmp/h2hfitness/; fi
+
+      - name: Install dependencies and generate iOS icons
+        working-directory: /tmp/h2hfitness
+        run: |
+          brew install librsvg
+          rsvg-convert -w 1024 -h 1024 assets/branding/gym_logo.svg -o assets/branding/gym_logo.png
+          flutter pub get
+          dart run flutter_launcher_icons -f flutter_launcher_icons_ios.yaml
+
+      - name: Configure iOS Info.plist and Xcode project
+        run: |
+          gem install xcodeproj --no-document
+          python3 mobile/scripts/configure_ios_project.py /tmp/h2hfitness
+
+      - name: Configure Firebase (optional)
         env:
           FIREBASE_IOS_CONFIG: ${{ secrets.FIREBASE_IOS_CONFIG }}
+          IOS_APS_ENV: development
         run: |
-          test -n "$FIREBASE_IOS_CONFIG"
-          gem install xcodeproj --no-document
+          if [ -z "$FIREBASE_IOS_CONFIG" ]; then
+            echo '::warning::FIREBASE_IOS_CONFIG secret missing; iOS build will continue without APNs push notifications.'
+            exit 0
+          fi
           python3 mobile/scripts/configure_ios_firebase.py /tmp/h2hfitness
+
+      - name: Analyze and test Flutter code
+        working-directory: /tmp/h2hfitness
+        run: |
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub
+
+      - name: Validate Supabase build configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_ANON_KEY."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
+          esac
+
       - name: Build unsigned iOS app
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          test -n "$SUPABASE_URL"
-          test -n "$SUPABASE_ANON_KEY"
-          flutter pub get
-          flutter build ios --release --no-codesign --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          flutter build ios --release --no-codesign --no-pub \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          cd build/ios/iphoneos
+          zip -r "$RUNNER_TEMP/h2hfitness-ios-unsigned.zip" Runner.app
+
+      - name: Upload unsigned iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-ios-unsigned
+          path: ${{ runner.temp }}/h2hfitness-ios-unsigned.zip
+          if-no-files-found: error
+          retention-days: 7

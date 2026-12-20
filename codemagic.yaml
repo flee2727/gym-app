@@ -1,0 +1,94 @@
+# Codemagic cloud macOS pipeline for Linux users (no physical Mac required).
+# Connects to App Store Connect via Codemagic Team Integrations and builds a signed IPA for TestFlight.
+workflows:
+  h2hfitness-ios-testflight:
+    name: H2HFITNESS iOS TestFlight (Signed IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: h2hfitness_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.h2hfitness.h2hfitness
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - h2hfitness_ios
+      vars:
+        BUNDLE_ID: "com.h2hfitness.h2hfitness"
+        IOS_APS_ENV: "production"
+    scripts:
+      - name: Validate Supabase configuration
+        script: |
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_ANON_KEY in Codemagic group 'h2hfitness_ios'."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
+          esac
+
+      - name: Generate iOS runner project
+        script: |
+          rm -rf /tmp/h2hfitness
+          flutter create --platforms=ios --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          cp -R mobile/lib mobile/assets /tmp/h2hfitness/
+          cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
+          cp mobile/flutter_launcher_icons_ios.yaml /tmp/h2hfitness/flutter_launcher_icons_ios.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
+          if [ -d mobile/test ]; then cp -R mobile/test /tmp/h2hfitness/; fi
+
+      - name: Install dependencies and generate iOS icons
+        script: |
+          cd /tmp/h2hfitness
+          brew list librsvg >/dev/null 2>&1 || brew install librsvg
+          rsvg-convert -w 1024 -h 1024 assets/branding/gym_logo.svg -o assets/branding/gym_logo.png
+          flutter pub get
+          dart run flutter_launcher_icons -f flutter_launcher_icons_ios.yaml
+
+      - name: Configure iOS Info.plist and Xcode project
+        script: |
+          gem install xcodeproj --no-document
+          python3 mobile/scripts/configure_ios_project.py /tmp/h2hfitness
+
+      - name: Configure Firebase iOS push (optional)
+        script: |
+          if [ -z "${FIREBASE_IOS_CONFIG:-}" ]; then
+            echo "FIREBASE_IOS_CONFIG is empty; building without APNs push notifications."
+            exit 0
+          fi
+          python3 mobile/scripts/configure_ios_firebase.py /tmp/h2hfitness
+
+      - name: Analyze and run Flutter tests
+        script: |
+          cd /tmp/h2hfitness
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub
+
+      - name: Apply App Store signing profiles
+        script: |
+          xcode-project use-profiles --project /tmp/h2hfitness/ios/Runner.xcodeproj
+
+      - name: Build signed IPA for TestFlight
+        script: |
+          cd /tmp/h2hfitness
+          BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-1}"
+          flutter build ipa --release --no-pub \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          mkdir -p "$CM_BUILD_DIR/build/ios/ipa"
+          cp build/ios/ipa/*.ipa "$CM_BUILD_DIR/build/ios/ipa/"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
