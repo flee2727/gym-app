@@ -149,6 +149,9 @@ jobs:
                       <data android:scheme="h2hfitness" android:host="login-callback" />
                   </intent-filter>
           '''
+          if 'flutter_deeplinking_enabled' not in content:
+              metadata = '    <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />'
+              content = content.replace('</activity>', metadata + '\n        </activity>', 1)
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
           # Flutter's generated manifest already has a queries block.

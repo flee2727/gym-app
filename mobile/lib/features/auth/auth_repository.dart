@@ -1,22 +1,26 @@
 import '../../core/notifications/push_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'password_recovery.dart';
+
 const mobileAuthRedirect = 'h2hfitness://login-callback/';
 
 class AuthRepository {
   AuthRepository(this._client);
   final SupabaseClient _client;
 
-  static bool passwordRecoveryPending = false;
-
   Stream<AuthState> get authChanges => _client.auth.onAuthStateChange;
   Session? get currentSession => _client.auth.currentSession;
 
   Future<void> signIn({required String email, required String password}) async {
-    await _client.auth.signInWithPassword(email: email.trim(), password: password);
+    await _client.auth
+        .signInWithPassword(email: email.trim(), password: password);
   }
 
-  Future<bool> signUp({required String fullName, required String email, required String password}) async {
+  Future<bool> signUp(
+      {required String fullName,
+      required String email,
+      required String password}) async {
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
@@ -28,18 +32,20 @@ class AuthRepository {
 
   Future<void> signOut() => signOutWithPush(_client);
 
-  Future<void> resetPassword(String email) => _client.auth.resetPasswordForEmail(
-    email.trim(),
-    redirectTo: mobileAuthRedirect,
-  );
+  Future<void> resetPassword(String email) =>
+      _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: mobileAuthRedirect,
+      );
 
-  Future<void> updatePassword(String password) async {
-    passwordRecoveryPending = false;
-    try {
-      await _client.auth.updateUser(UserAttributes(password: password));
-    } catch (_) {
-      passwordRecoveryPending = true;
-      rethrow;
-    }
-  }
+  Future<void> updatePassword(String password) =>
+      passwordRecovery.complete(_client.auth.currentUser?.id, () async {
+        await _client.auth.updateUser(UserAttributes(password: password));
+      });
+
+  Future<void> cancelPasswordRecovery() => passwordRecovery.cancel(() async {
+        if (_client.auth.currentSession != null) {
+          await _client.auth.signOut(scope: SignOutScope.local);
+        }
+      });
 }

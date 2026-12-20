@@ -20,6 +20,7 @@ def prepare(root: Path) -> None:
     with info.open("rb") as stream:
         values = plistlib.load(stream)
     values["CFBundleDisplayName"] = "H2HFITNESS"
+    values["FlutterDeepLinkingEnabled"] = False
     values["FirebaseMessagingAutoInitEnabled"] = False
     values["FirebaseAppDelegateProxyEnabled"] = True
     modes = values.setdefault("UIBackgroundModes", [])

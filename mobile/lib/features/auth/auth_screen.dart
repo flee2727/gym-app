@@ -7,7 +7,6 @@ import '../../core/widgets/premium_widgets.dart';
 import 'auth_providers.dart';
 import '../member/member_sport_features_screen.dart';
 import '../member/member_pricing_screen.dart';
-import '../demo/demo_mode_screen.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -55,11 +54,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           'requested_gym_phone': _gymPhone.text.trim(),
           'registration_number': _registrationNumber.text.trim(),
         });
-        if (mounted) setState(() {
-          _error = 'Başvurun alındı. İnceleme sürecinde aynı e-posta ile normal hesap oluşturup e-postanı doğrula. Onaydan sonra salon sahibi yetkin açılacak.';
-          _noticeIsSuccess = true;
-          _ownerApply = false;
-        });
+        if (mounted) {
+          setState(() {
+            _error = 'Başvurun alındı. İnceleme sürecinde aynı e-posta ile normal hesap oluşturup e-postanı doğrula. Onaydan sonra salon sahibi yetkin açılacak.';
+            _noticeIsSuccess = true;
+            _ownerApply = false;
+          });
+        }
       } else if (_register) {
         final confirmed = await auth.signUp(fullName: _name.text, email: _email.text, password: _password.text);
         if (mounted && !confirmed) {
@@ -261,21 +262,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             child: const Text('Giriş ekranına dön'),
                           )),
                       ]),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const DemoModeScreen()),
-                    ),
-                    icon: const Icon(Icons.play_circle_outline),
-                    label: const Text('DEMO MODUNU DENE'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.white,
-                      side: const BorderSide(color: AppTheme.surfaceBorder),
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7),
                     ),
                   ),
                   const SizedBox(height: 18),

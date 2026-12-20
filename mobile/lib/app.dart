@@ -6,7 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/startup_splash.dart';
 import 'core/notifications/push_service.dart';
 import 'core/config/app_config.dart';
-import 'features/auth/auth_repository.dart';
+import 'features/auth/password_recovery.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/update_password_screen.dart';
 import 'features/member/membership_access_gate.dart';
@@ -23,11 +23,24 @@ class GymApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'H2HFİTNESS',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
-      home: const _AppGate(),
+    return ListenableBuilder(
+      listenable: passwordRecovery,
+      builder: (context, child) {
+        final phase = passwordRecovery.phase;
+        final recovering = phase != RecoveryPhase.idle;
+        return MaterialApp(
+          key: ValueKey(recovering),
+          title: 'H2HFİTNESS',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.dark,
+          home: switch (phase) {
+            RecoveryPhase.idle => const _AppGate(),
+            RecoveryPhase.verifying => const StartupSplash(),
+            RecoveryPhase.required => const UpdatePasswordScreen(),
+            RecoveryPhase.invalid => const UpdatePasswordScreen(invalidLink: true),
+          },
+        );
+      },
     );
   }
 }
@@ -50,9 +63,6 @@ class _AppGate extends StatelessWidget {
       stream: client.auth.onAuthStateChange,
       initialData: AuthState(AuthChangeEvent.initialSession, client.auth.currentSession),
       builder: (context, snapshot) {
-        if (AuthRepository.passwordRecoveryPending) {
-          return const UpdatePasswordScreen();
-        }
         final session = snapshot.data?.session ?? client.auth.currentSession;
         if (session == null) return const AuthScreen();
         final isPlatformAdmin = session.user.appMetadata['platform_admin'] == true ||

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppConfig {
@@ -25,7 +26,8 @@ class AppConfig {
 
     await Supabase.initialize(
       url: _supabaseUrl,
-      anonKey: _supabasePublishableKey,
+      publishableKey: _supabasePublishableKey,
+      authOptions: const FlutterAuthClientOptions(detectSessionInUri: kIsWeb),
     );
   }
 }
