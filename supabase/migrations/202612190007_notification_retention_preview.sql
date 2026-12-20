@@ -5,6 +5,32 @@ if auth.uid() is null then raise exception 'Authentication required' using errco
 update public.notification_outbox set read_at=coalesce(read_at,now()) where id=target_notification and recipient_id=auth.uid() and scheduled_at<=now();
 if not found then raise exception 'Notification not found' using errcode='P0002'; end if;
 end $$;
+
+-- Push token registration is required by the mobile client and retention jobs.
+-- Keep token ownership private: authenticated users can only manage their own rows.
+create table if not exists public.push_devices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  token text not null unique check (char_length(token) between 20 and 4096),
+  platform text not null check (platform in ('android','ios')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_devices_user_id_idx on public.push_devices(user_id);
+create index if not exists push_devices_updated_at_idx on public.push_devices(updated_at);
+alter table public.push_devices enable row level security;
+revoke all on public.push_devices from public,anon;
+grant select,insert,update,delete on public.push_devices to authenticated;
+do $policy$
+begin
+  create policy push_devices_own_rows on public.push_devices
+    for all to authenticated
+    using (user_id = (select auth.uid()))
+    with check (user_id = (select auth.uid()));
+exception when duplicate_object then null;
+end
+$policy$;
+
 create table public.retention_review_runs(id bigint generated always as identity primary key, reviewed_at timestamptz not null default now(), candidate_counts jsonb not null);
 alter table public.retention_review_runs enable row level security;
 revoke all on public.retention_review_runs from public,anon,authenticated;
