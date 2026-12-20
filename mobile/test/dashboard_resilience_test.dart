@@ -56,6 +56,19 @@ void main() {
         expect(find.text('Salon doluluğu'), findsNothing);
         expect(tester.takeException(), isNull);
       });
+      testWidgets('owner overview at $width and scale $scale', (tester) async {
+        tester.view.physicalSize = Size(width, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+          home: OwnerDashboardScreen(loadMembers: () async => [], loadOccupancy: () async => 30),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('Operasyon'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
       testWidgets('trainer navigation at $width and scale $scale', (tester) async {
         tester.view.physicalSize = Size(width, 720);
         tester.view.devicePixelRatio = 1;

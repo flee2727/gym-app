@@ -224,11 +224,12 @@ class _Brand extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 10),
-      const Column(
+      const Expanded(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'H2H FITNESS',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTheme.displayFont,
               fontSize: 13,
@@ -238,6 +239,7 @@ class _Brand extends StatelessWidget {
           ),
           Text(
             'ÜYE ALANI',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: AppTheme.muted,
               fontSize: 7,
@@ -246,7 +248,7 @@ class _Brand extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     ],
   );
 }
@@ -313,8 +315,8 @@ class _MembershipCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 15),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               Text(
                 days == null ? '—' : '$days',
@@ -348,13 +350,13 @@ class _MembershipCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 9),
-          Row(
+          Wrap(
+            spacing: 12, runSpacing: 4,
             children: [
               const Text(
                 'Üyeliğini aktif tut',
                 style: TextStyle(color: AppTheme.muted, fontSize: 9.5),
               ),
-              const Spacer(),
               Text(
                 active ? 'Devam ediyor' : 'Yenileme gerekli',
                 style: TextStyle(

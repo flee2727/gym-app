@@ -14,6 +14,7 @@ class OwnerAiAssistantScreen extends StatefulWidget {
 
 class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
   final _message = TextEditingController();
+  final _chatScroll = ScrollController();
   final List<Map<String, String>> _conversation = [];
   bool _busy = false;
   String? _error;
@@ -21,7 +22,16 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
   @override
   void dispose() {
     _message.dispose();
+    _chatScroll.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _chatScroll.hasClients) {
+        _chatScroll.jumpTo(_chatScroll.position.maxScrollExtent);
+      }
+    });
   }
 
   Future<void> _ask([String? suggested]) async {
@@ -36,6 +46,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
       _conversation.add({'role': 'user', 'text': prompt});
       _message.clear();
     });
+    _scrollToBottom();
     try {
       final String answer;
       if (widget.reply != null) {
@@ -57,6 +68,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
           'role': 'assistant',
           'text': answer,
         }));
+        _scrollToBottom();
       }
     } catch (error) {
       if (mounted) {
@@ -75,12 +87,13 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
       title: const Row(children: [
         Icon(Icons.auto_awesome, color: AppTheme.lime),
         SizedBox(width: 8),
-        Text('H2H YÖNETİM AI'),
+        Expanded(child: Text('H2H YÖNETİM AI', maxLines: 1, overflow: TextOverflow.ellipsis)),
       ]),
     ),
     body: Column(children: [
       Expanded(
         child: ListView(
+          controller: _chatScroll,
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
           children: [
             Container(

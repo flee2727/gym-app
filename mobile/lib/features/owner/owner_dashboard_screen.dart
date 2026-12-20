@@ -227,7 +227,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: 1.55,
+                        childAspectRatio: 1.0 / MediaQuery.textScalerOf(context).scale(1),
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         children: [
