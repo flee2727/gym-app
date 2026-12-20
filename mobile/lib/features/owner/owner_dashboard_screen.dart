@@ -20,6 +20,23 @@ class OwnerDashboardScreen extends StatefulWidget {
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _members;
   late Future<int?> _occupancy;
+  final _openedSections = <int>{0};
+  int _section = 0;
+
+  static const _sections = [
+    (label: 'Genel', icon: Icons.dashboard_outlined),
+    (label: 'Operasyon', icon: Icons.admin_panel_settings_outlined),
+    (label: 'Takvim', icon: Icons.calendar_month_outlined),
+    (label: 'Geçmiş', icon: Icons.history_rounded),
+    (label: 'Asistan', icon: Icons.auto_awesome_outlined),
+    (label: 'Başvurular', icon: Icons.person_add_alt_1_outlined),
+  ];
+
+  void _selectSection(int index) => setState(() {
+        _openedSections.add(index);
+        _section = index;
+      });
+
 
   @override
   void initState() {
@@ -69,35 +86,65 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _buildOverview(context),
+      const OwnerOperationsScreen(),
+      const OwnerStaffCalendarScreen(),
+      const OwnerAuditHistoryScreen(),
+      const OwnerAiAssistantScreen(),
+      const StaffApplicationScreen(review: true),
+    ];
+
+    return DefaultTabController(
+      length: _sections.length,
+      child: Scaffold(
+        body: IndexedStack(
+          index: _section,
+          children: [
+            for (var index = 0; index < pages.length; index++)
+              if (_openedSections.contains(index))
+                TickerMode(enabled: _section == index, child: pages[index])
+              else
+                const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: Material(
+          color: AppTheme.panel,
+          child: SafeArea(
+            top: false,
+            child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelColor: AppTheme.lime,
+              unselectedLabelColor: AppTheme.muted,
+              indicatorColor: AppTheme.lime,
+              indicatorSize: TabBarIndicatorSize.tab,
+              onTap: _selectSection,
+              tabs: [
+                for (final entry in _sections)
+                  Tab(
+                    icon: Icon(entry.icon),
+                    text: entry.label,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverview(BuildContext context) => Scaffold(
         appBar: AppBar(
           titleSpacing: 18,
           title: const _OwnerBrand(),
           actions: [
-            PopupMenuButton<Widget>(
-              tooltip: 'Diğer özellikler',
-              onSelected: (screen) => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => screen),
-              ),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: OwnerStaffCalendarScreen(), child: Text('Personel ve ders takvimi')),
-                PopupMenuItem(value: OwnerAuditHistoryScreen(), child: Text('Denetim geçmişi')),
-                PopupMenuItem(value: OwnerAiAssistantScreen(), child: Text('Yapay zekâ asistanı')),
-                PopupMenuItem(value: StaffApplicationScreen(review: true), child: Text('Personel başvuruları')),
-              ],
-            ),
             IconButton(
               tooltip: 'Bildirimler',
               icon: const Icon(Icons.notifications_none_rounded),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const NotificationInboxScreen()),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Operasyonlar',
-              icon: const Icon(Icons.admin_panel_settings_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const OwnerOperationsScreen()),
               ),
             ),
             PopupMenuButton<String>(
