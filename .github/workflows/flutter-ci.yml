@@ -336,6 +336,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: Build H2HFİTNESS debug APK
+        id: build_android
         if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         working-directory: /tmp/h2hfitness
         env:
@@ -366,14 +367,24 @@ jobs:
               path.parent.mkdir(parents=True,exist_ok=True)
               ElementTree(root).write(path,encoding='utf-8',xml_declaration=True)
           PYCONFIG
+          source_commit="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+          test "$source_commit" = "$GITHUB_SHA"
+          build_number=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          base_version=$(sed -nE 's/^version: ([^+[:space:]]+).*$/\1/p' pubspec.yaml)
+          test -n "$base_version"
+          package_name="h2hfitness-${source_commit:0:7}-${build_number}"
           for attempt in 1 2 3; do
             if flutter build apk --debug --no-pub \
+              --build-number="$build_number" \
+              --build-name="${base_version}+${build_number}" \
               --dart-define=SUPABASE_URL="$SUPABASE_URL" \
               --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
               --dart-define=FCM_PROJECT_ID="$FCM_PROJECT_ID" \
               --dart-define=FCM_API_KEY="$FCM_API_KEY" \
               --dart-define=FCM_APP_ID="$FCM_APP_ID" \
               --dart-define=FCM_SENDER_ID="$FCM_SENDER_ID"; then
+              cp build/app/outputs/flutter-apk/app-debug.apk "$package_name.apk"
+              printf 'package=%s\n' "$package_name" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -388,8 +399,8 @@ jobs:
         if: (github.event_name == 'workflow_dispatch' && inputs.build_apk) || (github.event_name == 'push' && github.ref == 'refs/heads/feature/h2hfitness-community-events-pt-requests-20261217' && contains(github.event.head_commit.message, '[build-apk]'))
         uses: actions/upload-artifact@v4
         with:
-          name: h2hfitness-debug-apk
-          path: /tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
+          name: ${{ steps.build_android.outputs.package }}
+          path: /tmp/h2hfitness/${{ steps.build_android.outputs.package }}.apk
           if-no-files-found: error
           retention-days: 7
 

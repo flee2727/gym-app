@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/widgets/startup_splash.dart';
 import 'core/notifications/push_service.dart';
 import 'core/config/app_config.dart';
 import 'features/auth/auth_repository.dart';
@@ -74,14 +75,17 @@ class _SessionGate extends StatefulWidget {
 }
 
 class _SessionGateState extends State<_SessionGate> {
-  late Future<Map<String, dynamic>?> _profile;
-  Future<bool>? _onboarding;
+  Future<({String? role, bool complete, String? error})>? _session;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _session ??= _loadSession();
+  }
 
   @override
   void initState() {
     super.initState();
-    _profile = _loadProfile();
-    _onboarding = _loadOnboarding();
     PushService.instance.restore(widget.userId);
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerNotifications());
   }
@@ -129,51 +133,68 @@ class _SessionGateState extends State<_SessionGate> {
     return future;
   }
 
-  void _retry() => setState(() {
-    _profile = _loadProfile();
-    _onboarding = null;
-  });
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>?>(
-    future: _profile,
-    builder: (context, profile) {
-      if (profile.connectionState != ConnectionState.done) {
-        return const _GateStatus(message: 'Hesabın doğrulanıyor…');
+  Future<({String? role, bool complete, String? error})> _loadSession() async {
+    final minimum = MediaQuery.disableAnimationsOf(context)
+        ? Future<void>.value()
+        : Future<void>.delayed(StartupSplash.minimumDuration);
+    final onboarding = _loadOnboarding();
+    try {
+      final profile = await _loadProfile();
+      if (profile == null) {
+        return (role: null, complete: false, error: 'Profil yüklenemedi.');
       }
-      if (profile.hasError || profile.data == null) {
-        return _GateStatus(message: 'Profil yüklenemedi.', retry: _retry);
-      }
-      final role = profile.data!['role'] as String?;
+      final role = profile['role'] as String?;
       final destination = resolveAppDestination(role: role);
       if (destination == null) {
-        return _GateStatus(message: 'Hesap rolü doğrulanamadı.', retry: _retry);
+        return (role: null, complete: false, error: 'Hesap rolü doğrulanamadı.');
       }
-      if (destination == AppDestination.owner) return const OwnerDashboardScreen();
-      if (destination == AppDestination.personalTrainer || destination == AppDestination.dietitian) {
-        return StaffDashboardScreen(key: ValueKey(role), role: role!);
+      if (destination != AppDestination.member) {
+        return (role: role, complete: false, error: null);
       }
-      if (destination == AppDestination.reception) return const ReceptionDashboardScreen();
-      return FutureBuilder<bool>(
-        future: _onboarding ??= _loadOnboarding(),
-        builder: (context, onboarding) {
-          if (onboarding.connectionState != ConnectionState.done) {
-            return const _GateStatus(message: 'Üyelik bilgilerin hazırlanıyor…');
-          }
-          if (onboarding.hasError) {
-            return _GateStatus(message: 'Üyelik bilgileri yüklenemedi.', retry: _retry);
-          }
-          return onboarding.data == true ? const MembershipAccessGate() : OnboardingScreen(onCompleted: _retry);
-        },
-      );
+      try {
+        return (role: role, complete: await onboarding, error: null);
+      } catch (_) {
+        return (role: role, complete: false, error: 'Üyelik bilgileri yüklenemedi.');
+      }
+    } catch (_) {
+      return (role: null, complete: false, error: 'Profil yüklenemedi.');
+    } finally {
+      await minimum;
+    }
+  }
+
+  void _retry() => setState(() => _session = _loadSession());
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<({String? role, bool complete, String? error})>(
+    future: _session,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const StartupSplash();
+      }
+      final session = snapshot.data;
+      if (session == null || session.error != null) {
+        return _GateStatus(message: session?.error ?? 'Profil yüklenemedi.', retry: _retry);
+      }
+      return switch (resolveAppDestination(role: session.role)) {
+        AppDestination.owner => const OwnerDashboardScreen(),
+        AppDestination.personalTrainer || AppDestination.dietitian =>
+          StaffDashboardScreen(key: ValueKey(session.role), role: session.role!),
+        AppDestination.reception => const ReceptionDashboardScreen(),
+        AppDestination.member => session.complete
+            ? const MembershipAccessGate()
+            : OnboardingScreen(onCompleted: _retry),
+        _ => _GateStatus(message: 'Hesap rolü doğrulanamadı.', retry: _retry),
+      };
     },
   );
 }
 
 class _GateStatus extends StatelessWidget {
-  const _GateStatus({required this.message, this.retry});
+  const _GateStatus({required this.message, required this.retry});
   final String message;
-  final VoidCallback? retry;
+  final VoidCallback retry;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -184,11 +205,8 @@ class _GateStatus extends StatelessWidget {
         const SizedBox(height: 16),
         Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),
-        if (retry == null) const CircularProgressIndicator()
-        else ...[
-          FilledButton(onPressed: retry, child: const Text('Yeniden dene')),
-          TextButton(onPressed: () => signOutWithPush(Supabase.instance.client), child: const Text('Giriş ekranına dön')),
-        ],
+        FilledButton(onPressed: retry, child: const Text('Yeniden dene')),
+        TextButton(onPressed: () => signOutWithPush(Supabase.instance.client), child: const Text('Giriş ekranına dön')),
       ]),
     )),
   );

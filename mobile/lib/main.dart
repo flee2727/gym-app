@@ -89,7 +89,7 @@ class _BootstrapState extends State<_Bootstrap> {
       if (!mounted) return;
       final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ??
           WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-      if (!reduceMotion) await Future<void>.delayed(const Duration(milliseconds: 850));
+      if (!reduceMotion) await Future<void>.delayed(StartupSplash.minimumDuration);
       if (mounted) setState(() => _introComplete = true);
     });
   }
@@ -103,8 +103,7 @@ class _BootstrapState extends State<_Bootstrap> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
         home: StartupSplash(
-          message: snapshot.hasError ? 'Başlatılamadı. Bağlantını kontrol et.' : 'Bağlantı hazırlanıyor…',
-          failed: snapshot.hasError,
+          message: snapshot.hasError ? 'Başlatılamadı. Bağlantını kontrol et.' : null,
         ),
       );
     },

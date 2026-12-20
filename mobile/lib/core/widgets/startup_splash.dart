@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 class StartupSplash extends StatelessWidget {
-  const StartupSplash({super.key, required this.message, this.failed = false, this.onRetry});
-  final String message;
-  final bool failed;
+  const StartupSplash({super.key, this.message, this.onRetry});
+  static const animationDuration = Duration(milliseconds: 1100);
+  static const minimumDuration = Duration(milliseconds: 1450);
+  final String? message;
   final VoidCallback? onRetry;
 
   @override
@@ -14,7 +15,7 @@ class StartupSplash extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           TweenAnimationBuilder<double>(
             tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
-            duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 850),
+            duration: reduceMotion ? Duration.zero : animationDuration,
             curve: Curves.easeOutCubic,
             builder: (context, progress, child) => Opacity(
               opacity: progress, child: Transform.scale(scale: .9 + .1 * progress, child: child)),
@@ -29,16 +30,17 @@ class StartupSplash extends StatelessWidget {
               const Text('FITNESS', style: TextStyle(color: Colors.white, fontSize: 16, letterSpacing: 7)),
               const SizedBox(height: 13),
               TweenAnimationBuilder<double>(tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
-                duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 850),
+                duration: reduceMotion ? Duration.zero : animationDuration,
                 builder: (context, width, _) => Container(height: 2, width: 156 * width, color: const Color(0xFFFF7518))),
               const SizedBox(height: 16),
               const Text('EN İYİSİNİN BİR İYİSİ', textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white, fontSize: 12, letterSpacing: 2)),
             ])),
-          const SizedBox(height: 32),
-          if (!failed) const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF7518))),
-          const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB0B0B0))),
+          if (message != null) ...[
+            const SizedBox(height: 28),
+            Text(message!, textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFB0B0B0))),
+          ],
           if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Tekrar dene')),
         ])),
       ),

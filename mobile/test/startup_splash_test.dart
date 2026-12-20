@@ -10,8 +10,9 @@ void main() {
       data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(2)),
       child:child!,
     ),home:const StartupSplash(message:'Bağlantı hazırlanıyor…')));
-    await tester.pump(const Duration(seconds:1));
+    await tester.pump(StartupSplash.minimumDuration);
     expect(find.text('EN İYİSİNİN BİR İYİSİ'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
