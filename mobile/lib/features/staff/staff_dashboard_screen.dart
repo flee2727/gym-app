@@ -1,4 +1,5 @@
 import '../owner/owner_staff_calendar_screen.dart';
+import '../owner/member_inactivity.dart';
 import '../member/pt_messaging_screen.dart';
 import 'weekly_service_plan_screen.dart';
 import 'member_shared_activity_screen.dart';
@@ -25,6 +26,8 @@ class StaffDashboardScreen extends StatefulWidget {
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   late Future<List<Map<String, dynamic>>> _students;
   bool get _isPt => widget.role == 'pt';
+  int _section = 0;
+  final _openedSections = <int>{0};
 
   @override
   void initState() {
@@ -43,10 +46,18 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     final ids = assignments.map((row) => row['member_id'] as String).toList();
     if (ids.isEmpty) return [];
     final profiles = await client.from('profiles')
-      .select('id,full_name,phone')
+      .select('id,full_name,phone,created_at')
       .inFilter('id', ids)
       .order('full_name');
-    return List<Map<String, dynamic>>.from(profiles);
+    final result = List<Map<String, dynamic>>.from(profiles);
+    if (_isPt) {
+      for (final profile in result) {
+        final visits = await client.from('checkins').select('checked_in_at')
+            .eq('member_id', profile['id']).order('checked_in_at', ascending: false).limit(1);
+        profile['last_checkin'] = visits.isEmpty ? null : visits.first['checked_in_at'];
+      }
+    }
+    return result;
   }
 
   Future<void> _editNutritionRules(String memberId, String memberName) async {
@@ -102,8 +113,45 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: mix4AppBar(
+  Widget build(BuildContext context) {
+    if (!_isPt) return _studentsScreen(context);
+    final pages = <Widget>[
+      _studentsScreen(context),
+      const OwnerStaffCalendarScreen(ownerControls: false, ptControls: true, availabilityControls: true),
+      const PtAppointmentsScreen(),
+      const PtMessagingScreen(),
+      const NotificationInboxScreen(),
+    ];
+    const labels = ['Danışanlar', 'Takvim', 'Randevular', 'Mesajlar', 'Bildirimler'];
+    const icons = [Icons.people_outline, Icons.calendar_month_outlined,
+      Icons.event_available_outlined, Icons.chat_bubble_outline, Icons.notifications_none];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Antrenör'), actions: [
+        IconButton(tooltip: 'Çıkış yap', onPressed: () => AuthRepository(Supabase.instance.client).signOut(), icon: const Icon(Icons.logout_rounded)),
+      ]),
+      body: IndexedStack(index: _section, children: [
+        for (var i = 0; i < pages.length; i++)
+          if (_openedSections.contains(i)) TickerMode(enabled: _section == i, child: pages[i])
+          else const SizedBox.shrink(),
+      ]),
+      bottomNavigationBar: Material(color: AppTheme.panel, child: SafeArea(top: false,
+        child: Row(children: [
+          for (var i = 0; i < labels.length; i++) Expanded(child: InkWell(
+            onTap: () => setState(() { _section = i; _openedSections.add(i); }),
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
+              mainAxisSize: MainAxisSize.min, children: [
+                Icon(icons[i], size: 21, color: i == _section ? AppTheme.lime : AppTheme.muted),
+                Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: i == _section ? AppTheme.lime : AppTheme.muted)),
+              ],
+            )),
+          )),
+        ]))),
+    );
+  }
+
+  Widget _studentsScreen(BuildContext context) => Scaffold(
+    appBar: _isPt ? null : mix4AppBar(
       title: _isPt ? 'Antrenör' : 'Diyetisyen',
       eyebrow: 'H2H PERSONEL',
       icon: _isPt ? Icons.fitness_center_rounded : Icons.restaurant_menu_rounded,
@@ -138,7 +186,22 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Danışanlar yüklenemedi', message: 'Atamaları ve bağlantını kontrol edip yeniden dene.');
         final students = snapshot.data ?? [];
         if (students.isEmpty) return const Mix4EmptyState(icon: Icons.people_outline_rounded, title: 'Henüz danışan yok', message: 'Salon sahibi sana üye atadığında burada görünecek.');
+        final inactive = students.where((student) => isMemberInactive(
+          now: DateTime.now(),
+          lastVisit: DateTime.tryParse(student['last_checkin']?.toString() ?? ''),
+          registeredAt: DateTime.tryParse(student['created_at']?.toString() ?? ''),
+        )).toList();
         return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          if (_isPt) Card(child: ExpansionTile(
+            initiallyExpanded: inactive.isNotEmpty,
+            leading: const Icon(Icons.person_off_outlined),
+            title: Text('14 günü aşan ziyaret arası: ${inactive.length}'),
+            children: [
+              if (inactive.isEmpty) const ListTile(title: Text('Bu grupta danışan yok.')),
+              for (final member in inactive) ListTile(title: Text(member['full_name'] as String? ?? 'Danışan'),
+                subtitle: Text(member['last_checkin'] == null ? 'Henüz giriş kaydı yok' : 'Son giriş: ${DateTime.parse(member['last_checkin'].toString()).toLocal().toString().split(' ').first}')),
+            ],
+          )),
           Mix4PageHeader(
             eyebrow: _isPt ? 'PT PANELİ' : 'DİYETİSYEN PANELİ',
             title: _isPt ? 'Öğrencilerim' : 'Danışanlarım',
@@ -146,20 +209,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             trailing: Mix4Badge(label: '${students.length} AKTİF'),
           ),
           const SizedBox(height: 18),
-          if (_isPt) ...[
-            Card(child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Birebir antrenman programı', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 6),
-                const Text('Her danışan için ayrı günler ve egzersizler belirle. Program yalnızca seçtiğin üyeye atanır. Hazır program paylaşımı yoktur.'),
-                const SizedBox(height: 12),
-                ...students.map((student) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
-                  title: Text(student['full_name'] as String? ?? 'Danışan'),
-                  subtitle: const Text('Kişiye özel program oluştur'),
-                  trailing: const Icon(Icons.chevron_right),
+          ...students.map((student) => Card(
+            child: ExpansionTile(
+              leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
+              title: Text(student['full_name'] as String? ?? 'Üye'),
+              subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
+              children: [
+                if (_isPt) ListTile(
+                  leading: const Icon(Icons.edit_note),
+                  title: const Text('Kişiye özel program oluştur'),
                   onTap: () async {
                     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
                       builder: (_) => PtProgramEditorScreen(
@@ -169,17 +227,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     ));
                     if (changed == true && mounted) setState(() {});
                   },
-                )),
-              ]),
-            )),
-            const Divider(height: 28),
-          ],
-          ...students.map((student) => Card(
-            child: ExpansionTile(
-              leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
-              title: Text(student['full_name'] as String? ?? 'Üye'),
-              subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
-              children: [
+                ),
                 if (!_isPt) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -273,20 +321,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     ),
                   ),
                 ),
-                if (_isPt) FutureBuilder<List<Map<String, dynamic>>>(
-                  future: Supabase.instance.client.from('workout_logs')
-                    .select('performed_at,set_number,reps,weight,exercises(name)')
-                    .eq('member_id', student['id'])
-                    .order('performed_at', ascending: false)
-                    .limit(15)
-                    .then((rows) => List<Map<String, dynamic>>.from(rows)),
-                  builder: (context, logs) {
-                    if (logs.connectionState != ConnectionState.done) return const Padding(
-                      padding: EdgeInsets.all(12), child: LinearProgressIndicator());
-                    if (logs.hasError) return const ListTile(title: Text('Antrenman geçmişi yüklenemedi.'));
-                    final entries = logs.data ?? [];
-                    if (entries.isEmpty) return const ListTile(title: Text('Henüz antrenman kaydı yok.'));
-                    return Column(children: [
+                if (_isPt) ...[
                       ListTile(
                         leading: const Icon(Icons.calendar_view_week),
                         title: const Text('Haftalık hizmet planı'),
@@ -308,6 +343,21 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                           ),
                         )),
                       ),
+                ],
+                if (_isPt) FutureBuilder<List<Map<String, dynamic>>>(
+                  future: Supabase.instance.client.from('workout_logs')
+                    .select('performed_at,set_number,reps,weight,exercises(name)')
+                    .eq('member_id', student['id'])
+                    .order('performed_at', ascending: false)
+                    .limit(15)
+                    .then((rows) => List<Map<String, dynamic>>.from(rows)),
+                  builder: (context, logs) {
+                    if (logs.connectionState != ConnectionState.done) return const Padding(
+                      padding: EdgeInsets.all(12), child: LinearProgressIndicator());
+                    if (logs.hasError) return const ListTile(title: Text('Antrenman geçmişi yüklenemedi.'));
+                    final entries = logs.data ?? [];
+                    if (entries.isEmpty) return const ListTile(title: Text('Henüz antrenman kaydı yok.'));
+                    return Column(children: [
                       const ListTile(leading: Icon(Icons.insights), title: Text('Son antrenman kayıtları')),
                       ...entries.map((entry) {
                         final exercise = entry['exercises'] as Map? ?? {};

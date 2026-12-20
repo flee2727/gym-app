@@ -4,7 +4,6 @@ import '../community/community_hub_screen.dart';
 import 'member_sport_features_screen.dart';
 import 'pt_messaging_screen.dart';
 import 'member_exercise_log_screen.dart';
-import '../staff/weekly_service_plan_screen.dart';
 import 'member_pricing_screen.dart';
 import 'member_strength_league_screen.dart';
 import 'package:flutter/material.dart';
@@ -97,26 +96,11 @@ class MemberHomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               _MembershipCard(data: data),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _MetricTile(
-                      icon: Icons.groups_2_outlined,
-                      label: 'Salon doluluğu',
-                      value: data.occupancyPercent == null ? '—' : '%${data.occupancyPercent}',
-                      hint: 'Anlık durum',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _MetricTile(
-                      icon: Icons.event_available_outlined,
-                      label: 'Kalan süre',
-                      value: data.remainingDays == null ? '—' : '${data.remainingDays} gün',
-                      hint: 'Üyelik',
-                    ),
-                  ),
-                ],
+              _MetricTile(
+                icon: Icons.event_available_outlined,
+                label: 'Kalan süre',
+                value: data.remainingDays == null ? '—' : '${data.remainingDays} gün',
+                hint: 'Üyelik',
               ),
               if (data.error != null) ...[
                 const SizedBox(height: 12),
@@ -170,7 +154,6 @@ class MemberHomeScreen extends ConsumerWidget {
                 (Icons.sell_outlined, 'Salon fiyatları', const MemberPricingScreen()),
                 if (hasPt) ...[
                   (Icons.chat_bubble_outline, 'PT mesajları', const PtMessagingScreen()),
-                  (Icons.calendar_view_week_outlined, 'Haftalık plan', const WeeklyServicePlanScreen()),
                 ],
               ])
                 Card(

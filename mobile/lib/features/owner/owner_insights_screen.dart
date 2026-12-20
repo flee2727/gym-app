@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
 
 import '../../core/utils/membership_selection.dart';
+import 'member_inactivity.dart';
 
 class OwnerInsightsScreen extends StatefulWidget {
   const OwnerInsightsScreen({super.key});
@@ -22,14 +23,10 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
   Future<List<Map<String, dynamic>>> _fetch() async {
     final client = Supabase.instance.client;
     final profiles = await client.from('profiles')
-        .select('id,full_name,phone')
+        .select('id,full_name,phone,created_at')
         .eq('role', 'member')
         .order('full_name');
     final result = <Map<String, dynamic>>[];
-    final since = DateTime.now()
-        .subtract(const Duration(days: 30))
-        .toUtc()
-        .toIso8601String();
     for (final profile in profiles) {
       final id = profile['id'] as String;
       final memberships = await client.from('memberships')
@@ -40,7 +37,6 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
       final checkins = await client.from('checkins')
           .select('checked_in_at')
           .eq('member_id', id)
-          .gte('checked_in_at', since)
           .order('checked_in_at', ascending: false)
           .limit(1);
       result.add({
@@ -53,7 +49,7 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
   }
 
   String _lastVisit(dynamic value) {
-    if (value == null) return 'Son 30 günde giriş yok';
+    if (value == null) return 'Henüz giriş kaydı yok';
     final date = DateTime.tryParse(value.toString())?.toLocal();
     if (date == null) return 'Tarih bilinmiyor';
     return 'Son giriş: ${date.day}.${date.month}.${date.year}';
@@ -87,7 +83,10 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             ending.add(row);
           }
           final visit = DateTime.tryParse(row['last_checkin']?.toString() ?? '');
-          if (visit == null || now.difference(visit).inDays >= 14) inactive.add(row);
+          final registered = DateTime.tryParse(row['created_at']?.toString() ?? '');
+          if (isMemberInactive(now: now, lastVisit: visit, registeredAt: registered)) {
+            inactive.add(row);
+          }
         }
         Widget metric(String title, int count, IconData icon) => Expanded(
           child: SizedBox(height: 116, child: Mix4StatCard(label: title, value: '$count', icon: icon)),
@@ -120,9 +119,9 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             const SizedBox(width: 8),
             metric('14+ gün gelmeyen', inactive.length, Icons.person_off_rounded),
           ]),
+          section('14 günden uzun süredir gelmeyenler', inactive, 'Bu grupta üye yok.'),
           section('Üyeliği bitmek üzere', ending, 'Yakında bitecek üyelik yok.'),
           section('Üyeliği sona eren / olmayan', expired, 'Bu grupta üye yok.'),
-          section('Son 14 gündür gelmeyenler', inactive, 'Düzenli ziyaret görünüyor.'),
         ]);
       },
     ),

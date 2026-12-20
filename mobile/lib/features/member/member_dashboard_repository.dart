@@ -4,13 +4,11 @@ class MemberDashboard {
   const MemberDashboard({
     this.name = 'Üye',
     this.remainingDays,
-    this.occupancyPercent,
     this.error,
   });
 
   final String name;
   final int? remainingDays;
-  final int? occupancyPercent;
   final String? error;
 }
 
@@ -26,11 +24,8 @@ class MemberDashboardRepository {
 
     var name = 'Üye';
     int? remaining;
-    int? occupancy;
     String? loadError;
 
-    // Load each dashboard section independently. A failure in the optional
-    // occupancy RPC must not hide the member's own membership information.
     try {
       final profile = await _client
           .from('profiles')
@@ -67,16 +62,9 @@ class MemberDashboardRepository {
       loadError = 'Üyelik bilgisi şu anda yüklenemedi.';
     }
 
-    try {
-      occupancy = await _client.rpc('get_gym_occupancy') as int?;
-    } catch (_) {
-      // Occupancy is supplemental; keep the rest of the dashboard usable.
-    }
-
     return MemberDashboard(
       name: name,
       remainingDays: remaining,
-      occupancyPercent: occupancy,
       error: loadError,
     );
   }

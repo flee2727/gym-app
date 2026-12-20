@@ -1,7 +1,6 @@
 import 'owner_staff_calendar_screen.dart';
 import 'owner_audit_history_screen.dart';
 import 'owner_ai_assistant_screen.dart';
-import '../staff/staff_application_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -29,7 +28,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     (label: 'Takvim', icon: Icons.calendar_month_outlined),
     (label: 'Geçmiş', icon: Icons.history_rounded),
     (label: 'Asistan', icon: Icons.auto_awesome_outlined),
-    (label: 'Başvurular', icon: Icons.person_add_alt_1_outlined),
   ];
 
   void _selectSection(int index) => setState(() {
@@ -93,7 +91,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       const OwnerStaffCalendarScreen(),
       const OwnerAuditHistoryScreen(),
       const OwnerAiAssistantScreen(),
-      const StaffApplicationScreen(review: true),
     ];
 
     return DefaultTabController(
@@ -104,7 +101,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           children: [
             for (var index = 0; index < pages.length; index++)
               if (_openedSections.contains(index))
-                TickerMode(enabled: _section == index, child: pages[index])
+                TickerMode(key: ValueKey(index), enabled: _section == index, child: pages[index])
               else
                 const SizedBox.shrink(),
           ],
@@ -114,8 +111,10 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           child: SafeArea(
             top: false,
             child: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
+              isScrollable: false,
+              labelPadding: EdgeInsets.zero,
+              labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(fontSize: 10),
               labelColor: AppTheme.lime,
               unselectedLabelColor: AppTheme.muted,
               indicatorColor: AppTheme.lime,
@@ -125,7 +124,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 for (final entry in _sections)
                   Tab(
                     icon: Icon(entry.icon),
-                    text: entry.label,
+                    child: Text(entry.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
                   ),
               ],
             ),

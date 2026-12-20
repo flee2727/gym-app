@@ -112,6 +112,31 @@ class _WorkoutProgramScreen extends StatefulWidget {
 
 class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
   bool _saving = false;
+  late Future<Map<String, int>> _todaySets;
+
+  @override
+  void initState() {
+    super.initState();
+    _todaySets = _loadTodaySets();
+  }
+
+  Future<Map<String, int>> _loadTodaySets() async {
+    final client = Supabase.instance.client;
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    final end = DateTime(now.year, now.month, now.day + 1);
+    final rows = await client.from('workout_logs')
+        .select('workout_item_id')
+        .eq('member_id', client.auth.currentUser!.id)
+        .gte('performed_at', start.toUtc().toIso8601String())
+        .lt('performed_at', end.toUtc().toIso8601String());
+    final counts = <String, int>{};
+    for (final row in rows) {
+      final id = row['workout_item_id'] as String?;
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
+  }
 
   Future<void> _logSet(Map<String, dynamic> item) async {
     final reps = TextEditingController(text: '10');
@@ -178,9 +203,11 @@ class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
           'reps': int.parse(reps.text),
           'weight': double.parse(weight.text.replaceAll(',', '.'))
         });
-        if (mounted)
+        if (mounted) {
+          setState(() => _todaySets = _loadTodaySets());
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('Set kaydedildi.')));
+        }
       } catch (_) {
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -204,7 +231,9 @@ class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
         eyebrow: 'ANTRENMAN',
         icon: Icons.fitness_center_rounded,
       ),
-      body: ListView(
+      body: FutureBuilder<Map<String, int>>(
+        future: _todaySets,
+        builder: (context, snapshot) => ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
         children: [
           Mix4PageHeader(
@@ -212,6 +241,8 @@ class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
             title: program['name'] as String,
             subtitle: programPeriodLabel(program) ?? 'Antrenman programı',
           ),
+          if (snapshot.hasError)
+            ListTile(title: const Text('Bugünkü setler yüklenemedi.'), trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: () => setState(() => _todaySets = _loadTodaySets()))),
           if (days.isEmpty)
             const ListTile(
                 title: Text('Bu programa henüz egzersiz eklenmedi.')),
@@ -224,25 +255,28 @@ class _WorkoutProgramScreenState extends State<_WorkoutProgramScreen> {
             const SizedBox(height: 8),
             for (final item in List<Map<String, dynamic>>.from(
                 day['workout_items'] as List))
-              _exercise(item),
+              _exercise(item, snapshot.data?[item['id']] ?? 0),
           ],
         ],
+      ),
       ),
     );
   }
 
-  Widget _exercise(Map<String, dynamic> item) {
+  Widget _exercise(Map<String, dynamic> item, int count) {
     final exercise = item['exercises'] as Map? ?? {};
     final notes = item['notes'] as String? ?? '';
     final weight = item['target_weight'];
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.sports_gymnastics, color: AppTheme.lime),
+        leading: Icon(count > 0 ? Icons.check_circle : Icons.sports_gymnastics,
+            color: count > 0 ? Colors.green : AppTheme.lime),
         title: Text(exercise['name'] as String? ?? 'Egzersiz'),
         subtitle: Text([
           '${item['target_sets']} set × ${item['target_reps']} tekrar',
           if (weight != null) '$weight kg',
           if (notes.isNotEmpty) notes,
+          if (count > 0) 'Bugün $count set',
         ].join(' · ')),
         trailing: IconButton(
           onPressed: _saving ? null : () => _logSet(item),
