@@ -1,3 +1,5 @@
+import '../staff/staff_application_screen.dart';
+import 'member_profile_insights.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -134,6 +136,24 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     ListTile(leading:const Icon(Icons.privacy_tip_outlined),title:const Text('AI veri aktarım izni'),subtitle:const Text('İzin durumunu görüntüle veya geri çek'),onTap:_aiPrivacy),
     ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('Yaş ve veli doğrulaması'),onTap:_ageStatus),
     ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Hesap silme talebi'),onTap:_requestDeletion),
+    for (final (title, icon, screen) in const [
+      ('Ölçüm geçmişi', Icons.monitor_weight_outlined, MemberMeasurementsTab()),
+      ('Sağlık özeti', Icons.health_and_safety_outlined, MemberHealthSummaryTab()),
+    ])
+      ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: screen),
+        )),
+      ),
+    ListTile(
+      leading: const Icon(Icons.person_add_alt),
+      title: const Text('Personel başvurusu'),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const StaffApplicationScreen(),
+      )),
+    ),
     const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
       if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();

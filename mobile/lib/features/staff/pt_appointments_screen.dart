@@ -3,7 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
 
 class PtAppointmentsScreen extends StatefulWidget {
-  const PtAppointmentsScreen({super.key});
+  const PtAppointmentsScreen({super.key, this.ownerView = false});
+  final bool ownerView;
   @override
   State<PtAppointmentsScreen> createState() => _PtAppointmentsScreenState();
 }
@@ -14,9 +15,9 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
   void initState() { super.initState(); _load(); }
   void _load() {
     final client = Supabase.instance.client;
-    _appointments = client.from('pt_appointments')
-      .select('id,starts_at,ends_at,status,member_note,profiles!pt_appointments_member_id_fkey(full_name,phone)')
-      .eq('pt_id', client.auth.currentUser!.id)
+    final query = client.from('pt_appointments')
+      .select('id,starts_at,ends_at,status,member_note,profiles!pt_appointments_member_id_fkey(full_name,phone)');
+    _appointments = (widget.ownerView ? query : query.eq('pt_id', client.auth.currentUser!.id))
       .order('starts_at')
       .then((rows) => List<Map<String, dynamic>>.from(rows));
   }

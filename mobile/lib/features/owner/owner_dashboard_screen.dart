@@ -1,3 +1,7 @@
+import 'owner_staff_calendar_screen.dart';
+import 'owner_audit_history_screen.dart';
+import 'owner_ai_assistant_screen.dart';
+import '../staff/staff_application_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -70,6 +74,18 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           titleSpacing: 18,
           title: const _OwnerBrand(),
           actions: [
+            PopupMenuButton<Widget>(
+              tooltip: 'Diğer özellikler',
+              onSelected: (screen) => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => screen),
+              ),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: OwnerStaffCalendarScreen(), child: Text('Personel ve ders takvimi')),
+                PopupMenuItem(value: OwnerAuditHistoryScreen(), child: Text('Denetim geçmişi')),
+                PopupMenuItem(value: OwnerAiAssistantScreen(), child: Text('Yapay zekâ asistanı')),
+                PopupMenuItem(value: StaffApplicationScreen(review: true), child: Text('Personel başvuruları')),
+              ],
+            ),
             IconButton(
               tooltip: 'Bildirimler',
               icon: const Icon(Icons.notifications_none_rounded),

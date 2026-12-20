@@ -7,6 +7,8 @@ environment:
   sdk: ">=3.4.0 <4.0.0"
 
 dependencies:
+  health: ^13.3.2
+  permission_handler: ^12.0.1
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.6.1
@@ -27,6 +29,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/branding/startup_wordmark.svg
+    - assets/branding/catalogue_v2.webp
+    - assets/branding/gym_editorial_v2.webp
     - assets/branding/gym_logo.svg
   fonts:
     - family: BricolageGrotesque

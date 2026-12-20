@@ -1,3 +1,12 @@
+import 'member_attendance_action.dart';
+import 'member_profile_insights.dart';
+import '../community/community_hub_screen.dart';
+import 'member_sport_features_screen.dart';
+import 'pt_messaging_screen.dart';
+import 'member_exercise_log_screen.dart';
+import '../staff/weekly_service_plan_screen.dart';
+import 'member_pricing_screen.dart';
+import 'member_strength_league_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +29,22 @@ class MemberHomeScreen extends ConsumerWidget {
         titleSpacing: 18,
         title: const _Brand(),
         actions: [
+            PopupMenuButton<Widget>(
+              tooltip: 'Diğer özellikler',
+              onSelected: (screen) => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => screen),
+              ),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: CommunityHubScreen(), child: Text('Topluluk ve PT talebi')),
+                PopupMenuItem(value: PtMessagingScreen(), child: Text('PT mesajları')),
+                PopupMenuItem(value: MemberGrowthHubScreen(), child: Text('Spor ve aktivite')),
+                PopupMenuItem(value: MemberExerciseLogScreen(), child: Text('Egzersiz kaydı')),
+                PopupMenuItem(value: WeeklyServicePlanScreen(), child: Text('Haftalık plan')),
+                PopupMenuItem(value: Scaffold(appBar: AppBar(title: const Text('Antrenman geçmişi')), body: const MemberWorkoutHistoryTab()), child: const Text('Antrenman geçmişi')),
+                PopupMenuItem(value: MemberStrengthLeagueScreen(), child: Text('Kuvvet ligi')),
+                PopupMenuItem(value: MemberPricingScreen(), child: Text('Salon fiyatları')),
+              ],
+            ),
           IconButton(
             tooltip: 'Bildirimler',
             onPressed: () => Navigator.of(context).push(
@@ -34,7 +59,7 @@ class MemberHomeScreen extends ConsumerWidget {
               if (value == 'refresh') ref.invalidate(memberDashboardProvider);
               if (value == 'logout') ref.read(authRepositoryProvider).signOut();
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(value: 'refresh', child: Text('Yenile')),
               PopupMenuItem(value: 'logout', child: Text('Çıkış yap')),
             ],
@@ -108,6 +133,7 @@ class MemberHomeScreen extends ConsumerWidget {
               if (data.error != null) ...[
                 const SizedBox(height: 12),
                 _InlineError(message: data.error!),
+              const MemberAttendanceAction(),
               ],
               const SizedBox(height: 20),
               Text('Hızlı erişim', style: Theme.of(context).textTheme.titleLarge),

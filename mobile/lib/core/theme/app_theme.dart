@@ -11,6 +11,16 @@ abstract final class AppTheme {
   static const muted = Color(0xFF8D9AAB);
   static const ink = Color(0xFFF4F7F2);
 
+  static const white = ink;
+  static const surfaceBorder = line;
+  static const accentSoft = Color(0xFF304222);
+  static const orange = Color(0xFFFF7518);
+  static const danger = Color(0xFFFF626C);
+  static const warning = Color(0xFFFFBC67);
+  static const success = mint;
+  static const radiusCard = 18.0;
+  static const radiusControl = 12.0;
+
   static const displayFont = 'BricolageGrotesque';
   static const bodyFont = 'Manrope';
 

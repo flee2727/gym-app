@@ -1,3 +1,7 @@
+import '../owner/owner_staff_calendar_screen.dart';
+import '../member/pt_messaging_screen.dart';
+import 'weekly_service_plan_screen.dart';
+import 'member_shared_activity_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
@@ -104,6 +108,23 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       eyebrow: 'H2H PERSONEL',
       icon: _isPt ? Icons.fitness_center_rounded : Icons.restaurant_menu_rounded,
       actions: [
+        IconButton(
+          tooltip: 'Personel takvimi',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => OwnerStaffCalendarScreen(
+              ownerControls: false, ptControls: _isPt, availabilityControls: true,
+            ),
+          )),
+          icon: const Icon(Icons.calendar_month_outlined),
+        ),
+        if (_isPt)
+          IconButton(
+            tooltip: 'PT mesajları',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const PtMessagingScreen(),
+            )),
+            icon: const Icon(Icons.chat_bubble_outline),
+          ),
         IconButton(tooltip: 'Bildirimler', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationInboxScreen())), icon: const Icon(Icons.notifications_none_rounded)),
         IconButton(tooltip: 'Üyelere açık çalışma saatlerim', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffAvailabilityManageScreen())), icon: const Icon(Icons.schedule_rounded)),
         if (_isPt) IconButton(tooltip: 'Birebir randevular', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PtAppointmentsScreen())), icon: const Icon(Icons.event_available_rounded)),
@@ -266,6 +287,27 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     final entries = logs.data ?? [];
                     if (entries.isEmpty) return const ListTile(title: Text('Henüz antrenman kaydı yok.'));
                     return Column(children: [
+                      ListTile(
+                        leading: const Icon(Icons.calendar_view_week),
+                        title: const Text('Haftalık hizmet planı'),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => WeeklyServicePlanScreen(
+                            memberId: student['id'] as String,
+                            memberName: student['full_name'] as String? ?? 'Üye',
+                            canEdit: true,
+                          ),
+                        )),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.directions_walk),
+                        title: const Text('Paylaşılan aktivite'),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => MemberSharedActivityScreen(
+                            memberId: student['id'] as String,
+                            memberName: student['full_name'] as String? ?? 'Üye',
+                          ),
+                        )),
+                      ),
                       const ListTile(leading: Icon(Icons.insights), title: Text('Son antrenman kayıtları')),
                       ...entries.map((entry) {
                         final exercise = entry['exercises'] as Map? ?? {};

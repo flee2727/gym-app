@@ -5,10 +5,13 @@ import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
 
 class UpdatePasswordScreen extends ConsumerStatefulWidget {
-  const UpdatePasswordScreen({super.key});
+  const UpdatePasswordScreen({super.key, this.invalidLink = false});
+
+  final bool invalidLink;
 
   @override
-  ConsumerState<UpdatePasswordScreen> createState() => _UpdatePasswordScreenState();
+  ConsumerState<UpdatePasswordScreen> createState() =>
+      _UpdatePasswordScreenState();
 }
 
 class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
@@ -46,6 +49,22 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
     }
   }
 
+  Future<void> _backToSignIn() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).cancelPasswordRecovery();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Oturum kapatılamadı. Tekrar dene.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -75,57 +94,75 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(Icons.lock_reset_rounded, size: 52, color: AppTheme.lime),
+                        const Icon(Icons.lock_reset_rounded,
+                            size: 52, color: AppTheme.lime),
                         const SizedBox(height: 18),
-                        const Text(
-                          'Yeni şifreni belirle',
+                        Text(
+                          widget.invalidLink
+                              ? 'E-posta bağlantısı doğrulanamadı'
+                              : 'Yeni şifreni belirle',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                              fontSize: 23, fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'E-posta bağlantın doğrulandı. Hesabın için yeni bir şifre oluştur.',
+                        Text(
+                          widget.invalidLink
+                              ? 'Giriş ekranına dönüp yeni bir bağlantı iste.'
+                              : 'E-posta bağlantın doğrulandı. Hesabın için yeni bir şifre oluştur.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppTheme.muted, height: 1.45),
+                          style: const TextStyle(
+                              color: AppTheme.muted, height: 1.45),
                         ),
                         const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _password,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Yeni şifre',
-                            prefixIcon: Icon(Icons.lock_outline),
+                        if (!widget.invalidLink) ...[
+                          TextFormField(
+                            controller: _password,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Yeni şifre',
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            validator: (value) =>
+                                value == null || value.length < 8
+                                    ? 'Şifre en az 8 karakter olmalı.'
+                                    : null,
                           ),
-                          validator: (value) => value == null || value.length < 8
-                              ? 'Şifre en az 8 karakter olmalı.'
-                              : null,
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _confirmation,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Yeni şifre tekrar',
-                            prefixIcon: Icon(Icons.lock_outline),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _confirmation,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Yeni şifre tekrar',
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            validator: (value) => value != _password.text
+                                ? 'Şifreler eşleşmiyor.'
+                                : null,
                           ),
-                          validator: (value) => value != _password.text
-                              ? 'Şifreler eşleşmiyor.'
-                              : null,
-                        ),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 14),
-                          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                          Text(_error!,
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error)),
                         ],
                         const SizedBox(height: 22),
-                        FilledButton(
-                          onPressed: _busy ? null : _save,
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text('ŞİFREMİ GÜNCELLE'),
+                        if (!widget.invalidLink)
+                          FilledButton(
+                            onPressed: _busy ? null : _save,
+                            child: _busy
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text('ŞİFREMİ GÜNCELLE'),
+                          ),
+                        TextButton(
+                          onPressed: _busy ? null : _backToSignIn,
+                          child: const Text('Giriş ekranına dön'),
                         ),
                       ],
                     ),

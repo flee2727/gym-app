@@ -1,3 +1,4 @@
+import 'announcement_prompt.dart';
 import 'package:flutter/material.dart';
 import 'member_home_screen.dart';
 import 'member_workout_screen.dart';
@@ -21,7 +22,10 @@ class _MemberTabsScreenState extends State<MemberTabsScreen> {
   ];
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: IndexedStack(index: _index, children: _pages),
+    body: Stack(children: [
+      IndexedStack(index: _index, children: _pages),
+      const AnnouncementPrompt(),
+    ]),
     bottomNavigationBar: SafeArea(
       top: false,
       child: Padding(
