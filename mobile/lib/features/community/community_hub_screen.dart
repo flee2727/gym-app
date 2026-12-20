@@ -1,3 +1,4 @@
+import '../member/appointment_slots.dart';
 import 'package:flutter/material.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -267,8 +268,10 @@ class _CommunityHubScreenState extends State<CommunityHubScreen> {
         }
       }
       note.dispose();
+    } on PostgrestException catch (error) {
+      if (mounted) _showMessage(appointmentFailureMessage(error.code, error.message));
     } catch (_) {
-      if (mounted) _showMessage('PT görüşme talebi gönderilemedi. Aktif üyelik ve PT atamanı kontrol et.');
+      if (mounted) _showMessage(appointmentFailureMessage(null, ''));
     }
   }
 

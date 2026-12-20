@@ -1,3 +1,4 @@
+import 'program_period.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -65,7 +66,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
         const SizedBox(height:10),
         ...programs.map((p)=>Card(child:ExpansionTile(
         leading:CircleAvatar(backgroundColor:AppTheme.lime.withValues(alpha:.13),child:const Icon(Icons.fitness_center,color:AppTheme.lime)),title:Text(p['name'] as String),
-        subtitle:const Text('Aktif antrenman programı'),
+        subtitle: Text(programPeriodLabel(p) ?? programPeriodStatus(p)),
         children:(p['days'] as List).map<Widget>((day)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           ListTile(title:Text(day['title'] as String,style:const TextStyle(fontWeight:FontWeight.bold))),
           ...(day['workout_items'] as List).map<Widget>((raw){

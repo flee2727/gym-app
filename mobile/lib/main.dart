@@ -25,17 +25,21 @@ Future<bool> _initialize() async {
     final handled = <Uri>{};
 
     Future<void> handleLink(Uri? uri) async {
-      if (uri == null || uri.scheme != 'h2hfitness' ||
-          uri.host != 'login-callback' || !handled.add(uri)) return;
+      if (uri == null ||
+          uri.scheme != 'h2hfitness' ||
+          uri.host != 'login-callback' ||
+          !handled.add(uri)) return;
       await passwordRecovery.handleLink(uri, auth.getSessionFromUrl);
     }
 
     await handleLink(await appLinks.getInitialLink().then<Uri?>(
-      (uri) => uri, onError: (Object _, StackTrace __) => null,
-    ));
+          (uri) => uri,
+          onError: (Object _, StackTrace __) => null,
+        ));
     appLinks.uriLinkStream.asyncMap(handleLink).listen(
-      (_) {}, onError: (Object _, StackTrace __) {},
-    );
+          (_) {},
+          onError: (Object _, StackTrace __) {},
+        );
   }
 
   final firebaseReady = await FirebaseStartup.initialize();
@@ -43,33 +47,37 @@ Future<bool> _initialize() async {
     FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
   }
 
-  if (firebaseReady) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(() async {
-        await FirebaseStartup.requestNotificationPermission();
-        if (AppConfig.isConfigured) {
-          PushDeviceService.instance.start(Supabase.instance.client);
-          PushNavigation.start(Supabase.instance.client);
-        }
-      }());
-    });
-  }
   return firebaseReady;
 }
 
-
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final startup = Future.wait([
-    _initialize(),
-    if (!WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations)
-      Future<void>.delayed(StartupSplash.minimumDuration),
-  ]);
+  final startup = _initialize().then((firebaseReady) async {
+    if (!WidgetsBinding
+        .instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      await Future<void>.delayed(StartupSplash.minimumDuration);
+    }
+    return firebaseReady;
+  });
+  var pushStarted = false;
   runApp(ProviderScope(
     child: FutureBuilder(
       future: startup,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done && !snapshot.hasError) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            !snapshot.hasError) {
+          if (snapshot.data == true && !pushStarted) {
+            pushStarted = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              unawaited(() async {
+                if (AppConfig.isConfigured) {
+                  PushDeviceService.instance.start(Supabase.instance.client);
+                  PushNavigation.start(Supabase.instance.client);
+                }
+                await FirebaseStartup.requestNotificationPermission();
+              }());
+            });
+          }
           return const GymApp();
         }
         return MaterialApp(
