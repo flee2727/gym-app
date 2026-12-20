@@ -194,5 +194,20 @@ begin
     raise exception 'Client roles must not have maintenance or truncate privileges';
   end if;
 
+  if has_table_privilege('anon', 'public.push_devices', 'SELECT')
+     or has_table_privilege('authenticated', 'public.push_devices', 'TRUNCATE')
+     or not exists (
+       select 1 from pg_class
+       where oid = 'public.push_devices'::regclass and relrowsecurity
+     ) then
+    raise exception 'Push device registrations must remain private and row-scoped';
+  end if;
+
+  if has_function_privilege('anon', 'public.platform_admin_review_owner_application(uuid,text,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.pt_check_in()', 'EXECUTE')
+     or has_function_privilege('anon', 'public.pt_check_out()', 'EXECUTE') then
+    raise exception 'Staff and platform review functions must require authentication';
+  end if;
+
 end;
 $$;

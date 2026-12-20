@@ -98,4 +98,9 @@ begin
  return presence_id;
 end; $function$
 ;
+revoke execute on function public.platform_admin_review_owner_application(uuid, text, text),
+  public.pt_check_in(), public.pt_check_out() from public, anon;
+grant execute on function public.platform_admin_review_owner_application(uuid, text, text),
+  public.pt_check_in(), public.pt_check_out() to authenticated;
+
 commit;
