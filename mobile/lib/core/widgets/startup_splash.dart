@@ -4,12 +4,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 class StartupSplash extends StatelessWidget {
   const StartupSplash({super.key, this.message, this.onRetry});
 
-  static const animationDuration = Duration(milliseconds: 1550);
+  static const animationDuration = Duration(milliseconds: 1450);
   static const minimumDuration = Duration(milliseconds: 1900);
-
-  static const _accent = Color(0xFFFF7518);
-  static const _lineInterval = Interval(.10, .68, curve: Curves.easeOutCubic);
-  static const _sloganInterval = Interval(.68, 1, curve: Curves.easeOutCubic);
 
   final String? message;
   final VoidCallback? onRetry;
@@ -27,70 +23,33 @@ class StartupSplash extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SvgPicture.asset(
-                  'assets/branding/gym_logo.svg',
-                  width: 112,
-                  height: 112,
+                  'assets/branding/startup_wordmark.svg',
+                  width: 164,
+                  height: 86,
+                  semanticsLabel: 'H2HFİTNESS',
                 ),
-                const SizedBox(height: 14),
-                const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'H2H FITNESS',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 25,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 13),
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
                   duration: reduceMotion ? Duration.zero : animationDuration,
-                  builder: (context, progress, slogan) {
-                    final line = _lineInterval.transform(progress);
-                    final reveal = _sloganInterval.transform(progress);
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          height: 3,
-                          child: Opacity(
-                            key: const ValueKey('startup-line'),
-                            opacity: line,
-                            child: Transform.translate(
-                              offset: Offset(0, 12 * (1 - line)),
-                              child: Container(
-                                width: 136 * line,
-                                decoration: BoxDecoration(
-                                  color: _accent,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                            ),
-                          ),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, progress, child) => SizedBox(
+                    width: 156,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ClipRect(
+                        child: Align(
+                          key: const ValueKey('startup-line'),
+                          alignment: Alignment.centerLeft,
+                          widthFactor: progress,
+                          child: child,
                         ),
-                        const SizedBox(height: 14),
-                        Opacity(
-                          key: const ValueKey('startup-slogan'),
-                          opacity: reveal,
-                          child: Transform.translate(
-                            offset: Offset(0, 8 * (1 - reveal)),
-                            child: slogan,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                  child: const Text(
-                    '“En iyisi’nin birisi”',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      letterSpacing: .8,
+                      ),
                     ),
+                  ),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(color: Color(0xFFFF7518)),
+                    child: SizedBox(width: 156, height: 3),
                   ),
                 ),
                 if (message != null) ...[
@@ -103,9 +62,7 @@ class StartupSplash extends StatelessWidget {
                 ],
                 if (onRetry != null)
                   TextButton(
-                    onPressed: onRetry,
-                    child: const Text('Tekrar dene'),
-                  ),
+                      onPressed: onRetry, child: const Text('Tekrar dene')),
               ],
             ),
           ),

@@ -30,6 +30,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/gym_logo.svg
+    - assets/branding/startup_wordmark.svg
     - assets/branding/gym_editorial.webp
     - assets/branding/catalogue.webp
     - assets/branding/gym_editorial_v2.webp
