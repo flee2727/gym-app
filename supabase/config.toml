@@ -2,3 +2,6 @@ project_id = "gym-app"
 
 [functions.meal-analysis]
 verify_jwt = false
+
+[functions.push-delivery]
+verify_jwt = false
