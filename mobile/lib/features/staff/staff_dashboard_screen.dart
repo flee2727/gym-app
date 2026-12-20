@@ -141,7 +141,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
               mainAxisSize: MainAxisSize.min, children: [
                 Icon(icons[i], size: 21, color: i == _section ? AppTheme.lime : AppTheme.muted),
-                Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(labels[i], maxLines: 2, softWrap: true,
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: i == _section ? AppTheme.lime : AppTheme.muted)),
               ],
             )),

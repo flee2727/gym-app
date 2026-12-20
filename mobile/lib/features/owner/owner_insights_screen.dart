@@ -88,8 +88,8 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             inactive.add(row);
           }
         }
-        Widget metric(String title, int count, IconData icon) => Expanded(
-          child: SizedBox(height: 116, child: Mix4StatCard(label: title, value: '$count', icon: icon)),
+        Widget metric(String title, int count, IconData icon) => Card(
+          child: ListTile(leading: Icon(icon), title: Text(title), trailing: Text('$count')),
         );
         Widget section(String title, List<Map<String, dynamic>> members, String empty) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,13 +112,7 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             trailing: Mix4Badge(label: '${rows.length} ÜYE'),
           ),
           const SizedBox(height: 16),
-          Row(children: [
-            metric('Süresi dolan', expired.length, Icons.event_busy_rounded),
-            const SizedBox(width: 8),
-            metric('7 gün içinde', ending.length, Icons.warning_amber_rounded),
-            const SizedBox(width: 8),
-            metric('14+ gün gelmeyen', inactive.length, Icons.person_off_rounded),
-          ]),
+          metric('14 günü aşan ziyaret arası', inactive.length, Icons.person_off_rounded),
           section('14 günden uzun süredir gelmeyenler', inactive, 'Bu grupta üye yok.'),
           section('Üyeliği bitmek üzere', ending, 'Yakında bitecek üyelik yok.'),
           section('Üyeliği sona eren / olmayan', expired, 'Bu grupta üye yok.'),

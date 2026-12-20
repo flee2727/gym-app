@@ -123,8 +123,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               tabs: [
                 for (final entry in _sections)
                   Tab(
-                    icon: Icon(entry.icon),
-                    child: Text(entry.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                    height: 48 + 24 * MediaQuery.textScalerOf(context).scale(1),
+                    icon: Icon(entry.icon, size: 20),
+                    child: Text(entry.label, maxLines: 2, textAlign: TextAlign.center),
                   ),
               ],
             ),
