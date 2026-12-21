@@ -40,14 +40,18 @@ jobs:
 
       - name: Check required Supabase secrets
         run: |
-          supabase secrets list --project-ref "$PROJECT_REF" > /tmp/secrets.txt
-          for name in AI_TRANSFER_APPROVED GROQ_API_KEY GROQ_MODEL FCM_SERVICE_ACCOUNT_JSON PUSH_WORKER_SECRET; do
-            if grep -q "$name" /tmp/secrets.txt; then
-              echo "$name: present"
-            else
-              echo "::warning::$name is missing in Supabase secrets."
-            fi
-          done
+          if supabase secrets list --project-ref "$PROJECT_REF" > /tmp/secrets.txt 2>/tmp/secrets.err; then
+            for name in AI_TRANSFER_APPROVED GROQ_API_KEY GROQ_MODEL FCM_SERVICE_ACCOUNT_JSON PUSH_WORKER_SECRET; do
+              if grep -q "$name" /tmp/secrets.txt; then
+                echo "$name: present"
+              else
+                echo "::warning::$name is missing in Supabase secrets."
+              fi
+            done
+          else
+            echo "::warning::Could not list Supabase secrets (token needs edge_functions_secrets_read). Deployment will continue."
+            cat /tmp/secrets.err
+          fi
 
       - name: Deploy functions
         run: |
