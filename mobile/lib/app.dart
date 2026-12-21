@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
@@ -33,6 +34,13 @@ class GymApp extends StatelessWidget {
           title: 'H2HFİTNESS',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.dark,
+          locale: const Locale('tr', 'TR'),
+          supportedLocales: const [Locale('tr', 'TR')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           home: switch (phase) {
             RecoveryPhase.idle => const _AppGate(),
             RecoveryPhase.verifying => const StartupSplash(),

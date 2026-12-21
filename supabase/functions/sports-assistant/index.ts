@@ -41,13 +41,14 @@ Deno.serve(async (request) => {
     return reply({ error: "Verified age or guardian eligibility required" }, 403);
   }
 
+  const salonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
   const { data: ptAssignment, error: ptAssignmentError } = await userClient.from("pt_assignments")
     .select("id")
     .eq("member_id", authData.user.id)
     .eq("staff_role", "pt")
     .eq("active", true)
-    .lte("starts_on", new Date().toISOString().slice(0,10))
-    .or(`ends_on.is.null,ends_on.gte.${new Date().toISOString().slice(0,10)}`)
+    .lte("starts_on", salonDay)
+    .or(`ends_on.is.null,ends_on.gte.${salonDay}`)
     .limit(1)
     .maybeSingle();
   if (ptAssignmentError || !ptAssignment) {

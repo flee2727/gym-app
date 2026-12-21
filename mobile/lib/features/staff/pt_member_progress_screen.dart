@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class PtMemberProgressScreen extends StatefulWidget {
   const PtMemberProgressScreen({super.key,required this.memberId,required this.memberName});
@@ -27,7 +28,7 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
   Future<void> _addMeasurement() async {
     final weight=TextEditingController(),fat=TextEditingController(),waist=TextEditingController(),chest=TextEditingController(),arm=TextEditingController(),thigh=TextEditingController(),note=TextEditingController();
     final form=GlobalKey<FormState>();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Yeni gelişim ölçümü'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         _field(weight,'Kilo (kg)'),_field(fat,'Yağ oranı (%)'),_field(waist,'Bel (cm)'),_field(chest,'Göğüs (cm)'),_field(arm,'Kol (cm)'),_field(thigh,'Bacak (cm)'),
@@ -46,7 +47,7 @@ class _PtMemberProgressScreenState extends State<PtMemberProgressScreen>{
           'chest_cm':num(chest),'arm_cm':num(arm),'thigh_cm':num(thigh),'note':note.text.trim(),
         });
         if(mounted)setState(_refresh);
-      }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ölçüm kaydedilemedi. PT atamasını ve Stage 5 migration durumunu kontrol et.')));}
+      }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ölçüm kaydedilemedi. Üyenin yetişkin doğrulaması ve ölçüm paylaşım izni gerekir.')));}
       finally{if(mounted)setState(()=>_saving=false);}
     }
     for(final c in [weight,fat,waist,chest,arm,thigh,note]){c.dispose();}

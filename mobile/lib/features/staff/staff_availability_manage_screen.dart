@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class StaffAvailabilityManageScreen extends StatefulWidget {
   const StaffAvailabilityManageScreen({super.key});
@@ -41,7 +42,7 @@ class _StaffAvailabilityManageScreenState
     var start = const TimeOfDay(hour: 9, minute: 0);
     var end = const TimeOfDay(hour: 17, minute: 0);
 
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, refresh) => AlertDialog(

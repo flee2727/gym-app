@@ -70,11 +70,11 @@ void main() {
             pushStarted = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               unawaited(() async {
+                await FirebaseStartup.requestNotificationPermission();
                 if (AppConfig.isConfigured) {
                   PushDeviceService.instance.start(Supabase.instance.client);
                   PushNavigation.start(Supabase.instance.client);
                 }
-                await FirebaseStartup.requestNotificationPermission();
               }());
             });
           }

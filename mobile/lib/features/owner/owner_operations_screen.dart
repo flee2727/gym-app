@@ -10,6 +10,7 @@ import 'owner_staff_shifts_screen.dart';
 import 'operations_reports_screen.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class OwnerOperationsScreen extends StatefulWidget {
   const OwnerOperationsScreen({super.key});
@@ -41,7 +42,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
   }
   Future<void> _createAnnouncement()async{
     final title=TextEditingController();final body=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yeni duyuru'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:const InputDecoration(labelText:'Başlık')),TextField(controller:body,maxLines:4,decoration:const InputDecoration(labelText:'Duyuru metni'))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Yayınla'))]));
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yeni duyuru'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:const InputDecoration(labelText:'Başlık')),TextField(controller:body,maxLines:4,decoration:const InputDecoration(labelText:'Duyuru metni'))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Yayınla'))]));
     if(ok==true&&title.text.trim().isNotEmpty&&body.text.trim().isNotEmpty){
       try{await Supabase.instance.client.from('announcements').insert({'title':title.text.trim(),'body':body.text.trim(),'published':true,'published_at':DateTime.now().toUtc().toIso8601String(),'created_by':Supabase.instance.client.auth.currentUser!.id});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Duyuru yayınlandı.')));}
       catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Duyuru yayınlanamadı.')));}

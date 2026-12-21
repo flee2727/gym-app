@@ -76,13 +76,18 @@ class _MemberMeasurementsTabState extends State<MemberMeasurementsTab>{
   ]);
  });
 }
-class MemberHealthSummaryTab extends StatelessWidget{
+class MemberHealthSummaryTab extends StatefulWidget{
  const MemberHealthSummaryTab({super.key});
+ @override State<MemberHealthSummaryTab> createState()=>_MemberHealthSummaryTabState();
+}
+class _MemberHealthSummaryTabState extends State<MemberHealthSummaryTab>{
+ late Future<Map<String,dynamic>?> _summary;
+ @override void initState(){super.initState();_summary=_load();}
  Future<Map<String,dynamic>?> _load()async{final row=await _profileClient.from('health_forms').select('submitted_at').eq('member_id',_profileUid).maybeSingle();return row==null?null:Map<String,dynamic>.from(row);}
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
   const Text('SAĞLIK VE GÜVENLİK',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1)),
   const SizedBox(height:10),
-  FutureBuilder<Map<String,dynamic>?>(future:_load(),builder:(context,s){
+  FutureBuilder<Map<String,dynamic>?>(future:_summary,builder:(context,s){
    if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();
    if(s.hasError)return _profileEmpty(Icons.cloud_off,'Form durumu yüklenemedi','Bağlantını kontrol edip tekrar dene.');
    final row=s.data;final submitted=row?['submitted_at']!=null;

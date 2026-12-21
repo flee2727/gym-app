@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class DietitianPlanEditorScreen extends StatefulWidget {
   const DietitianPlanEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -25,7 +26,7 @@ class _DietitianPlanEditorScreenState extends State<DietitianPlanEditorScreen> {
     final protein = TextEditingController();
     final carbs = TextEditingController();
     final fat = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+    final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: const Text('Öğün planına ekle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'Öğün'), items: const [

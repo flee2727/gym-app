@@ -58,10 +58,9 @@ Deno.serve(async (request) => {
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message || message.length > 1200) return reply({ error: "Message must be 1–1200 characters" }, 400);
 
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const salonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+  const start = new Date(`${salonDay}T00:00:00+03:00`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   const startIso = start.toISOString();
   const endIso = end.toISOString();
   const membershipNow = new Date().toISOString();

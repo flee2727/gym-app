@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class PtProgramEditorScreen extends StatefulWidget {
   const PtProgramEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -42,7 +43,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
     final weight = TextEditingController();
     final rest = TextEditingController(text: '90');
     final notes = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+    final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: const Text('Egzersiz ekle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(

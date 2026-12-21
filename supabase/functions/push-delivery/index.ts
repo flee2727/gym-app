@@ -187,8 +187,7 @@ Deno.serve(async (request) => {
     }
 
     // Transient FCM failures remain pending so the next worker run can retry.
-    // A recipient without any device is marked processed to avoid an endless queue.
-    if (delivered || targets.length === 0) {
+    if (delivered) {
       await client.from("notification_outbox").update({ sent_at: new Date().toISOString() }).eq("id", row.id);
     }
   }

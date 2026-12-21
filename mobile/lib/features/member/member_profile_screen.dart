@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({super.key});
@@ -31,7 +32,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   }
   bool _withdrawing=false;
   Future<void> _withdrawHealthConsent() async {
-    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final confirmed=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Sağlık verisi açık rızasını geri çek'),
       content:const Text('Sağlık beyanındaki hassas cevaplar kaldırılır ve personelin bu beyana erişimi durdurulur. Üyeliğin devam eder.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Rızamı geri çek'))],
@@ -46,7 +47,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     } finally {if(mounted)setState(()=>_withdrawing=false);}
   }
   Future<void> _eraseHealthData() async {
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Sağlık kayıtlarımı sil'),
       content:const Text('Sağlık rızan geri çekilir; ölçümler, öğünler, AI öğün analizleri, su kayıtları ve beslenme programları canlı sistemden silinir. Bu işlem geri alınamaz. Üyeliğin korunur.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Rızamı geri çek ve sil'))],
@@ -65,10 +66,11 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     try {
       final row=await client.from('ai_transfer_permissions').select('accepted').eq('user_id',_uid).maybeSingle();
       if(!mounted)return;
-      final withdraw=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final accepted=row?['accepted']==true;
+      final withdraw=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('AI veri aktarım izni'),
-        content:Text('Durum: ${row?['accepted']==true?'İzin kayıtlı':'İzin yok'}. İsteğe bağlı yapay zekâ özelliklerini (spor asistanı, öğün analizi) kullandığınızda yalnızca ilgili veriler yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir; sağlık formu ve iletişim bilgileri gönderilmez. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.'),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzni geri çek'))],
+        content:Text('Durum: ${accepted?'İzin kayıtlı':'İzin yok'}. İsteğe bağlı yapay zekâ özelliklerini (spor asistanı, öğün analizi) kullandığınızda yalnızca ilgili veriler yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir; sağlık formu ve iletişim bilgileri gönderilmez. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),if(accepted)TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzni geri çek'))],
       ));
       if(withdraw!=true||!mounted)return;
       await client.rpc('set_ai_transfer_permission',params:{'p_accepted':false,'p_version':'draft-v1'});
@@ -76,7 +78,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     } catch (_) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İzin durumu güncellenemedi.')));}
   }
   Future<void> _requestDeletion() async {
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Hesap silme talebi'),content:const Text('Talebin incelemeye alınır. Bu işlem hesabını hemen silmez. Yasal saklama yükümlülükleri değerlendirilir.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Talep oluştur'))]));
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Hesap silme talebi'),content:const Text('Talebin incelemeye alınır. Bu işlem hesabını hemen silmez. Yasal saklama yükümlülükleri değerlendirilir.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Talep oluştur'))]));
     if(ok!=true||!mounted)return;
     try {await Supabase.instance.client.rpc('request_my_account_deletion');if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Hesap silme talebin kaydedildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep kaydedilemedi.')));}
   }
@@ -85,7 +87,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       final status=await Supabase.instance.client.rpc('my_age_review_status');
       if(!mounted)return;
       final message=status=='adult_review_recorded'?'Yetişkin yaş incelemesi kayıtlı.':status=='guardian_review_recorded'?'Yaş ve veli incelemesi kayıtlı.':'Doğrulama bekleniyor. Salon yetkilisine başvur.';
-      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yaş ve veli doğrulaması'),content:Text(message),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Kapat'))]));
+      await showSettledDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Yaş ve veli doğrulaması'),content:Text(message),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Kapat'))]));
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Doğrulama durumu alınamadı.')));}
   }
   Future<void> _callGym(String phone) async {
@@ -108,7 +110,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   Future<void> _freeze() async{
     DateTime start=DateTime.now().add(const Duration(days:1));DateTime end=start.add(const Duration(days:6));
     final reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('Üyelik dondurma talebi'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
         ListTile(title:const Text('Başlangıç'),subtitle:Text('${start.day}.${start.month}.${start.year}'),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)),initialDate:start);if(d!=null)setDialog(()=>start=d);}),
@@ -122,7 +124,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   }
   Future<void> _complaint() async{
     final subject=TextEditingController();final message=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Öneri veya şikâyet'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:subject,decoration:const InputDecoration(labelText:'Konu')),TextField(controller:message,maxLines:4,decoration:const InputDecoration(labelText:'Mesaj'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Gönder'))]));
+    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Öneri veya şikâyet'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:subject,decoration:const InputDecoration(labelText:'Konu')),TextField(controller:message,maxLines:4,decoration:const InputDecoration(labelText:'Mesaj'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Gönder'))]));
     if(ok==true&&subject.text.trim().isNotEmpty&&message.text.trim().isNotEmpty){try{await Supabase.instance.client.from('complaints').insert({'member_id':_uid,'subject':subject.text.trim(),'message':message.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesajın işletmeye iletildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesaj gönderilemedi.')));}}
     subject.dispose();message.dispose();
   }

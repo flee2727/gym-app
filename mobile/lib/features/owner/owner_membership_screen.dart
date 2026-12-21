@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class OwnerMembershipScreen extends StatefulWidget {
   const OwnerMembershipScreen({super.key});
@@ -42,7 +43,7 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
     final name = TextEditingController();
     final days = TextEditingController(text: '30');
     final price = TextEditingController(text: '0');
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Üyelik paketi oluştur'),
@@ -70,6 +71,8 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
       } catch (_) {
         if (mounted) _message('Paket oluşturulamadı. Veritabanı yetkilerini kontrol et.');
       }
+    } else if (ok == true && mounted) {
+      _message('Paket adı, süre ve fiyatı kontrol et.');
     }
     name.dispose(); days.dispose(); price.dispose();
   }
@@ -84,83 +87,99 @@ class _OwnerMembershipScreenState extends State<OwnerMembershipScreen> {
   }
 
   Future<void> _assignMembership() async {
-    final members = await _members;
-    final packages = (await _packages).where((p) => p['active'] == true).toList();
-    if (!mounted) return;
-    if (members.isEmpty || packages.isEmpty) {
-      _message('Atama için en az bir üye ve aktif paket gerekli.');
-      return;
-    }
-    String? memberId = members.first['id'] as String;
-    String? packageId = packages.first['id'] as String;
-    DateTime starts = DateTime.now();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-        title: const Text('Üyelik tanımla'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(
-            value: memberId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Üye'),
-            items: members.map((m) => DropdownMenuItem(
-              value: m['id'] as String,
-              child: Text(m['full_name'] as String? ?? 'Üye', overflow: TextOverflow.ellipsis),
-            )).toList(),
-            onChanged: (v) => setDialog(() => memberId = v),
-          ),
-          DropdownButtonFormField<String>(
-            value: packageId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Paket'),
-            items: packages.map((p) => DropdownMenuItem(
-              value: p['id'] as String,
-              child: Text('${p['name']} • ${p['duration_days']} gün'),
-            )).toList(),
-            onChanged: (v) => setDialog(() => packageId = v),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Başlangıç tarihi'),
-            subtitle: Text('${starts.day.toString().padLeft(2, '0')}.${starts.month.toString().padLeft(2, '0')}.${starts.year}'),
-            onTap: () async {
-              final date = await showDatePicker(
-                context: ctx,
-                initialDate: starts,
-                firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                lastDate: DateTime.now().add(const Duration(days: 365)),
-              );
-              if (date != null) setDialog(() => starts = date);
-            },
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Üyeliği tanımla')),
-        ],
-      )),
-    );
-    if (ok == true && memberId != null && packageId != null) {
-      setState(() => _busy = true);
-      try {
-        await _client.rpc('owner_assign_membership', params: {
-          'target_member': memberId,
-          'target_package': packageId,
-          'starts_on': starts.toUtc().toIso8601String(),
-        });
-        if (mounted) {
-          _message('Üyelik kaydı oluşturuldu.');
-          setState(_refresh);
-        }
-      } catch (_) {
-        if (mounted) _message('Üyelik tanımlanamadı. Üyeyi ve veritabanı migration durumunu kontrol et.');
-      } finally {
-        if (mounted) setState(() => _busy = false);
+    try {
+      final members = await _members;
+      final packages = (await _packages).where((p) => p['active'] == true).toList();
+      if (!mounted) return;
+      if (members.isEmpty || packages.isEmpty) {
+        _message('Atama için en az bir üye ve aktif paket gerekli.');
+        return;
       }
+      String? memberId = members.first['id'] as String;
+      String? packageId = packages.first['id'] as String;
+      DateTime starts = DateTime.now();
+      final ok = await showSettledDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('Üyelik tanımla'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: memberId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Üye'),
+              items: members.map((m) => DropdownMenuItem(
+                value: m['id'] as String,
+                child: Text(m['full_name'] as String? ?? 'Üye', overflow: TextOverflow.ellipsis),
+              )).toList(),
+              onChanged: (v) => setDialog(() => memberId = v),
+            ),
+            DropdownButtonFormField<String>(
+              value: packageId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Paket'),
+              items: packages.map((p) => DropdownMenuItem(
+                value: p['id'] as String,
+                child: Text('${p['name']} • ${p['duration_days']} gün'),
+              )).toList(),
+              onChanged: (v) => setDialog(() => packageId = v),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Başlangıç tarihi'),
+              subtitle: Text('${starts.day.toString().padLeft(2, '0')}.${starts.month.toString().padLeft(2, '0')}.${starts.year}'),
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: ctx,
+                  initialDate: starts,
+                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                );
+                if (date != null) setDialog(() => starts = date);
+              },
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Üyeliği tanımla')),
+          ],
+        )),
+      );
+      if (ok == true && memberId != null && packageId != null) {
+        setState(() => _busy = true);
+        try {
+          await _client.rpc('owner_assign_membership', params: {
+            'target_member': memberId,
+            'target_package': packageId,
+            'starts_on': starts.toUtc().toIso8601String(),
+          });
+          if (mounted) {
+            _message('Üyelik kaydı oluşturuldu.');
+            setState(_refresh);
+          }
+        } catch (_) {
+          if (mounted) _message('Üyelik tanımlanamadı. Üyeyi ve veritabanı migration durumunu kontrol et.');
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+      }
+    } catch (_) {
+      if (mounted) _message('Üyeler veya paketler yüklenemedi.');
     }
   }
 
   Future<void> _endMembership(String id) async {
+    final confirmed = await showSettledDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Üyeliği sonlandır'),
+        content: const Text('Bu üyeliği hemen sonlandırmak istediğine emin misin? Üye, yeni bir üyelik tanımlanana kadar üye alanına giremez.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sonlandır')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await _client.rpc('owner_end_membership', params: {'target_membership': id});

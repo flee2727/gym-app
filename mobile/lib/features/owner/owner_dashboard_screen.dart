@@ -196,13 +196,16 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      _LiveDot(),
-                      SizedBox(width: 7),
+                      const _LiveDot(),
+                      const SizedBox(width: 7),
                       Text(
-                        'CANLI · 20 ARALIK',
-                        style: TextStyle(
+                        'CANLI · ${now.day} ${const [
+                          'OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN',
+                          'TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'
+                        ][now.month - 1]}',
+                        style: const TextStyle(
                           color: AppTheme.muted,
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
@@ -589,7 +592,7 @@ class _MemberCard extends StatelessWidget {
     final end = DateTime.tryParse(membership['ends_at'] as String? ?? '');
     if (status != 'active') return const _Status('PASİF', AppTheme.muted);
     if (start != null && start.isAfter(now)) return const _Status('BAŞLANGIÇ BEKLİYOR', AppTheme.blue);
-    if (end == null || end.isBefore(now)) return const _Status('SÜRESİ DOLMUŞ', const Color(0xFFFF6B6B));
+    if (end == null || end.isBefore(now)) return const _Status('SÜRESİ DOLMUŞ', Color(0xFFFF6B6B));
     final remaining = end.difference(now).inDays;
     if (remaining <= 7) return _Status('$remaining GÜN', const Color(0xFFFFB84D));
     return _Status('$remaining GÜN', AppTheme.lime);
