@@ -13,7 +13,10 @@ import '../../core/widgets/mix4_ui.dart';
 import '../../core/widgets/settled_dialog.dart';
 
 class OwnerOperationsScreen extends StatefulWidget {
-  const OwnerOperationsScreen({super.key});
+  const OwnerOperationsScreen({super.key, this.loadFreezes, this.loadComplaints, this.loadClasses});
+  final Future<List<Map<String, dynamic>>> Function()? loadFreezes;
+  final Future<List<Map<String, dynamic>>> Function()? loadComplaints;
+  final Future<List<Map<String, dynamic>>> Function()? loadClasses;
   @override State<OwnerOperationsScreen> createState()=>_OwnerOperationsScreenState();
 }
 class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
@@ -23,10 +26,9 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
   bool _busy=false;
   @override void initState(){super.initState();_refresh();}
   void _refresh(){
-    final c=Supabase.instance.client;
-    _freezes=c.from('freeze_requests').select('id,member_id,starts_on,ends_on,reason,status,profiles(full_name)').eq('status','pending').order('created_at').then((r)=>List<Map<String,dynamic>>.from(r));
-    _complaints=c.from('complaints').select('id,member_id,subject,message,status,profiles(full_name)').neq('status','resolved').order('created_at',ascending:false).then((r)=>List<Map<String,dynamic>>.from(r));
-    _classes=c.from('group_classes').select('id,title,starts_at,capacity,active').order('starts_at',ascending:false).limit(30).then((r)=>List<Map<String,dynamic>>.from(r));
+    _freezes=widget.loadFreezes?.call() ?? Supabase.instance.client.from('freeze_requests').select('id,member_id,starts_on,ends_on,reason,status,profiles(full_name)').eq('status','pending').order('created_at').then((r)=>List<Map<String,dynamic>>.from(r));
+    _complaints=widget.loadComplaints?.call() ?? Supabase.instance.client.from('complaints').select('id,member_id,subject,message,status,profiles(full_name)').neq('status','resolved').order('created_at',ascending:false).then((r)=>List<Map<String,dynamic>>.from(r));
+    _classes=widget.loadClasses?.call() ?? Supabase.instance.client.from('group_classes').select('id,title,starts_at,capacity,active').order('starts_at',ascending:false).limit(30).then((r)=>List<Map<String,dynamic>>.from(r));
   }
   Future<void> _freeze(String id,String status)async{
     setState(()=>_busy=true);
@@ -67,7 +69,6 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
         ),
         const SizedBox(height: 18),
         LayoutBuilder(builder: (context, constraints) {
-          final width = (constraints.maxWidth - 10) / 2;
           final actions = <(String, IconData, VoidCallback)>[
             ('Grup dersleri', Icons.event_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupClassesScreen()))),
             ('Duyuru yayınla', Icons.campaign_outlined, _createAnnouncement),
@@ -79,18 +80,36 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
             ('Ders katılımı', Icons.fact_check_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen()))),
             ('Günlük raporlar', Icons.analytics_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen()))),
           ];
-          return Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final (title, icon, action) in actions)
-              SizedBox(width: width, child: Card(child: InkWell(
+          final cardWidth = (constraints.maxWidth - 10) / 2;
+          final textStyle = DefaultTextStyle.of(context).style.merge(
+            const TextStyle(fontWeight: FontWeight.w700),
+          );
+          var maxTextHeight = 0.0;
+          for (final (title, _, _) in actions) {
+            final painter = TextPainter(
+              text: TextSpan(text: title, style: textStyle),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(maxWidth: (cardWidth - 28).clamp(1, double.infinity).toDouble());
+            if (painter.height > maxTextHeight) maxTextHeight = painter.height;
+            painter.dispose();
+          }
+          return GridView.count(
+            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10,
+            mainAxisExtent: 28 + 44 + 12 + maxTextHeight + 6 + 17,
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            children: [for (final (title, icon, action) in actions)
+              Card(margin: EdgeInsets.zero, child: InkWell(
                 borderRadius: BorderRadius.circular(16), onTap: action,
                 child: Padding(padding: const EdgeInsets.all(14), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [Mix4IconBadge(icon: icon), const SizedBox(height: 12),
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(title, style: textStyle), const Spacer(),
                     const SizedBox(height: 6), const Icon(Icons.arrow_forward_rounded, size: 17)],
                 )),
-              ))),
-          ]);
+              )),
+            ],
+          );
         }),
         const SizedBox(height: 24),
         const Mix4SectionTitle(title: 'Dondurma talepleri'),

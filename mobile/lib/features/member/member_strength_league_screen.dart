@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/premium_widgets.dart';
+import 'strength_leaderboard_panel.dart';
 
 /// Voluntary community events, independent from exercise records or rankings.
 class MemberStrengthLeagueScreen extends StatefulWidget {
@@ -66,8 +67,9 @@ class _MemberStrengthLeagueScreenState extends State<MemberStrengthLeagueScreen>
       final joined = data?.joined ?? <String>{};
       final visible = events.where((e) => !_joinedOnly || joined.contains(e['id'])).toList();
       return ListView(padding:const EdgeInsets.all(18),children:[
-        const GymEditorialBanner(title:'H2H topluluğu',subtitle:'Salon etkinliklerini keşfet, istersen katıl.',imageAsset:'assets/branding/salon_interior_user.webp',tall:true),
+        const GymEditorialBanner(title:'H2H topluluğu',subtitle:'Salon etkinliklerini keşfet, istersen katıl.',imageAsset:'assets/branding/catalogue_v2.webp',tall:true),
         const SizedBox(height:18),
+        const StrengthLeaderboardPanel(),
         Wrap(spacing:8,runSpacing:8,children:[
           ChoiceChip(label:const Text('Yaklaşan etkinlikler'),selected:!_joinedOnly,onSelected:(_) => setState(()=>_joinedOnly=false)),
           ChoiceChip(label:const Text('Katılacaklarım'),selected:_joinedOnly,onSelected:(_) => setState(()=>_joinedOnly=true)),
