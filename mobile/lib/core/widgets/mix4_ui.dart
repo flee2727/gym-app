@@ -40,11 +40,12 @@ class Mix4Brand extends StatelessWidget {
             child: Icon(icon, color: AppTheme.navy, size: 18),
           ),
           const SizedBox(width: 10),
-          Column(
+          Flexible(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 title,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: AppTheme.displayFont,
                   fontSize: 13,
@@ -55,6 +56,7 @@ class Mix4Brand extends StatelessWidget {
               if (eyebrow != null)
                 Text(
                   eyebrow!.toUpperCase(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppTheme.muted,
                     fontSize: 7,
@@ -63,7 +65,7 @@ class Mix4Brand extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
+          )),
         ],
       );
 }
