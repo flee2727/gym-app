@@ -64,7 +64,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
   Future<void> _aiPrivacy() async {
     final client=Supabase.instance.client;
     try {
-      final row=await client.from('ai_transfer_permissions').select('accepted').eq('user_id',_uid).maybeSingle();
+      final row=await client.from('ai_transfer_permissions').select('accepted').eq('user_id',_uid).eq('notice_version','v1').maybeSingle();
       if(!mounted)return;
       final accepted=row?['accepted']==true;
       final toggle=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -80,7 +80,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       ));
       if(toggle!=true||!mounted)return;
       final nextAccepted=!accepted;
-      await client.rpc('set_ai_transfer_permission',params:{'p_accepted':nextAccepted,'p_version':'draft-v1'});
+      await client.rpc('set_ai_transfer_permission',params:{'p_accepted':nextAccepted,'p_version':'v1'});
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(nextAccepted?'AI aktarım izni açıldı.':'AI aktarım izni kapalı.')));
     } catch (_) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İzin durumu güncellenemedi.')));}
   }

@@ -6,15 +6,29 @@ Deploy the member-owned meal nutrition estimate function:
 
 ```bash
 supabase functions deploy meal-analysis
-supabase secrets set AI_API_KEY='your-server-side-provider-key'
+supabase secrets set GROQ_API_KEY='your-server-side-groq-key'
 # Optional:
-supabase secrets set AI_MODEL='gpt-4o-mini'
+supabase secrets set GROQ_MODEL='openai/gpt-oss-20b'
+# Global kill switch. Set to true only after the AI notice and legal review are complete.
+supabase secrets set AI_TRANSFER_APPROVED='true'
 ```
 
 The function validates the caller's Supabase session and checks that the meal
 is visible to that member before sending its description to the AI provider.
 The provider key and service-role key remain server-side. Estimates are
 informational only and are not medical or treatment advice.
+
+## owner-assistant / sports-assistant
+
+Deploy both authenticated AI assistants:
+
+```bash
+supabase functions deploy owner-assistant
+supabase functions deploy sports-assistant
+```
+
+They require `GROQ_API_KEY` and `AI_TRANSFER_APPROVED=true`, plus an accepted
+`ai_transfer_permissions` row for notice version `v1`.
 
 ## push-delivery
 

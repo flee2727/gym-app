@@ -26,8 +26,9 @@ Deno.serve(async (request) => {
   });
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
-  const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","draft-v1").maybeSingle();
-  if (permission.error || permission.data?.accepted !== true || Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI transfer permission required"},403);
+  const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","v1").maybeSingle();
+  if (permission.error || permission.data?.accepted !== true) return reply({error:"AI kullanım izni gerekli"},403);
+  if (Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI özelliği şu anda kapalı"},403);
   const { data: profile, error: profileError } = await userClient.from("profiles")
     .select("role").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);

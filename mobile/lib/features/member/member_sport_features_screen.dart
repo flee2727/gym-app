@@ -500,7 +500,7 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
   final prompt=(suggested??_message.text).trim();
   if(prompt.isEmpty||prompt.length>1200){setState(()=>_error='Mesajını yaz (en fazla 1200 karakter).');return;}
   try {
-    final permission=await _client.from('ai_transfer_permissions').select('accepted').eq('user_id',_memberId).maybeSingle();
+    final permission=await _client.from('ai_transfer_permissions').select('accepted').eq('user_id',_memberId).eq('notice_version','v1').maybeSingle();
     if(!mounted)return;
     if(permission?['accepted']!=true){setState(()=>_error='AI kullanmak için Profil > AI veri aktarım izni bölümünden izin ver.');return;}
   } catch (_) {

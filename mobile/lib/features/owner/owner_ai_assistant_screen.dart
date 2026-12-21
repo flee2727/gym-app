@@ -42,7 +42,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
           .from('ai_transfer_permissions')
           .select('accepted')
           .eq('user_id', uid)
-          .eq('notice_version', 'draft-v1')
+          .eq('notice_version', 'v1')
           .maybeSingle();
       if (mounted) setState(() => _aiAccepted = row?['accepted'] == true);
     } catch (_) {
@@ -71,7 +71,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
     try {
       await Supabase.instance.client.rpc(
         'set_ai_transfer_permission',
-        params: {'p_accepted': true, 'p_version': 'draft-v1'},
+        params: {'p_accepted': true, 'p_version': 'v1'},
       );
       if (mounted) {
         setState(() => _aiAccepted = true);
