@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class OwnerAiAssistantScreen extends StatefulWidget {
   const OwnerAiAssistantScreen({super.key, this.reply});
@@ -18,6 +19,119 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
   final List<Map<String, String>> _conversation = [];
   bool _busy = false;
   String? _error;
+  bool? _aiAccepted;
+  bool _permissionLoading = false;
+  bool _granting = false;
+  String? _permissionError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.reply == null) _loadAiPermission();
+  }
+
+  Future<void> _loadAiPermission() async {
+    setState(() {
+      _permissionLoading = true;
+      _permissionError = null;
+    });
+    try {
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      if (uid == null) throw StateError('Oturum gerekli.');
+      final row = await Supabase.instance.client
+          .from('ai_transfer_permissions')
+          .select('accepted')
+          .eq('user_id', uid)
+          .eq('notice_version', 'draft-v1')
+          .maybeSingle();
+      if (mounted) setState(() => _aiAccepted = row?['accepted'] == true);
+    } catch (_) {
+      if (mounted) setState(() => _permissionError = 'AI izin durumu alınamadı.');
+    } finally {
+      if (mounted) setState(() => _permissionLoading = false);
+    }
+  }
+
+  Future<void> _grantAiPermission() async {
+    final confirmed = await showSettledDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('AI veri aktarım izni'),
+        content: const Text(
+          'Salon operasyon verileri (dersler, vardiyalar, müsaitlik, doluluk ve randevu sayıları) yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir. Üye adı, telefonu ve sağlık verisi gönderilmez. İzin isteğe bağlıdır; dilediğiniz zaman geri çekebilirsiniz.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Kapat')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('İzin ver')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _granting = true);
+    try {
+      await Supabase.instance.client.rpc(
+        'set_ai_transfer_permission',
+        params: {'p_accepted': true, 'p_version': 'draft-v1'},
+      );
+      if (mounted) {
+        setState(() => _aiAccepted = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('AI aktarım izni verildi.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('AI aktarım izni verilemedi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _granting = false);
+    }
+  }
+
+  Widget _permissionScaffold(Widget child) => Scaffold(
+        appBar: AppBar(
+          title: const Row(children: [
+            Icon(Icons.auto_awesome, color: AppTheme.lime),
+            SizedBox(width: 8),
+            Expanded(child: Text('H2H YÖNETİM AI', maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+        body: child,
+      );
+
+  Widget _permissionGate() => _permissionScaffold(
+        ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppTheme.panel,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppTheme.lime.withValues(alpha: .3)),
+              ),
+              child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.privacy_tip_outlined, color: AppTheme.lime, size: 28),
+                SizedBox(height: 10),
+                Text('AI asistanı için izin gerekli', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                SizedBox(height: 6),
+                Text(
+                  'Yönetim asistanı, salon operasyon verilerini yurt dışındaki Groq hizmetine gönderebilir. Üye adı, telefonu ve sağlık verisi gönderilmez. İzin vermemeniz temel hizmetleri etkilemez.',
+                  style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 12),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _granting ? null : _grantAiPermission,
+              child: Text(_granting ? 'Kaydediliyor…' : 'AI aktarım izni ver'),
+            ),
+            TextButton(onPressed: _loadAiPermission, child: const Text('Tekrar kontrol et')),
+          ],
+        ),
+      );
 
   @override
   void dispose() {
@@ -82,8 +196,24 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
+  Widget build(BuildContext context) {
+    if (widget.reply == null) {
+      if (_permissionLoading) {
+        return _permissionScaffold(const Center(child: CircularProgressIndicator()));
+      }
+      if (_permissionError != null) {
+        return _permissionScaffold(Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_permissionError!),
+            const SizedBox(height: 12),
+            TextButton(onPressed: _loadAiPermission, child: const Text('Tekrar dene')),
+          ]),
+        ));
+      }
+      if (_aiAccepted != true) return _permissionGate();
+    }
+    return Scaffold(
+      appBar: AppBar(
       title: const Row(children: [
         Icon(Icons.auto_awesome, color: AppTheme.lime),
         SizedBox(width: 8),
@@ -237,5 +367,6 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
         ),
       ),
     ]),
-  );
+    );
+  }
 }

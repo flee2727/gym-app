@@ -67,14 +67,21 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       final row=await client.from('ai_transfer_permissions').select('accepted').eq('user_id',_uid).maybeSingle();
       if(!mounted)return;
       final accepted=row?['accepted']==true;
-      final withdraw=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final toggle=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('AI veri aktarım izni'),
-        content:Text('Durum: ${accepted?'İzin kayıtlı':'İzin yok'}. İsteğe bağlı yapay zekâ özelliklerini (spor asistanı, öğün analizi) kullandığınızda yalnızca ilgili veriler yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir; sağlık formu ve iletişim bilgileri gönderilmez. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.'),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),if(accepted)TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzni geri çek'))],
+        content:SingleChildScrollView(child:Text('Durum: ${accepted?'İzin kayıtlı':'İzin yok'}. İsteğe bağlı yapay zekâ özelliklerini (spor asistanı, öğün analizi) kullandığınızda yalnızca ilgili veriler yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir; sağlık formu ve iletişim bilgileri gönderilmez. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.')),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),
+          if(accepted)
+            TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzni geri çek'))
+          else
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('İzin ver')),
+        ],
       ));
-      if(withdraw!=true||!mounted)return;
-      await client.rpc('set_ai_transfer_permission',params:{'p_accepted':false,'p_version':'draft-v1'});
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('AI aktarım izni kapalı.')));
+      if(toggle!=true||!mounted)return;
+      final nextAccepted=!accepted;
+      await client.rpc('set_ai_transfer_permission',params:{'p_accepted':nextAccepted,'p_version':'draft-v1'});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(nextAccepted?'AI aktarım izni açıldı.':'AI aktarım izni kapalı.')));
     } catch (_) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İzin durumu güncellenemedi.')));}
   }
   Future<void> _requestDeletion() async {
