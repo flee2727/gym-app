@@ -63,8 +63,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (code == 'email_address_not_authorized' || message.contains('email address not authorized')) {
       return 'Supabase deneme e-posta servisi bu adresi kabul etmiyor. Şimdilik yalnızca proje ekibindeki doğrulanmış adreslere e-posta gönderebiliyor.';
     }
-    if (code == 'over_email_send_rate_limit' || message.contains('email rate limit')) {
-      return 'E-posta gönderim sınırına ulaşıldı. Bir süre bekleyip tekrar dene.';
+    if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || message.contains('email rate limit')) {
+      return 'Çok fazla deneme yapıldı. Bir süre bekleyip tekrar dene.';
     }
     if (message.contains('error sending') && message.contains('email')) {
       return 'Doğrulama e-postası gönderilemedi. Bir süre sonra tekrar dene veya salon yönetimine bildir.';
@@ -267,8 +267,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     onPressed: _busy
                                         ? null
                                         : () async {
-                                            if (_email.text.trim().isEmpty) {
-                                              setState(() => _error = 'Önce e-posta adresini yaz.');
+                                            final resetEmail = _email.text.trim();
+                                            if (resetEmail.isEmpty || !resetEmail.contains('@')) {
+                                              setState(() => _error = 'Geçerli bir e-posta adresi yaz.');
                                               return;
                                             }
                                             setState(() {
@@ -276,7 +277,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                               _error = null;
                                             });
                                             try {
-                                              await ref.read(authRepositoryProvider).resetPassword(_email.text);
+                                              await ref.read(authRepositoryProvider).resetPassword(resetEmail);
                                               if (mounted) {
                                                 setState(() => _error =
                                                     'Şifre sıfırlama isteği alındı. E-posta kutunu kontrol et.');
