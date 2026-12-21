@@ -31,7 +31,15 @@ begin
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
  select count(*) into n from public.get_member_strength_leaderboard(ex,30);
  if n<>2 then raise exception 'expected two opted-in adults, got %',n; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+ select count(*) into n from public.owner_strength_leaderboard(ex,30);
+ if n<>2 then raise exception 'owner league must include only two opted-in adults, got %',n; end if;
+ select count(*) into n from public.owner_strength_leaderboard(ex,30) where full_name not in ('Adult A','Adult B');
+ if n<>0 then raise exception 'owner league exposed an unselected name'; end if;
  update public.member_leaderboard_settings set show_strength=false where member_id='00000000-0000-4000-8000-000000000003';
+ select count(*) into n from public.owner_strength_leaderboard(ex,30);
+ if n<>1 then raise exception 'withdrawn participant still visible to owner'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
  select count(*) into n from public.get_member_strength_leaderboard(ex,30);
  if n<>1 then raise exception 'withdrawn participant still visible'; end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
