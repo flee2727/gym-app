@@ -97,12 +97,6 @@ class MemberHomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               _MembershipCard(data: data),
               const SizedBox(height: 12),
-              _MetricTile(
-                icon: Icons.event_available_outlined,
-                label: 'Kalan süre',
-                value: data.remainingDays == null ? '—' : '${data.remainingDays} gün',
-                hint: 'Üyelik',
-              ),
               if (data.error != null) ...[
                 const SizedBox(height: 12),
                 _InlineError(message: data.error!),
@@ -374,49 +368,6 @@ class _MembershipCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _MetricTile extends StatelessWidget {
-  const _MetricTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.hint,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(15),
-    decoration: BoxDecoration(
-      color: AppTheme.panel,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: AppTheme.line),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: AppTheme.lime, size: 21),
-        const SizedBox(height: 13),
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: AppTheme.displayFont,
-            fontSize: 23,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.8,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
-        Text(hint, style: const TextStyle(color: AppTheme.muted, fontSize: 9)),
-      ],
-    ),
-  );
 }
 
 class _QuickAction extends StatelessWidget {
