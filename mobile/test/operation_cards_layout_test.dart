@@ -22,6 +22,7 @@ void main() {
         expect(tester.getSize(first), equals(tester.getSize(second)));
         expect(tester.getSize(first), equals(tester.getSize(third)));
         expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
       });
     }
   }
