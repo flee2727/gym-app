@@ -67,7 +67,7 @@ class StartupSplash extends StatelessWidget {
                             text: 'H2H',
                             style: TextStyle(color: AppTheme.lime)),
                         TextSpan(
-                            text: ' FİTNESS',
+                            text: ' FITNESS',
                             style: TextStyle(color: AppTheme.ink)),
                       ]),
                       style: Theme.of(context).textTheme.displaySmall,
