@@ -21,7 +21,13 @@ void main() {
         final third = find.ancestor(of: find.text('Üyelik ve paketler'), matching: find.byType(Card)).first;
         expect(tester.getSize(first), equals(tester.getSize(second)));
         expect(tester.getSize(first), equals(tester.getSize(third)));
-        expect(tester.takeException(), isNull);
+        final error = tester.takeException();
+        if (error is FlutterError) {
+          for (final diagnostic in error.diagnostics) {
+            debugPrint(diagnostic.toStringDeep());
+          }
+        }
+        expect(error, isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
