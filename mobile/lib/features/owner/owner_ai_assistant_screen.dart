@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/function_error.dart';
 import '../../core/widgets/settled_dialog.dart';
 
 class OwnerAiAssistantScreen extends StatefulWidget {
@@ -188,7 +189,11 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
       if (mounted) {
         setState(() => _error = error is StateError
             ? error.message.toString()
-            : 'Yönetim asistanı şu anda kullanılamıyor. Ücretsiz AI yapılandırmasını kontrol edin.');
+            : functionErrorMessage(
+                error,
+                fallback:
+                    'Yönetim asistanı şu anda kullanılamıyor. Ücretsiz AI yapılandırmasını kontrol edin.',
+              ));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

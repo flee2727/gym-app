@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/function_error.dart';
 
 class MemberNutritionScreen extends StatefulWidget {
   const MemberNutritionScreen({super.key});
@@ -155,8 +156,16 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
       if (mounted && client.auth.currentUser != null) {
         setState(() => _meals = _loadMeals());
       }
-    } catch (_) {
-      // Saving the meal is independent of the optional analysis service.
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Öğün analizi yapılamadı: ${functionErrorMessage(error, fallback: 'Sunucu AI yapılandırmasını kontrol edin.')}',
+            ),
+          ),
+        );
+      }
     }
   }
 
