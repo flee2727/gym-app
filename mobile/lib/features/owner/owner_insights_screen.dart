@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
+
+import '../../core/utils/membership_selection.dart';
+import 'member_inactivity.dart';
 
 class OwnerInsightsScreen extends StatefulWidget {
-  const OwnerInsightsScreen({super.key});
+  const OwnerInsightsScreen({super.key, this.loader});
+  final Future<List<Map<String, dynamic>>> Function()? loader;
   @override
   State<OwnerInsightsScreen> createState() => _OwnerInsightsScreenState();
 }
@@ -13,33 +18,31 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
   void initState() { super.initState(); _load(); }
 
   void _load() {
-    _data = _fetch();
+    _data = widget.loader?.call() ?? _fetch();
   }
 
   Future<List<Map<String, dynamic>>> _fetch() async {
     final client = Supabase.instance.client;
     final profiles = await client.from('profiles')
-        .select('id,full_name,phone')
+        .select('id,full_name,phone,created_at')
         .eq('role', 'member')
         .order('full_name');
     final result = <Map<String, dynamic>>[];
-    final since = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
     for (final profile in profiles) {
       final id = profile['id'] as String;
       final memberships = await client.from('memberships')
           .select('starts_at,ends_at,status,membership_packages(name)')
           .eq('member_id', id)
-          .order('ends_at', ascending: false)
-          .limit(1);
+          .order('ends_at', ascending: false);
+      final membershipRows = List<Map<String, dynamic>>.from(memberships);
       final checkins = await client.from('checkins')
           .select('checked_in_at')
           .eq('member_id', id)
-          .gte('checked_in_at', since)
           .order('checked_in_at', ascending: false)
           .limit(1);
       result.add({
         ...Map<String, dynamic>.from(profile),
-        'membership': memberships.isEmpty ? null : memberships.first,
+        'membership': selectPreferredMembership(membershipRows),
         'last_checkin': checkins.isEmpty ? null : checkins.first['checked_in_at'],
       });
     }
@@ -47,7 +50,7 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
   }
 
   String _lastVisit(dynamic value) {
-    if (value == null) return 'Son 30 günde giriş yok';
+    if (value == null) return 'Henüz giriş kaydı yok';
     final date = DateTime.tryParse(value.toString())?.toLocal();
     if (date == null) return 'Tarih bilinmiyor';
     return 'Son giriş: ${date.day}.${date.month}.${date.year}';
@@ -55,14 +58,17 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Üye takibi'), actions: [
-      IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)),
-    ]),
+    appBar: mix4AppBar(
+      title: 'Üye takibi',
+      eyebrow: 'SALON SAHİBİ',
+      icon: Icons.insights_rounded,
+      actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
+    ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Üye takip verileri yüklenemedi.'));
+        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Takip verileri yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
         final rows = snapshot.data ?? [];
         final now = DateTime.now();
         final expired = <Map<String, dynamic>>[];
@@ -78,15 +84,14 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             ending.add(row);
           }
           final visit = DateTime.tryParse(row['last_checkin']?.toString() ?? '');
-          if (visit == null || now.difference(visit).inDays >= 14) inactive.add(row);
+          final registered = DateTime.tryParse(row['created_at']?.toString() ?? '');
+          if (isMemberInactive(now: now, lastVisit: visit, registeredAt: registered)) {
+            inactive.add(row);
+          }
         }
-        Widget metric(String title, int count, IconData icon) => Expanded(child: Card(
-          child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-            Icon(icon), const SizedBox(height: 6),
-            Text('$count', style: Theme.of(context).textTheme.headlineSmall),
-            Text(title, textAlign: TextAlign.center),
-          ])),
-        ));
+        Widget metric(String title, int count, IconData icon) => Card(
+          child: ListTile(leading: Icon(icon), title: Text(title), trailing: Text('$count')),
+        );
         Widget section(String title, List<Map<String, dynamic>> members, String empty) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -100,15 +105,18 @@ class _OwnerInsightsScreenState extends State<OwnerInsightsScreen> {
             )),
           ],
         );
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [
-            metric('Süresi dolan / üyeliği olmayan', expired.length, Icons.event_busy),
-            metric('7 gün içinde bitecek', ending.length, Icons.warning_amber),
-            metric('14+ gündür gelmeyen', inactive.length, Icons.person_off),
-          ]),
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          Mix4PageHeader(
+            eyebrow: 'ÜYE SAĞLIĞI',
+            title: 'Takip',
+            subtitle: 'Üyelik süresi ve salon ziyaretlerine göre riskli üyeleri gör.',
+            trailing: Mix4Badge(label: '${rows.length} ÜYE'),
+          ),
+          const SizedBox(height: 16),
+          metric('14 günü aşan ziyaret arası', inactive.length, Icons.person_off_rounded),
+          section('14 günden uzun süredir gelmeyenler', inactive, 'Bu grupta üye yok.'),
           section('Üyeliği bitmek üzere', ending, 'Yakında bitecek üyelik yok.'),
           section('Üyeliği sona eren / olmayan', expired, 'Bu grupta üye yok.'),
-          section('Son 14 gündür gelmeyenler', inactive, 'Düzenli ziyaret görünüyor.'),
         ]);
       },
     ),

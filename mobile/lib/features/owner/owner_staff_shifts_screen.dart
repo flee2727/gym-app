@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class OwnerStaffShiftsScreen extends StatefulWidget {
  const OwnerStaffShiftsScreen({super.key});
@@ -10,14 +12,14 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
  @override void initState(){super.initState();_load();}
  void _load(){_staff=db.from('profiles').select('id,full_name,role').inFilter('role',['pt','dietitian','reception']).order('full_name').then((r)=>List<Map<String,dynamic>>.from(r));_shifts=db.from('staff_shifts').select('id,staff_id,starts_at,ends_at,shift_note,profiles(full_name)').order('starts_at',ascending:false).limit(100).then((r)=>List<Map<String,dynamic>>.from(r));_leave=db.from('staff_leave_requests').select('id,staff_id,starts_on,ends_on,reason,status,profiles(full_name)').order('starts_on',ascending:false).then((r)=>List<Map<String,dynamic>>.from(r));}
  String _fmt(Object? v)=>DateTime.tryParse(v?.toString()??'')?.toLocal().toString().substring(0,16)??v?.toString()??'';
- Future<void> _addShift() async {final staff=await _staff;if(!mounted||staff.isEmpty)return;String? id=staff.first['id'] as String;DateTime start=DateTime.now().add(const Duration(days:1));start=DateTime(start.year,start.month,start.day,9);DateTime end=start.add(const Duration(hours:8));final note=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('Vardiya ekle'),content:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButtonFormField<String>(value:id,items:staff.map((s)=>DropdownMenuItem(value:s['id'] as String,child:Text('${s['full_name']} • ${s['role']}'))).toList(),onChanged:(v)=>refresh(()=>id=v)),ListTile(title:Text('Başlangıç: ${_fmt(start.toIso8601String())}'),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)),initialDate:start);if(d!=null){final t=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(start));if(t!=null)refresh(()=>start=DateTime(d.year,d.month,d.day,t.hour,t.minute));}}),ListTile(title:Text('Bitiş: ${_fmt(end.toIso8601String())}'),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:start,lastDate:start.add(const Duration(days:2)),initialDate:end);if(d!=null){final t=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(end));if(t!=null)refresh(()=>end=DateTime(d.year,d.month,d.day,t.hour,t.minute));}}),TextField(controller:note,decoration:const InputDecoration(labelText:'Not'))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Kaydet'))])));if(ok==true&&id!=null&&end.isAfter(start)){await db.from('staff_shifts').insert({'staff_id':id,'starts_at':start.toUtc().toIso8601String(),'ends_at':end.toUtc().toIso8601String(),'shift_note':note.text.trim(),'created_by':db.auth.currentUser!.id});if(mounted)setState(_load);}note.dispose();}
+ Future<void> _addShift() async {final staff=await _staff;if(!mounted||staff.isEmpty)return;String? id=staff.first['id'] as String;DateTime start=DateTime.now().add(const Duration(days:1));start=DateTime(start.year,start.month,start.day,9);DateTime end=start.add(const Duration(hours:8));final note=TextEditingController();final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('Vardiya ekle'),content:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButtonFormField<String>(value:id,items:staff.map((s)=>DropdownMenuItem(value:s['id'] as String,child:Text('${s['full_name']} • ${s['role']}'))).toList(),onChanged:(v)=>refresh(()=>id=v)),ListTile(title:Text('Başlangıç: ${_fmt(start.toIso8601String())}'),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)),initialDate:start);if(d!=null){final t=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(start));if(t!=null)refresh(()=>start=DateTime(d.year,d.month,d.day,t.hour,t.minute));}}),ListTile(title:Text('Bitiş: ${_fmt(end.toIso8601String())}'),onTap:()async{final d=await showDatePicker(context:ctx,firstDate:start,lastDate:start.add(const Duration(days:2)),initialDate:end);if(d!=null){final t=await showTimePicker(context:ctx,initialTime:TimeOfDay.fromDateTime(end));if(t!=null)refresh(()=>end=DateTime(d.year,d.month,d.day,t.hour,t.minute));}}),TextField(controller:note,decoration:const InputDecoration(labelText:'Not'))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Kaydet'))])));if(ok==true&&id!=null&&end.isAfter(start)){await db.from('staff_shifts').insert({'staff_id':id,'starts_at':start.toUtc().toIso8601String(),'ends_at':end.toUtc().toIso8601String(),'shift_note':note.text.trim(),'created_by':db.auth.currentUser!.id});if(mounted)setState(_load);}note.dispose();}
  Future<void> _addLeave() async {
   final staff=await _staff;
   if(!mounted||staff.isEmpty)return;
   String? staffId=staff.first['id'] as String;
   DateTime from=DateTime.now(),to=DateTime.now();
   final reason=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+  final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
    title:const Text('Personel izin kaydı'),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
     DropdownButtonFormField<String>(value:staffId,isExpanded:true,items:staff.map((s)=>DropdownMenuItem(value:s['id'] as String,child:Text('${s['full_name']} • ${s['role']}'))).toList(),onChanged:(v)=>refresh(()=>staffId=v)),
@@ -39,25 +41,28 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
  @override
  Widget build(BuildContext context) {
    return Scaffold(
-     appBar: AppBar(
-       title: const Text('Personel vardiya ve izinleri'),
-       actions: [
-         IconButton(
-           onPressed: () => setState(_load),
-           icon: const Icon(Icons.refresh),
-         ),
-       ],
+     appBar: mix4AppBar(
+       title: 'Vardiya ve izinler',
+       eyebrow: 'SALON SAHİBİ',
+       icon: Icons.event_available_outlined,
+       actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
      ),
      floatingActionButton: FloatingActionButton.extended(
        onPressed: _addShift,
-       icon: const Icon(Icons.add),
+       icon: const Icon(Icons.add_rounded),
        label: const Text('Vardiya ekle'),
      ),
      body: ListView(
-       padding: const EdgeInsets.all(16),
+       padding: const EdgeInsets.fromLTRB(18, 12, 18, 90),
        children: [
-         Text('Vardiya takvimi ve geçmişi',
-             style: Theme.of(context).textTheme.titleLarge),
+         const Mix4PageHeader(
+           eyebrow: 'PERSONEL PLANI',
+           title: 'Vardiyalar',
+           subtitle: 'Vardiya takvimini ve izin kararlarını yönet.',
+         ),
+         const SizedBox(height: 18),
+         const Mix4SectionTitle(title: 'Vardiya takvimi ve geçmişi'),
+         const SizedBox(height: 8),
          FutureBuilder<List<Map<String, dynamic>>>(
            future: _shifts,
            builder: (context, snapshot) {
@@ -65,17 +70,17 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
                return const LinearProgressIndicator();
              }
              if (snapshot.hasError) {
-               return const ListTile(title: Text('Vardiyalar yüklenemedi.'));
+               return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Vardiyalar yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
              }
              final rows = snapshot.data ?? [];
              if (rows.isEmpty) {
-               return const ListTile(title: Text('Henüz vardiya kaydı yok.'));
+               return const Mix4EmptyState(icon: Icons.schedule_rounded, title: 'Henüz vardiya yok', message: 'Sağ alttaki butondan ilk vardiyayı ekle.');
              }
              return Column(
                children: rows.map((row) {
                  final profile = row['profiles'] as Map?;
                  return ListTile(
-                   leading: const Icon(Icons.schedule),
+                   leading: const Mix4IconBadge(icon: Icons.schedule_rounded),
                    title: Text(profile?['full_name']?.toString() ?? 'Personel'),
                    subtitle: Text(
                      '${_fmt(row['starts_at'])} – ${_fmt(row['ends_at'])}',
@@ -85,19 +90,12 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
              );
            },
          ),
-         const Divider(),
+         const SizedBox(height: 22),
          Row(
            mainAxisAlignment: MainAxisAlignment.spaceBetween,
            children: [
-             Expanded(
-               child: Text('İzin kayıtları ve karar geçmişi',
-                   style: Theme.of(context).textTheme.titleLarge),
-             ),
-             TextButton.icon(
-               onPressed: _addLeave,
-               icon: const Icon(Icons.add),
-               label: const Text('İzin ekle'),
-             ),
+             const Expanded(child: Mix4SectionTitle(title: 'İzin kayıtları')),
+             TextButton.icon(onPressed: _addLeave, icon: const Icon(Icons.add_rounded), label: const Text('İzin ekle')),
            ],
          ),
          FutureBuilder<List<Map<String, dynamic>>>(
@@ -107,11 +105,11 @@ class _OwnerStaffShiftsScreenState extends State<OwnerStaffShiftsScreen>{
                return const LinearProgressIndicator();
              }
              if (snapshot.hasError) {
-               return const ListTile(title: Text('İzin kayıtları yüklenemedi.'));
+               return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'İzin kayıtları yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
              }
              final rows = snapshot.data ?? [];
              if (rows.isEmpty) {
-               return const ListTile(title: Text('İzin kaydı yok.'));
+               return const Mix4EmptyState(icon: Icons.beach_access_outlined, title: 'İzin kaydı yok', message: 'Personel izin talepleri burada listelenecek.');
              }
              return Column(
                children: rows.map((row) {

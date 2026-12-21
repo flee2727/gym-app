@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class GroupAttendanceScreen extends StatefulWidget {
   const GroupAttendanceScreen({super.key});
@@ -34,14 +35,30 @@ class _GroupAttendanceScreenState extends State<GroupAttendanceScreen> {
     } finally { if (mounted) setState(() => _busy = false); }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Grup dersi katılım takibi'), actions: [IconButton(onPressed: _busy ? null : () => setState(_load), icon: const Icon(Icons.refresh))]),
+    appBar: mix4AppBar(
+      title: 'Katılım takibi',
+      eyebrow: 'GRUP DERSLERİ',
+      icon: Icons.fact_check_rounded,
+      actions: [IconButton(onPressed: _busy ? null : () => setState(_load), icon: const Icon(Icons.refresh_rounded))],
+    ),
     body: FutureBuilder<List<Map<String, dynamic>>>(future: _classes, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (snapshot.hasError) return const Center(child: Text('Grup dersleri yüklenemedi.'));
+      if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Dersler yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
       final classes = snapshot.data ?? [];
-      if (classes.isEmpty) return const Center(child: Text('Henüz grup dersi planlanmamış.'));
-      return ListView.builder(padding: const EdgeInsets.all(16), itemCount: classes.length, itemBuilder: (context, index) {
-        final item = classes[index];
+      if (classes.isEmpty) return const Mix4EmptyState(icon: Icons.groups_outlined, title: 'Henüz ders yok', message: 'Planlanmış bir grup dersi bulunmuyor.');
+      return ListView.builder(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), itemCount: classes.length + 1, itemBuilder: (context, index) {
+        if (index == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Mix4PageHeader(
+              eyebrow: 'RESEPSİYON · GRUP DERSİ',
+              title: 'Katılım takibi',
+              subtitle: 'Rezervasyonları katıldı veya katılmadı olarak işaretle.',
+              trailing: Mix4Badge(label: '${classes.length} DERS'),
+            ),
+          );
+        }
+        final item = classes[index - 1];
         final bookings = List<Map<String, dynamic>>.from(item['class_bookings'] as List? ?? []);
         final pending = bookings.where((b) => b['status'] == 'booked').length;
         final attended = bookings.where((b) => b['status'] == 'attended').length;

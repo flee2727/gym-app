@@ -9,8 +9,6 @@ class PushDeviceService with WidgetsBindingObserver {
   PushDeviceService._();
   static final instance = PushDeviceService._();
   SupabaseClient? _client;
-  StreamSubscription<String>? _tokens;
-  StreamSubscription<AuthState>? _auth;
   String? _registeredToken;
   String? _registeredUser;
   Future<void> _queue = Future.value();
@@ -33,8 +31,8 @@ class PushDeviceService with WidgetsBindingObserver {
     _client = client;
     _sessionUser = client.auth.currentUser?.id;
     WidgetsBinding.instance.addObserver(this);
-    _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
-    _auth = client.auth.onAuthStateChange.listen((state) {
+    FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
+    client.auth.onAuthStateChange.listen((state) {
       final nextUser = state.session?.user.id;
       if (_sessionUser != nextUser) _sessionEpoch++;
       if (_sessionUser != null && _sessionUser != nextUser) {
@@ -85,12 +83,10 @@ class PushDeviceService with WidgetsBindingObserver {
       final token = await messaging.getToken();
       if (_signingOut || epoch != _sessionEpoch || client.auth.currentUser?.id != uid) return;
       if (token == null || token.length < 20 || token.length > 4096) { _scheduleRetry(); return; }
-      await client.from('push_devices').upsert({
-        'user_id': uid,
-        'token': token,
-        'platform': ios ? 'ios' : 'android',
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'token');
+      await client.rpc('register_push_device', params: {
+        'target_token': token,
+        'target_platform': ios ? 'ios' : 'android',
+      });
       if (epoch != _sessionEpoch || _signingOut || client.auth.currentUser?.id != uid) {
         _rotateToken = true;
         return;
@@ -98,7 +94,7 @@ class PushDeviceService with WidgetsBindingObserver {
       final old = _registeredToken;
       if (old != null && old != token && _registeredUser == uid &&
           client.auth.currentUser?.id == uid) {
-        await client.from('push_devices').delete().eq('token', old).eq('user_id', uid);
+        await client.rpc('unregister_push_device', params: {'target_token': old});
       }
       _registeredToken = token;
       _registeredUser = uid;
@@ -122,7 +118,7 @@ class PushDeviceService with WidgetsBindingObserver {
       final uid = client.auth.currentUser?.id;
       final token = _registeredToken ?? await FirebaseMessaging.instance.getToken();
       if (uid != null && token != null) {
-        await client.from('push_devices').delete().eq('token', token).eq('user_id', uid);
+        await client.rpc('unregister_push_device', params: {'target_token': token});
       }
     } catch (error) {
       debugPrint('Push device removal failed: ${error.runtimeType}');

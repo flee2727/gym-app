@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 
-import '../member/member_tabs_screen.dart';
 import 'onboarding_repository.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({super.key, required this.onCompleted});
+  final VoidCallback onCompleted;
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
@@ -81,6 +81,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     setState(() { _busy = true; _error = null; });
+    var completed = false;
     try {
       final answers = <String, dynamic>{'sport_history': _sportHistory};
       if (_healthConsent) {
@@ -98,16 +99,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         contractVersion: _contractVersion!,
         signedName: _signature.text,
       );
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MemberTabsScreen()),
-        );
-      }
+      completed = true;
     } catch (_) {
       if (mounted) setState(() => _error = 'Kayıt tamamlanamadı. Bağlantını ve veritabanı kurulumunu kontrol et.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (completed && mounted) widget.onCompleted();
   }
 
   Widget _healthOption(String key, String title, String subtitle, IconData icon) {
@@ -118,7 +116,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       decoration: BoxDecoration(
         color: selected ? AppTheme.lime.withValues(alpha: .09) : AppTheme.panel,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: selected ? AppTheme.lime.withValues(alpha: .65) : const Color(0xFF293950)),
+        border: Border.all(color: selected ? AppTheme.lime.withValues(alpha: .65) : AppTheme.line),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -165,16 +163,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     padding: const EdgeInsets.only(bottom: 13),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
-        width: 34, height: 34,
+        width: 36, height: 36,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: AppTheme.lime.withValues(alpha: .13), borderRadius: BorderRadius.circular(11)),
-        child: Text(step, style: const TextStyle(color: AppTheme.lime, fontWeight: FontWeight.w900)),
+        decoration: BoxDecoration(
+          color: AppTheme.lime.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.lime.withValues(alpha: .22)),
+        ),
+        child: Text(
+          step,
+          style: const TextStyle(
+            color: AppTheme.lime,
+            fontWeight: FontWeight.w900,
+            fontFamily: AppTheme.displayFont,
+            fontSize: 12,
+          ),
+        ),
       ),
       const SizedBox(width: 11),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        Text(
+          title,
+          style: const TextStyle(
+            fontFamily: AppTheme.displayFont,
+            fontSize: 19,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -.3,
+          ),
+        ),
         const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+        Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 11.5, height: 1.45)),
       ])),
     ]),
   );
@@ -182,8 +200,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Profilini tamamla', style: TextStyle(fontWeight: FontWeight.w800)),
-      centerTitle: false,
+      titleSpacing: 18,
+      title: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.badge_outlined, color: AppTheme.lime, size: 21),
+          SizedBox(width: 9),
+          Text('PROFİLİNİ TAMAMLA'),
+        ],
+      ),
     ),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
@@ -193,10 +218,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF263B50), Color(0xFF142236), Color(0xFF101827)],
+              colors: [Color(0xFF1D2D26), Color(0xFF121B29), Color(0xFF0F1723)],
             ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppTheme.lime.withValues(alpha: .28)),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: AppTheme.lime.withValues(alpha: .30)),
+            boxShadow: [
+              BoxShadow(color: AppTheme.lime.withValues(alpha: .05), blurRadius: 30, offset: const Offset(0, 12)),
+            ],
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -205,7 +233,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Text('H2H FITNESS  /  ÜYE PROFİLİ', style: TextStyle(color: AppTheme.lime.withValues(alpha: .95), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
             ]),
             const SizedBox(height: 15),
-            const Text('Seni daha iyi tanıyalım.', style: TextStyle(fontSize: 23, height: 1.15, fontWeight: FontWeight.w900)),
+            const Text(
+              'Seni daha iyi\ntanıyalım.',
+              style: TextStyle(
+                fontFamily: AppTheme.displayFont,
+                fontSize: 31,
+                height: .94,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.2,
+              ),
+            ),
             const SizedBox(height: 8),
             const Text(
               'Birkaç kısa adımla antrenman deneyimini ve ihtiyaçlarını öğrenelim. Paylaştığın bilgiler, sana uygun bir deneyim sunulmasına yardımcı olur.',
@@ -266,8 +303,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
           backgroundColor: AppTheme.panel,
           collapsedBackgroundColor: AppTheme.panel,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF293950))),
-          collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF293950))),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppTheme.line)),
+          collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppTheme.line)),
           leading: const Icon(Icons.privacy_tip_outlined, color: AppTheme.lime),
           title: const Text('Sağlık verileri nasıl kullanılır?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           subtitle: const Text('Açık rıza metnini görüntüle', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
@@ -279,7 +316,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF293950))),
+          decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Sağlık bilgilerini paylaşmak ister misin?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
             const SizedBox(height: 5),
@@ -389,11 +426,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _progressPill(String number, String label, bool active) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .06), borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? AppTheme.lime.withValues(alpha: .3) : Colors.white12)),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: active ? AppTheme.lime.withValues(alpha: .28) : AppTheme.line),
+      ),
       child: Column(children: [
-        Text(number, style: const TextStyle(color: AppTheme.lime, fontSize: 10, fontWeight: FontWeight.w900)),
+        Text(
+          number,
+          style: const TextStyle(
+            color: AppTheme.lime,
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            fontFamily: AppTheme.displayFont,
+          ),
+        ),
         const SizedBox(height: 3),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Colors.white70, fontWeight: FontWeight.w700)),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 8.5, color: Colors.white70, fontWeight: FontWeight.w700),
+        ),
       ]),
     ),
   );
@@ -408,7 +461,7 @@ class _LegalDocumentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF293950))),
+    decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
     child: Column(children: [
       ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 15),

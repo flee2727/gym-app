@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class OwnerStaffManagementScreen extends StatefulWidget {
   const OwnerStaffManagementScreen({super.key});
@@ -117,31 +118,40 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Personel ve danışan yönetimi'), actions: [
-      IconButton(onPressed: _busy ? null : () => setState(_refresh), icon: const Icon(Icons.refresh)),
-    ]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      FilledButton.icon(
-        onPressed: _busy ? null : _createAssignment,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('PT / diyetisyen danışanı ata'),
+    appBar: mix4AppBar(
+      title: 'Personel',
+      eyebrow: 'SALON SAHİBİ',
+      icon: Icons.badge_outlined,
+      actions: [IconButton(onPressed: _busy ? null : () => setState(_refresh), icon: const Icon(Icons.refresh_rounded))],
+    ),
+    body: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+      const Mix4PageHeader(
+        eyebrow: 'PERSONEL YÖNETİMİ',
+        title: 'Atamalar',
+        subtitle: 'PT ve diyetisyenleri üyelere ata; aktiflik durumunu yönet.',
       ),
       const SizedBox(height: 16),
-      Text('Mevcut atamalar', style: Theme.of(context).textTheme.titleLarge),
+      FilledButton.icon(
+        onPressed: _busy ? null : _createAssignment,
+        icon: const Icon(Icons.person_add_alt_1_rounded),
+        label: const Text('PT / diyetisyen danışanı ata'),
+      ),
+      const SizedBox(height: 22),
+      const Mix4SectionTitle(title: 'Mevcut atamalar'),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _assignments,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-          if (snapshot.hasError) return const ListTile(title: Text('Atamalar yüklenemedi.'));
+          if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Atamalar yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
           final rows = snapshot.data ?? [];
-          if (rows.isEmpty) return const ListTile(title: Text('Henüz personel-danışan ataması yok.'));
+          if (rows.isEmpty) return const Mix4EmptyState(icon: Icons.link_off_rounded, title: 'Henüz atama yok', message: 'PT veya diyetisyen atamak için yukarıdaki butonu kullan.');
           return Column(children: rows.map((a) {
             final staff = a['staff'] as Map? ?? {};
             final member = a['member'] as Map? ?? {};
             final role = a['staff_role'] == 'pt' ? 'PT' : 'Diyetisyen';
             final active = a['active'] == true;
             return Card(child: ListTile(
-              leading: Icon(a['staff_role'] == 'pt' ? Icons.fitness_center : Icons.restaurant),
+              leading: Mix4IconBadge(icon: a['staff_role'] == 'pt' ? Icons.fitness_center_rounded : Icons.restaurant_rounded),
               title: Text(member['full_name'] as String? ?? 'Üye'),
               subtitle: Text('$role • ${staff['full_name'] ?? 'Personel'} • ${active ? 'Aktif' : 'Pasif'}'),
               trailing: Switch(value: active, onChanged: _busy ? null : (v) => _setActive(a['id'] as String, v)),
@@ -149,15 +159,15 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
           }).toList());
         },
       ),
-      const SizedBox(height: 16),
-      Text('Personel hesapları', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 22),
+      const Mix4SectionTitle(title: 'Personel hesapları'),
       FutureBuilder<List<Map<String, dynamic>>>(
         future: _staff,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-          if (snapshot.hasError) return const ListTile(title: Text('Personel listesi yüklenemedi.'));
+          if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Personel yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
           return Column(children: (snapshot.data ?? []).map((s) => ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.badge_outlined)),
+            leading: const Mix4IconBadge(icon: Icons.badge_outlined),
             title: Text(s['full_name'] as String? ?? 'Personel'),
             subtitle: Text('${s['role'] == 'pt' ? 'Personal Trainer' : 'Diyetisyen'} • ${s['phone'] ?? 'Telefon yok'}'),
           )).toList());

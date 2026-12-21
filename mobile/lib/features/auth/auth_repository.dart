@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'password_recovery.dart';
 import '../../core/services/push_device_service.dart';
 
 const mobileAuthRedirect = 'h2hfitness://login-callback/';
@@ -7,8 +8,6 @@ const mobileAuthRedirect = 'h2hfitness://login-callback/';
 class AuthRepository {
   AuthRepository(this._client);
   final SupabaseClient _client;
-
-  static bool passwordRecoveryPending = false;
 
   Stream<AuthState> get authChanges => _client.auth.onAuthStateChange;
   Session? get currentSession => _client.auth.currentSession;
@@ -28,22 +27,28 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
-    await PushDeviceService.instance.unregisterBeforeSignOut();
-    await _client.auth.signOut();
-  }
-
-  Future<void> resetPassword(String email) => _client.auth.resetPasswordForEmail(
-    email.trim(),
-    redirectTo: mobileAuthRedirect,
-  );
-
-  Future<void> updatePassword(String password) async {
-    passwordRecoveryPending = false;
     try {
-      await _client.auth.updateUser(UserAttributes(password: password));
-    } catch (_) {
-      passwordRecoveryPending = true;
-      rethrow;
+      await PushDeviceService.instance.unregisterBeforeSignOut();
+    } finally {
+      await _client.auth.signOut();
     }
   }
+
+  Future<void> resetPassword(String email) async {
+    await _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: mobileAuthRedirect,
+    );
+  }
+
+  Future<void> updatePassword(String password) =>
+      passwordRecovery.complete(_client.auth.currentUser?.id, () async {
+        await _client.auth.updateUser(UserAttributes(password: password));
+      });
+
+  Future<void> cancelPasswordRecovery() => passwordRecovery.cancel(() async {
+        if (_client.auth.currentSession != null) {
+          await signOut();
+        }
+      });
 }

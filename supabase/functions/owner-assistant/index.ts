@@ -29,8 +29,9 @@ Deno.serve(async (request) => {
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
 
-  const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","draft-v1").maybeSingle();
-  if (permission.error || permission.data?.accepted !== true || Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI transfer permission required"},403);
+  const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","v1").maybeSingle();
+  if (permission.error || permission.data?.accepted !== true) return reply({error:"AI kullanım izni gerekli"},403);
+  if (Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI özelliği şu anda kapalı"},403);
   
   const { data: profile, error: profileError } = await userClient.from("profiles")
     .select("role").eq("id", authData.user.id).single();
@@ -58,10 +59,9 @@ Deno.serve(async (request) => {
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message || message.length > 1200) return reply({ error: "Message must be 1–1200 characters" }, 400);
 
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const salonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+  const start = new Date(`${salonDay}T00:00:00+03:00`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   const startIso = start.toISOString();
   const endIso = end.toISOString();
   const membershipNow = new Date().toISOString();

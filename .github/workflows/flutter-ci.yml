@@ -2,9 +2,9 @@ name: H2HFİTNESS CI and Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, design/mix4]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, design/mix4]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,7 @@ jobs:
         run: |
           eval "$(supabase status -o env)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/strength_league_privacy_test.sql
 
   flutter:
     name: Flutter analysis, tests and Android debug APK
@@ -55,6 +56,23 @@ jobs:
       - name: Prepare Android runner project
         run: |
           flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          # Health 13.3.x uses Health Connect 1.2.0-alpha02; compile against API 36.
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path('/tmp/h2hfitness/android/app/build.gradle.kts')
+          source = gradle.read_text()
+          expected = 'compileSdk = flutter.compileSdkVersion'
+          if expected not in source:
+              raise SystemExit('Could not locate Flutter-generated compileSdk setting')
+          source = source.replace(expected, 'compileSdk = 36', 1)
+          min_sdk = 'minSdk = flutter.minSdkVersion'
+          if min_sdk not in source:
+              raise SystemExit('Could not locate Flutter-generated minSdk setting')
+          # The health 13.3.2 Android library declares minSdk 26.
+          # Keep the app manifest aligned with the plugin's actual minimum.
+          source = source.replace(min_sdk, 'minSdk = 26', 1)
+          gradle.write_text(source)
+          PY
           cp -R mobile/lib /tmp/h2hfitness/
           cp -R mobile/assets /tmp/h2hfitness/
           cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
@@ -69,8 +87,6 @@ jobs:
           from pathlib import Path
           manifest = Path('/tmp/h2hfitness/android/app/src/main/AndroidManifest.xml')
           content = manifest.read_text()
-          if 'android.permission.POST_NOTIFICATIONS' not in content:
-              content = content.replace('<application', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
           deep_link_filter = '''
                   <intent-filter>
                       <action android:name="android.intent.action.VIEW" />
@@ -79,9 +95,62 @@ jobs:
                       <data android:scheme="h2hfitness" android:host="login-callback" />
                   </intent-filter>
           '''
+          if 'flutter_deeplinking_enabled' not in content:
+              metadata = '    <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />'
+              content = content.replace('</activity>', metadata + '\n        </activity>', 1)
           if 'android:scheme="h2hfitness"' not in content:
               content = content.replace('</activity>', deep_link_filter + '\n        </activity>', 1)
+          # Flutter's generated manifest already has a queries block.
+          if 'com.google.android.apps.healthdata' not in content:
+              package_query = '    <package android:name="com.google.android.apps.healthdata" />'
+              if '<queries>' in content:
+                  content = content.replace('<queries>', '<queries>\n    ' + package_query, 1)
+              else:
+                  content = content.replace('<application', '<queries>\n' + package_query + '\n</queries>\n    <application', 1)
+          permissions = [
+              '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />',
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '    <uses-permission android:name="android.permission.health.READ_STEPS" />',
+              '    <uses-permission android:name="android.permission.health.READ_DISTANCE" />',
+              '    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />',
+              '    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />',
+              '    <uses-permission android:name="android.permission.health.READ_SLEEP" />',
+              '    <uses-permission android:name="android.permission.health.READ_EXERCISE" />',
+          ]
+          for permission in permissions:
+              name = permission.split('name="')[1].split('"')[0]
+              if name not in content:
+                  content = content.replace('<application', permission + '\n    <application', 1)
+          rationale_activity = '''
+              <activity android:name=".HealthPrivacyActivity" android:exported="true">
+                  <intent-filter>
+                      <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+                  </intent-filter>
+              </activity>
+              <activity-alias android:name=".ViewPermissionUsageActivity"
+                  android:exported="true"
+                  android:targetActivity=".HealthPrivacyActivity"
+                  android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                      <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+                  </intent-filter>
+              </activity-alias>
+          '''
+          if 'ViewPermissionUsageActivity' not in content:
+              content = content.replace('</application>', rationale_activity + '\n    </application>', 1)
+          import xml.etree.ElementTree as ET
+          root = ET.fromstring(content)
+          ns = '{http://schemas.android.com/apk/res/android}'
+          assert root.find("./queries/package[@%sname='com.google.android.apps.healthdata']" % ns) is not None
+          assert root.find("./application/activity-alias[@%sname='.ViewPermissionUsageActivity']" % ns) is not None
           manifest.write_text(content)
+          main_activity = next(Path('/tmp/h2hfitness/android/app/src/main/kotlin').rglob('MainActivity.kt'))
+          kotlin = main_activity.read_text()
+          package = next(line for line in kotlin.splitlines() if line.startswith('package '))
+          main_activity.write_text(package + '\n' + Path('mobile/android_support/MainActivity.kt').read_text())
+          privacy = main_activity.with_name('HealthPrivacyActivity.kt')
+          privacy.write_text(next(line for line in kotlin.splitlines() if line.startswith('package ')) + '\n' + Path('mobile/android_support/HealthPrivacyActivity.kt').read_text())
           PY
 
       - name: Configure Android Firebase
@@ -138,19 +207,23 @@ jobs:
           esac
 
       - name: Build H2HFİTNESS debug APK
+        id: build_android
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          flutter build apk --debug --no-pub \
+          build_number=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          flutter build apk --debug --no-pub --build-number="$build_number" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          cp build/app/outputs/flutter-apk/app-debug.apk "h2hfitness-${GITHUB_SHA:0:7}-$build_number.apk"
+          printf 'package=h2hfitness-%s-%s\n' "${GITHUB_SHA:0:7}" "$build_number" >> "$GITHUB_OUTPUT"
 
       - name: Upload H2HFİTNESS debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: h2hfitness-debug-apk
-          path: /tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
+          name: ${{ steps.build_android.outputs.package }}
+          path: /tmp/h2hfitness/${{ steps.build_android.outputs.package }}.apk
           if-no-files-found: error
           retention-days: 7

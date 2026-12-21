@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
 
 class OwnerGymSettingsScreen extends StatefulWidget {
   const OwnerGymSettingsScreen({super.key});
@@ -154,12 +155,22 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Salon ayarları')),
+    appBar: mix4AppBar(
+      title: 'Salon ayarları',
+      eyebrow: 'SALON SAHİBİ',
+      icon: Icons.tune_rounded,
+    ),
     body: _loading ? const Center(child: CircularProgressIndicator()) : ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
       children: [
-        const Text('İşletme bilgileri', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 12),
+        const Mix4PageHeader(
+          eyebrow: 'İŞLETME',
+          title: 'Ayarlar',
+          subtitle: 'Salon bilgileri, KVKK metni ve üyelik sözleşmesini yönet.',
+        ),
+        const SizedBox(height: 20),
+        const Mix4SectionTitle(title: 'İşletme bilgileri'),
+        const SizedBox(height: 10),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Salon adı', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(
@@ -176,8 +187,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         TextField(controller: _capacity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Aynı anda maksimum kişi kapasitesi', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(controller: _freezeDays, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Üyelik dondurma üst sınırı (gün)', border: OutlineInputBorder())),
-        const Divider(height: 32),
-        Text('KVKK aydınlatma metni', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 24),
+        const Mix4SectionTitle(title: 'KVKK aydınlatma metni'),
         const SizedBox(height: 6),
         const Text('İşletmenin gerçek veri sorumlusu bilgilerini, veri işleme amaçlarını, hukuki sebepleri, saklama sürelerini ve başvuru yöntemlerini içeren hukukçu onaylı metni buraya ekleyin. Örnek metin yerine kendi metninizi kullanın.'),
         const SizedBox(height: 12),
@@ -194,8 +205,8 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
             border: OutlineInputBorder(),
           ),
         ),
-        const Divider(height: 32),
-        Text('Üyelik sözleşmesi', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 24),
+        const Mix4SectionTitle(title: 'Üyelik sözleşmesi'),
         const SizedBox(height: 6),
         const Text('İşletmenize ait gerçek sözleşme metnini ekleyin. Ücret, iptal, dondurma, hizmet kapsamı ve işletme bilgilerini açıkça belirtin; hukukçu incelemesinden geçirin.'),
         const SizedBox(height: 12),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class PtProgramEditorScreen extends StatefulWidget {
   const PtProgramEditorScreen({super.key, required this.memberId, required this.memberName});
@@ -34,19 +36,25 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
 
   Future<void> _addExercise(_TrainingDayDraft day, List<Map<String, dynamic>> exercises) async {
     if (exercises.isEmpty) return;
-    String? selected = exercises.first['id'] as String;
+    String? selected;
+    String search = '';
     final sets = TextEditingController(text: '3');
     final reps = TextEditingController(text: '10-12');
     final weight = TextEditingController();
     final rest = TextEditingController(text: '90');
     final notes = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+    final ok = await showSettledDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: const Text('Egzersiz ekle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          decoration: const InputDecoration(labelText: 'Hareket veya kas grubu ara', prefixIcon: Icon(Icons.search)),
+          onChanged: (value) => refresh(() => search = value.trim().toLowerCase()),
+        ),
         DropdownButtonFormField<String>(
           value: selected, isExpanded: true,
+          hint: const Text('Katalogdan hareket seç'),
           decoration: const InputDecoration(labelText: 'Egzersiz'),
-          items: exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
+          items: exercises.where((e) => e['id'] == selected || '${e['name']} ${e['muscle_group']}'.toLowerCase().contains(search)).map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}', overflow: TextOverflow.ellipsis))).toList(),
           onChanged: (v) => refresh(() => selected = v),
         ),
         TextField(controller: sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set sayısı')),
@@ -57,7 +65,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Güne ekle')),
+        FilledButton(onPressed: selected == null ? null : () => Navigator.pop(ctx, true), child: const Text('Güne ekle')),
       ],
     )));
     if (ok == true && selected != null && (int.tryParse(sets.text) ?? 0) > 0 && reps.text.trim().isNotEmpty) {
@@ -116,16 +124,27 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('${widget.memberName} • Kişisel program')),
+    appBar: mix4AppBar(
+      title: 'Kişisel program',
+      eyebrow: widget.memberName,
+      icon: Icons.fitness_center_rounded,
+    ),
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _exercises,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Center(child: Text('Egzersiz kataloğu yüklenemedi.'));
+        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Egzersiz kataloğu yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
         final exercises = snapshot.data ?? [];
-        return ListView(padding: const EdgeInsets.all(16), children: [
+        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+          Mix4PageHeader(
+            eyebrow: 'PT · PROGRAM',
+            title: 'Yeni program',
+            subtitle: 'Program yalnızca bu danışana atanır. Günleri ve egzersizleri birlikte planla.',
+            trailing: Mix4Badge(label: '${_days.length} GÜN'),
+          ),
+          const SizedBox(height: 16),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Program sadece bu danışana atanır', style: Theme.of(context).textTheme.titleMedium),
+            const Mix4SectionTitle(title: 'Program bilgisi'),
             const SizedBox(height: 8),
             TextField(controller: _name, decoration: const InputDecoration(labelText: 'Program adı', border: OutlineInputBorder())),
             const SizedBox(height: 8),

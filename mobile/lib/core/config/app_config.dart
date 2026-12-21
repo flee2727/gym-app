@@ -15,6 +15,9 @@ class AppConfig {
     await Supabase.initialize(
       url: _supabaseUrl,
       anonKey: _supabaseAnonKey,
+      // Auth links are handled once in main.dart; the SDK's own observer
+      // would exchange the same PKCE code a second time.
+      authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 class StaffAvailabilityManageScreen extends StatefulWidget {
   const StaffAvailabilityManageScreen({super.key});
@@ -40,7 +42,7 @@ class _StaffAvailabilityManageScreenState
     var start = const TimeOfDay(hour: 9, minute: 0);
     var end = const TimeOfDay(hour: 17, minute: 0);
 
-    final ok = await showDialog<bool>(
+    final ok = await showSettledDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, refresh) => AlertDialog(
@@ -181,7 +183,11 @@ class _StaffAvailabilityManageScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Üyelere açık çalışma saatlerim')),
+      appBar: mix4AppBar(
+        title: 'Çalışma saatlerim',
+        eyebrow: 'ÜYELERE AÇIK',
+        icon: Icons.schedule_rounded,
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
@@ -194,17 +200,23 @@ class _StaffAvailabilityManageScreenState
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return const Center(child: Text('Çalışma saatleri yüklenemedi.'));
+            return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Çalışma saatleri yüklenemedi', message: 'Bağlantını kontrol edip yeniden dene.');
           }
           final rows = snapshot.data ?? [];
           if (rows.isEmpty) {
-            return const Center(
-              child: Text('Henüz çalışma saati yayınlamadın.'),
-            );
+            return const Mix4EmptyState(icon: Icons.schedule_rounded, title: 'Henüz saat yayınlamadın', message: 'Sağ alttaki butondan üyelere açık çalışma saati ekle.');
           }
           return ListView(
-            padding: const EdgeInsets.all(16),
-            children: rows.map((row) {
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 90),
+            children: [
+              Mix4PageHeader(
+                eyebrow: 'PERSONEL · UYGUNLUK',
+                title: 'Çalışma saatlerim',
+                subtitle: 'Yalnızca yayınladığın saatler üyelere görünür.',
+                trailing: Mix4Badge(label: '${rows.length} SAAT'),
+              ),
+              const SizedBox(height: 16),
+              ...rows.map((row) {
               final weekday = row['weekday'] as int;
               final startsAt = row['starts_at'].toString();
               final endsAt = row['ends_at'].toString();
@@ -223,7 +235,8 @@ class _StaffAvailabilityManageScreenState
                   ),
                 ),
               );
-            }).toList(),
+              }),
+            ],
           );
         },
       ),

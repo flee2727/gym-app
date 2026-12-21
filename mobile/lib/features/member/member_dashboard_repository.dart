@@ -4,13 +4,11 @@ class MemberDashboard {
   const MemberDashboard({
     this.name = 'Üye',
     this.remainingDays,
-    this.occupancyPercent,
     this.error,
   });
 
   final String name;
   final int? remainingDays;
-  final int? occupancyPercent;
   final String? error;
 }
 
@@ -26,11 +24,8 @@ class MemberDashboardRepository {
 
     var name = 'Üye';
     int? remaining;
-    int? occupancy;
     String? loadError;
 
-    // Load each dashboard section independently. A failure in the optional
-    // occupancy RPC must not hide the member's own membership information.
     try {
       final profile = await _client
           .from('profiles')
@@ -43,19 +38,23 @@ class MemberDashboardRepository {
     }
 
     try {
+      final now = DateTime.now();
+      final nowIso = now.toUtc().toIso8601String();
       final memberships = await _client
           .from('memberships')
           .select('ends_at,status')
           .eq('member_id', user.id)
           .eq('status', 'active')
-          .order('ends_at', ascending: false)
+          .lte('starts_at', nowIso)
+          .gt('ends_at', nowIso)
+          .order('ends_at', ascending: true)
           .limit(1);
 
       if (memberships.isNotEmpty) {
         final rawEnd = memberships.first['ends_at'];
         if (rawEnd is String) {
           final end = DateTime.parse(rawEnd).toLocal();
-          remaining = end.difference(DateTime.now()).inDays;
+          remaining = end.difference(now).inDays;
           if (remaining < 0) remaining = 0;
         }
       }
@@ -63,16 +62,9 @@ class MemberDashboardRepository {
       loadError = 'Üyelik bilgisi şu anda yüklenemedi.';
     }
 
-    try {
-      occupancy = await _client.rpc('get_gym_occupancy') as int?;
-    } catch (_) {
-      // Occupancy is supplemental; keep the rest of the dashboard usable.
-    }
-
     return MemberDashboard(
       name: name,
       remainingDays: remaining,
-      occupancyPercent: occupancy,
       error: loadError,
     );
   }

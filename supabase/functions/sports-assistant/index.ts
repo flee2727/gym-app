@@ -29,8 +29,9 @@ Deno.serve(async (request) => {
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
 
-  const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","draft-v1").maybeSingle();
-  if (permission.error || permission.data?.accepted !== true || Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI transfer permission required"},403);
+  const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","v1").maybeSingle();
+  if (permission.error || permission.data?.accepted !== true) return reply({error:"AI kullanım izni gerekli"},403);
+  if (Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI özelliği şu anda kapalı"},403);
   
   const { data: profile, error: profileError } = await userClient.from("profiles")
     .select("role").eq("id", authData.user.id).single();
@@ -41,13 +42,14 @@ Deno.serve(async (request) => {
     return reply({ error: "Verified age or guardian eligibility required" }, 403);
   }
 
+  const salonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
   const { data: ptAssignment, error: ptAssignmentError } = await userClient.from("pt_assignments")
     .select("id")
     .eq("member_id", authData.user.id)
     .eq("staff_role", "pt")
     .eq("active", true)
-    .lte("starts_on", new Date().toISOString().slice(0,10))
-    .or(`ends_on.is.null,ends_on.gte.${new Date().toISOString().slice(0,10)}`)
+    .lte("starts_on", salonDay)
+    .or(`ends_on.is.null,ends_on.gte.${salonDay}`)
     .limit(1)
     .maybeSingle();
   if (ptAssignmentError || !ptAssignment) {
