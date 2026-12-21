@@ -231,15 +231,17 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         children: [
-                          _KpiCard(label: 'Toplam üye', value: '${members.length}', hint: 'Kayıtlı hesap'),
-                          _KpiCard(label: 'Aktif üye', value: '$active', hint: 'Devam eden üyelik', accent: AppTheme.lime),
+                          _KpiCard(label: 'Toplam üye', value: '${members.length}', hint: 'Kayıtlı hesap', icon: Icons.people_alt_outlined),
+                          _KpiCard(label: 'Aktif üye', value: '$active', hint: 'Devam eden üyelik', accent: AppTheme.lime, icon: Icons.verified_user_outlined),
                           _KpiCard(
+                            icon: Icons.groups_2_outlined,
                             label: 'Salon doluluğu',
                             value: percent == null ? '—' : '%$percent',
                             hint: occupancy.hasError ? 'Şu an ulaşılamıyor' : 'Anlık durum',
                             accent: AppTheme.blue,
                           ),
                           _KpiCard(
+                            icon: Icons.event_busy_outlined,
                             label: 'Süresi yaklaşan',
                             value: '$expiring',
                             hint: '7 gün içinde',
@@ -446,10 +448,11 @@ class _LiveDot extends StatelessWidget {
 }
 
 class _KpiCard extends StatelessWidget {
-  const _KpiCard({required this.label, required this.value, required this.hint, this.accent});
+  const _KpiCard({required this.label, required this.value, required this.hint, required this.icon, this.accent});
   final String label;
   final String value;
   final String hint;
+  final IconData icon;
   final Color? accent;
 
   @override
@@ -472,7 +475,17 @@ class _KpiCard extends StatelessWidget {
                 letterSpacing: 1.0,
               ),
             ),
-            const Spacer(),
+            Expanded(
+              child: Center(child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: (accent ?? AppTheme.blue).withValues(alpha: .1),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: (accent ?? AppTheme.blue).withValues(alpha: .22)),
+                ),
+                child: Icon(icon, size: 26, color: accent ?? AppTheme.blue),
+              )),
+            ),
             Text(
               value,
               style: TextStyle(
