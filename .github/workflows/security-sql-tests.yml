@@ -2,7 +2,7 @@ name: H2HFITNESS SQL security tests
 
 on:
   push:
-    branches: [main, master, security/h2hfitness-hardening-20261221]
+    branches: [main, master]
     paths:
       - 'supabase/**'
       - '.github/workflows/security-sql-tests.yml'
