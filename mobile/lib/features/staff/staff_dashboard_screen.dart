@@ -1,5 +1,4 @@
 import '../owner/owner_staff_calendar_screen.dart';
-import '../owner/member_inactivity.dart';
 import '../member/pt_messaging_screen.dart';
 import 'weekly_service_plan_screen.dart';
 import 'member_shared_activity_screen.dart';
@@ -51,15 +50,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       .select('id,full_name,phone,created_at')
       .inFilter('id', ids)
       .order('full_name');
-    final result = List<Map<String, dynamic>>.from(profiles);
-    if (_isPt) {
-      for (final profile in result) {
-        final visits = await client.from('checkins').select('checked_in_at')
-            .eq('member_id', profile['id']).order('checked_in_at', ascending: false).limit(1);
-        profile['last_checkin'] = visits.isEmpty ? null : visits.first['checked_in_at'];
-      }
-    }
-    return result;
+    return List<Map<String, dynamic>>.from(profiles);
   }
 
   Future<void> _editNutritionRules(String memberId, String memberName) async {
@@ -188,22 +179,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Danışanlar yüklenemedi', message: 'Atamaları ve bağlantını kontrol edip yeniden dene.');
         final students = snapshot.data ?? [];
         if (students.isEmpty) return const Mix4EmptyState(icon: Icons.people_outline_rounded, title: 'Henüz danışan yok', message: 'Salon sahibi sana üye atadığında burada görünecek.');
-        final inactive = students.where((student) => isMemberInactive(
-          now: DateTime.now(),
-          lastVisit: DateTime.tryParse(student['last_checkin']?.toString() ?? ''),
-          registeredAt: DateTime.tryParse(student['created_at']?.toString() ?? ''),
-        )).toList();
         return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
-          if (_isPt) Card(child: ExpansionTile(
-            initiallyExpanded: inactive.isNotEmpty,
-            leading: const Icon(Icons.person_off_outlined),
-            title: Text('14 günü aşan ziyaret arası: ${inactive.length}'),
-            children: [
-              if (inactive.isEmpty) const ListTile(title: Text('Bu grupta danışan yok.')),
-              for (final member in inactive) ListTile(title: Text(member['full_name'] as String? ?? 'Danışan'),
-                subtitle: Text(member['last_checkin'] == null ? 'Henüz giriş kaydı yok' : 'Son giriş: ${DateTime.parse(member['last_checkin'].toString()).toLocal().toString().split(' ').first}')),
-            ],
-          )),
           Mix4PageHeader(
             eyebrow: _isPt ? 'PT PANELİ' : 'DİYETİSYEN PANELİ',
             title: _isPt ? 'Öğrencilerim' : 'Danışanlarım',
@@ -211,12 +187,25 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             trailing: Mix4Badge(label: '${students.length} AKTİF'),
           ),
           const SizedBox(height: 18),
-          ...students.map((student) => Card(
-            child: ExpansionTile(
-              leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
-              title: Text(student['full_name'] as String? ?? 'Üye'),
-              subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
-              children: [
+          ...students.map((student) => Card(child: ListTile(
+            leading: CircleAvatar(backgroundColor: AppTheme.lime.withValues(alpha: .13), child: const Icon(Icons.person, color: AppTheme.lime)),
+            title: Text(student['full_name'] as String? ?? 'Üye'),
+            subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => _studentDetails(context, student),
+            )),
+          ))),
+        ]);
+      },
+    ),
+  );
+  Widget _studentDetails(BuildContext context, Map<String, dynamic> student) => Scaffold(
+    appBar: AppBar(title: Text(student['full_name'] as String? ?? 'Danışan')),
+    body: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+      Mix4PageHeader(eyebrow: 'DANIŞAN', title: student['full_name'] as String? ?? 'Üye',
+        subtitle: 'Programları, gelişimi ve paylaşılan aktiviteleri yönet.'),
+
                 if (_isPt) ListTile(
                   leading: const Icon(Icons.edit_note),
                   title: const Text('Kişiye özel program oluştur'),
@@ -394,11 +383,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     );
                   },
                 ),
-              ],
-            ),
-          )),
-        ]);
-      },
-    ),
+    ]),
   );
+
 }

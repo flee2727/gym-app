@@ -35,7 +35,8 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
 
   Future<void> _addExercise(_TrainingDayDraft day, List<Map<String, dynamic>> exercises) async {
     if (exercises.isEmpty) return;
-    String? selected = exercises.first['id'] as String;
+    String? selected;
+    String search = '';
     final sets = TextEditingController(text: '3');
     final reps = TextEditingController(text: '10-12');
     final weight = TextEditingController();
@@ -44,10 +45,15 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: const Text('Egzersiz ekle'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(
+          decoration: const InputDecoration(labelText: 'Hareket veya kas grubu ara', prefixIcon: Icon(Icons.search)),
+          onChanged: (value) => refresh(() => search = value.trim().toLowerCase()),
+        ),
         DropdownButtonFormField<String>(
           value: selected, isExpanded: true,
+          hint: const Text('Katalogdan hareket seç'),
           decoration: const InputDecoration(labelText: 'Egzersiz'),
-          items: exercises.map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}'))).toList(),
+          items: exercises.where((e) => e['id'] == selected || '${e['name']} ${e['muscle_group']}'.toLowerCase().contains(search)).map((e) => DropdownMenuItem(value: e['id'] as String, child: Text('${e['name']} • ${e['muscle_group']}', overflow: TextOverflow.ellipsis))).toList(),
           onChanged: (v) => refresh(() => selected = v),
         ),
         TextField(controller: sets, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Set sayısı')),
@@ -58,7 +64,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Güne ekle')),
+        FilledButton(onPressed: selected == null ? null : () => Navigator.pop(ctx, true), child: const Text('Güne ekle')),
       ],
     )));
     if (ok == true && selected != null && (int.tryParse(sets.text) ?? 0) > 0 && reps.text.trim().isNotEmpty) {

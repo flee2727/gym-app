@@ -65,57 +65,32 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
           subtitle: 'Salonun günlük işlerini tek ekrandan yönet.',
         ),
         const SizedBox(height: 18),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupClassesScreen())),
-              icon: const Icon(Icons.event_rounded),
-              label: const Text('Grup dersleri'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _createAnnouncement,
-              icon: const Icon(Icons.campaign_outlined),
-              label: const Text('Duyuru yayınla'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen())),
-              icon: const Icon(Icons.card_membership_rounded),
-              label: const Text('Üyelik ve paketler'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerInsightsScreen())),
-              icon: const Icon(Icons.insights_rounded),
-              label: const Text('Üye takibi'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffManagementScreen())),
-              icon: const Icon(Icons.badge_outlined),
-              label: const Text('Personel atamaları'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffShiftsScreen())),
-              icon: const Icon(Icons.event_available_outlined),
-              label: const Text('Vardiya ve izinler'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerGymSettingsScreen())),
-              icon: const Icon(Icons.tune_rounded),
-              label: const Text('Salon ayarları'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen())),
-              icon: const Icon(Icons.fact_check_outlined),
-              label: const Text('Ders katılımı'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen())),
-              icon: const Icon(Icons.analytics_outlined),
-              label: const Text('Günlük raporlar'),
-            ),
-          ],
-        ),
+        LayoutBuilder(builder: (context, constraints) {
+          final width = (constraints.maxWidth - 10) / 2;
+          final actions = <(String, IconData, VoidCallback)>[
+            ('Grup dersleri', Icons.event_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupClassesScreen()))),
+            ('Duyuru yayınla', Icons.campaign_outlined, _createAnnouncement),
+            ('Üyelik ve paketler', Icons.card_membership_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerMembershipScreen()))),
+            ('Üye takibi', Icons.insights_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerInsightsScreen()))),
+            ('Personel atamaları', Icons.badge_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffManagementScreen()))),
+            ('Vardiya ve izinler', Icons.event_available_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffShiftsScreen()))),
+            ('Salon ayarları', Icons.tune_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerGymSettingsScreen()))),
+            ('Ders katılımı', Icons.fact_check_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen()))),
+            ('Günlük raporlar', Icons.analytics_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen()))),
+          ];
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final (title, icon, action) in actions)
+              SizedBox(width: width, child: Card(child: InkWell(
+                borderRadius: BorderRadius.circular(16), onTap: action,
+                child: Padding(padding: const EdgeInsets.all(14), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                  children: [Mix4IconBadge(icon: icon), const SizedBox(height: 12),
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6), const Icon(Icons.arrow_forward_rounded, size: 17)],
+                )),
+              ))),
+          ]);
+        }),
         const SizedBox(height: 24),
         const Mix4SectionTitle(title: 'Dondurma talepleri'),
         const SizedBox(height: 9),
