@@ -5,27 +5,35 @@ CREATE OR REPLACE FUNCTION public.mark_group_class_attendance(target_booking uui
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare booking_row public.class_bookings%rowtype; class_row public.group_classes%rowtype;
+declare booking_row public.class_bookings%rowtype; class_row public.group_classes%rowtype; actor uuid := (select auth.uid()); actor_role public.app_role := public.current_app_role();
 begin
-  if attendance_status is null or attendance_status not in ('attended','no_show') then
-    raise exception 'Invalid attendance status';
-  end if;
-  select b.* into booking_row from public.class_bookings b where b.id=target_booking for update;
-  if not found then raise exception 'Booking not found'; end if;
-  select c.* into class_row from public.group_classes c where c.id=booking_row.class_id;
-  if not found then raise exception 'Class not found'; end if;
-  if (select auth.uid()) is null or not coalesce(
+  if actor is null or not coalesce(
     public.is_owner()
-    or public.current_app_role()='reception'::public.app_role
-    or (class_row.instructor_id=(select auth.uid()) and public.current_app_role()='pt'::public.app_role),
+    or actor_role = 'reception'::public.app_role
+    or actor_role = 'pt'::public.app_role,
     false
   ) then
     raise exception 'Not authorized to manage this class attendance' using errcode='42501';
   end if;
-  if booking_row.status<>'booked' then raise exception 'Only active bookings can be marked'; end if;
+  if attendance_status is null or attendance_status not in ('attended','no_show') then
+    raise exception 'Invalid attendance status' using errcode='22023';
+  end if;
+  select b.* into booking_row from public.class_bookings b where b.id=target_booking for update;
+  if not found then raise exception 'Booking not found' using errcode='P0002'; end if;
+  select c.* into class_row from public.group_classes c where c.id=booking_row.class_id;
+  if not found then raise exception 'Class not found' using errcode='P0002'; end if;
+  if not coalesce(
+    public.is_owner()
+    or actor_role = 'reception'::public.app_role
+    or (class_row.instructor_id = actor and actor_role = 'pt'::public.app_role),
+    false
+  ) then
+    raise exception 'Not authorized to manage this class attendance' using errcode='42501';
+  end if;
+  if booking_row.status<>'booked' then raise exception 'Only active bookings can be marked' using errcode='22023'; end if;
   update public.class_bookings set status=attendance_status where id=target_booking;
   insert into public.audit_log(actor_id,action,resource_type,resource_id,details)
-  values((select auth.uid()),'update','class_attendance',target_booking,
+  values(actor,'update','class_attendance',target_booking,
     jsonb_build_object('class_id',booking_row.class_id,'member_id',booking_row.member_id,'status',attendance_status));
   return attendance_status;
 end;
@@ -98,9 +106,11 @@ begin
  return presence_id;
 end; $function$
 ;
-revoke execute on function public.platform_admin_review_owner_application(uuid, text, text),
+revoke execute on function public.mark_group_class_attendance(uuid, text),
+  public.platform_admin_review_owner_application(uuid, text, text),
   public.pt_check_in(), public.pt_check_out() from public, anon;
-grant execute on function public.platform_admin_review_owner_application(uuid, text, text),
+grant execute on function public.mark_group_class_attendance(uuid, text),
+  public.platform_admin_review_owner_application(uuid, text, text),
   public.pt_check_in(), public.pt_check_out() to authenticated;
 
 commit;
