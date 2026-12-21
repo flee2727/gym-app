@@ -196,6 +196,7 @@ begin
 
   if has_table_privilege('anon', 'public.push_devices', 'SELECT')
      or has_table_privilege('authenticated', 'public.push_devices', 'TRUNCATE')
+     or has_table_privilege('authenticated', 'public.push_devices', 'MAINTAIN')
      or not exists (
        select 1 from pg_class
        where oid = 'public.push_devices'::regclass and relrowsecurity
@@ -203,7 +204,17 @@ begin
     raise exception 'Push device registrations must remain private and row-scoped';
   end if;
 
-  if has_function_privilege('anon', 'public.platform_admin_review_owner_application(uuid,text,text)', 'EXECUTE')
+  if has_table_privilege('authenticated', 'public.owner_applications', 'INSERT')
+     or has_table_privilege('authenticated', 'public.owner_applications', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.owner_applications', 'DELETE')
+     or has_table_privilege('authenticated', 'public.staff_presence', 'INSERT')
+     or has_table_privilege('authenticated', 'public.staff_presence', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.staff_presence', 'DELETE') then
+    raise exception 'Owner applications and staff presence writes must go through RPCs';
+  end if;
+
+  if has_function_privilege('anon', 'public.mark_group_class_attendance(uuid,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.platform_admin_review_owner_application(uuid,text,text)', 'EXECUTE')
      or has_function_privilege('anon', 'public.pt_check_in()', 'EXECUTE')
      or has_function_privilege('anon', 'public.pt_check_out()', 'EXECUTE') then
     raise exception 'Staff and platform review functions must require authentication';
