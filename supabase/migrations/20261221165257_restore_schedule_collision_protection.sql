@@ -50,16 +50,20 @@ begin
 end;
 $$;
 revoke all on function h2h_audit_private.guard_staff_schedule() from public,anon,authenticated;
-drop trigger if exists guard_shift_schedule on public.staff_shifts;
-create trigger guard_shift_schedule before insert or update of staff_id,starts_at,ends_at on public.staff_shifts
-for each row execute function h2h_audit_private.guard_staff_schedule();
-drop trigger if exists guard_leave_schedule on public.staff_leave_requests;
-create trigger guard_leave_schedule before insert or update of staff_id,starts_on,ends_on,status on public.staff_leave_requests
-for each row execute function h2h_audit_private.guard_staff_schedule();
-drop trigger if exists guard_class_schedule on public.group_classes;
-create trigger guard_class_schedule before insert or update of instructor_id,starts_at,ends_at,active on public.group_classes
-for each row execute function h2h_audit_private.guard_staff_schedule();
-drop trigger if exists guard_appointment_schedule on public.pt_appointments;
-create trigger guard_appointment_schedule before insert or update of pt_id,starts_at,ends_at,status on public.pt_appointments
-for each row execute function h2h_audit_private.guard_staff_schedule();
+do $guard_migration$
+begin
+  if not exists (select 1 from pg_trigger where tgrelid = 'public.staff_shifts'::regclass and tgname = 'guard_shift_schedule' and not tgisinternal) then
+    execute 'create trigger guard_shift_schedule before insert or update of staff_id,starts_at,ends_at on public.staff_shifts for each row execute function h2h_audit_private.guard_staff_schedule()';
+  end if;
+  if not exists (select 1 from pg_trigger where tgrelid = 'public.staff_leave_requests'::regclass and tgname = 'guard_leave_schedule' and not tgisinternal) then
+    execute 'create trigger guard_leave_schedule before insert or update of staff_id,starts_on,ends_on,status on public.staff_leave_requests for each row execute function h2h_audit_private.guard_staff_schedule()';
+  end if;
+  if not exists (select 1 from pg_trigger where tgrelid = 'public.group_classes'::regclass and tgname = 'guard_class_schedule' and not tgisinternal) then
+    execute 'create trigger guard_class_schedule before insert or update of instructor_id,starts_at,ends_at,active on public.group_classes for each row execute function h2h_audit_private.guard_staff_schedule()';
+  end if;
+  if not exists (select 1 from pg_trigger where tgrelid = 'public.pt_appointments'::regclass and tgname = 'guard_appointment_schedule' and not tgisinternal) then
+    execute 'create trigger guard_appointment_schedule before insert or update of pt_id,starts_at,ends_at,status on public.pt_appointments for each row execute function h2h_audit_private.guard_staff_schedule()';
+  end if;
+end;
+$guard_migration$;
 commit;
