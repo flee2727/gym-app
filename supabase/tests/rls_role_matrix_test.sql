@@ -84,13 +84,14 @@ declare
 begin
   -- Anonymous clients have no access to application tables or onboarding RPC.
   perform set_config('request.jwt.claim.sub','',true);
-  perform set_config('request.jwt.claims', json_build_object('sub', '', 'role', 'anon')::text, true);
   perform set_config('request.jwt.claim.role','anon',true);
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
   set local role anon;
+  -- Supabase grants table access to anon by default, so assert RLS returns no
+  -- rows instead of expecting a missing table privilege.
   begin
     select count(*) into n from public.health_forms;
-    raise exception 'anonymous read health_forms';
+    if n <> 0 then raise exception 'anonymous read health_forms'; end if;
   exception when insufficient_privilege then null;
   end;
   begin
