@@ -8,7 +8,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
 
 class NotificationInboxScreen extends StatefulWidget {
-  const NotificationInboxScreen({super.key});
+  const NotificationInboxScreen({super.key, this.initialNotificationId});
+
+  /// Notification opened from a push tap; marked read once on entry.
+  final String? initialNotificationId;
 
   @override
   State<NotificationInboxScreen> createState() => _NotificationInboxScreenState();
@@ -23,6 +26,18 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
   void initState() {
     super.initState();
     _load();
+    _markInitialRead();
+  }
+
+  Future<void> _markInitialRead() async {
+    final id = widget.initialNotificationId;
+    if (id == null || _client.auth.currentUser == null) return;
+    try {
+      await _client.rpc('member_mark_notification_read', params: {'target_notification': id});
+      if (mounted) setState(_load);
+    } catch (_) {
+      // The inbox still opens; the user can mark the row read manually.
+    }
   }
 
   void _load() {

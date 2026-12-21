@@ -38,8 +38,10 @@ Deno.serve(async (request) => {
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
 
   const ageReview = await userClient.rpc("my_age_review_status");
-  if (ageReview.error || !["adult_review_recorded", "guardian_review_recorded"].includes(ageReview.data)) {
-    return reply({ error: "Verified age or guardian eligibility required" }, 403);
+  // Guardian-verified minors stay outside AI transfer until a separately
+  // reviewed minor flow and legal basis exist. This matches meal-analysis.
+  if (ageReview.error || ageReview.data !== "adult_review_recorded") {
+    return reply({ error: "Verified adult eligibility required" }, 403);
   }
 
   const salonDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());

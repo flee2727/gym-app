@@ -13,6 +13,40 @@
 
 `supabase db push` komutu Stage 1 çekirdek şema, Stage 2 antrenman/beslenme ve Stage 3 grup dersleri, rezervasyonlar, üyelik dondurma talepleri, duyurular ve şikâyet tablolarını sırayla uygular. Uygulamadan önce Supabase projesinin yedeğini al ve migration çıktısını kontrol et.
 
+## Güvenlik migration'ları (21 Aralık 2026)
+
+`20261221180000_push_delivery_hardening.sql` ve
+`20261221181000_ai_budget_and_minor_safety.sql` sırayla uygulanır. İkincisi
+`reserve_ai_request` fonksiyonunu oluşturur; bu fonksiyon yoksa AI edge
+function'ları 503 döner.
+
+Push zamanlayıcısı için `pg_cron`, `pg_net` ve Vault sırları gerekir:
+
+```sql
+select vault.create_secret('https://<proje>.supabase.co/functions/v1/push-delivery', 'h2h_push_worker_url');
+select vault.create_secret('<uzun-rastgele-deger>', 'h2h_push_worker_secret');
+```
+
+Vault yoksa migration uyarı verir ve zamanlama Supabase Dashboard > Cron
+üzerinden manuel kurulur. Edge function sırları:
+
+```bash
+supabase secrets set FCM_SERVICE_ACCOUNT_JSON="$(cat service-account.json)"
+supabase secrets set PUSH_WORKER_SECRET='<uzun-rastgele-deger>'
+supabase secrets set AI_TRANSFER_APPROVED='true'   # hukuk incelemesi sonrası
+```
+
+Uygulama sonrası doğrulama:
+
+```bash
+eval "$(supabase status -o env)"
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_role_matrix_test.sql
+```
+
+Ayrıntılar: `docs/security-audit-20261221.md`,
+`docs/kvkk-teknik-kontrol-listesi.md`, `docs/RELEASE_SIGNING_CHECKLIST.md`.
+
 ## AI öğün analizi Edge Function
 
 `supabase functions deploy meal-analysis`

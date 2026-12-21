@@ -1,0 +1,179 @@
+name: H2HFITNESS iOS signed IPA
+
+# Builds a signed App Store IPA and keeps it as a workflow artifact.
+# It does not upload to TestFlight or the App Store; that stays a manual,
+# reviewed step. See docs/RELEASE_SIGNING_CHECKLIST.md.
+on:
+  workflow_dispatch:
+    inputs:
+      build_name:
+        description: 'Version name (for example 1.0.0)'
+        required: true
+        default: '1.0.0'
+      build_number:
+        description: 'Build number (positive integer)'
+        required: true
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-ipa:
+    name: Signed iOS IPA
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate required secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_PROVISIONING_PROFILE_NAME: ${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}
+          IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+        run: |
+          missing=""
+          for name in SUPABASE_URL SUPABASE_ANON_KEY IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID IOS_PROVISIONING_PROFILE_NAME IOS_KEYCHAIN_PASSWORD; do
+            eval "value=\${$name}"
+            if [ -z "$value" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            echo "Add them under Settings > Secrets and variables > Actions. Values are never printed."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "::error::SUPABASE_URL must be the HTTPS Supabase project URL."; exit 1 ;;
+          esac
+
+      - name: Prepare iOS runner project
+        run: |
+          flutter create --platforms=ios --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          cp -R mobile/lib /tmp/h2hfitness/
+          cp -R mobile/assets /tmp/h2hfitness/
+          cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
+          cp mobile/flutter_launcher_icons_ios.yaml /tmp/h2hfitness/flutter_launcher_icons_ios.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
+          cp -R mobile/test /tmp/h2hfitness/
+          brew list librsvg >/dev/null 2>&1 || brew install librsvg
+          rsvg-convert -w 1024 -h 1024 /tmp/h2hfitness/assets/branding/gym_logo.svg -o /tmp/h2hfitness/assets/branding/gym_logo.png
+          python3 mobile/scripts/configure_ios_project.py /tmp/h2hfitness
+
+      - name: Configure iOS Firebase
+        env:
+          FIREBASE_IOS_CONFIG: ${{ secrets.FIREBASE_IOS_CONFIG }}
+        run: |
+          if [ -z "$FIREBASE_IOS_CONFIG" ]; then
+            echo "::warning::FIREBASE_IOS_CONFIG is empty; the IPA will build without APNs push notifications."
+            exit 0
+          fi
+          python3 mobile/scripts/configure_ios_firebase.py /tmp/h2hfitness
+
+      - name: Install dependencies and generate iOS icons
+        working-directory: /tmp/h2hfitness
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons -f flutter_launcher_icons_ios.yaml
+
+      - name: Analyze and test release code
+        working-directory: /tmp/h2hfitness
+        run: |
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub
+
+      - name: Import signing certificate and provisioning profile
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/h2h-signing.keychain-db"
+          security create-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$keychain"
+          security default-keychain -s "$keychain"
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" \
+            -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple: \
+            -k "$IOS_KEYCHAIN_PASSWORD" "$keychain" >/dev/null
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode \
+            > "$HOME/Library/MobileDevice/Provisioning Profiles/h2hfitness.mobileprovision"
+          rm -f "$RUNNER_TEMP/distribution.p12"
+
+      - name: Configure manual App Store signing
+        working-directory: /tmp/h2hfitness
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_PROVISIONING_PROFILE_NAME: ${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}
+        run: |
+          gem install xcodeproj --no-document
+          ruby -e '
+            require "xcodeproj"
+            project = Xcodeproj::Project.open("ios/Runner.xcodeproj")
+            target = project.targets.find { |item| item.name == "Runner" }
+            abort "Runner target missing" unless target
+            target.build_configurations.each do |config|
+              next unless config.name == "Release"
+              config.build_settings["CODE_SIGN_STYLE"] = "Manual"
+              config.build_settings["DEVELOPMENT_TEAM"] = ENV.fetch("IOS_TEAM_ID")
+              config.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV.fetch("IOS_PROVISIONING_PROFILE_NAME")
+              config.build_settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+            end
+            project.save
+          '
+
+      - name: Build signed IPA
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build ipa --release --no-pub \
+            --build-name="${{ inputs.build_name }}" \
+            --build-number="${{ inputs.build_number }}" \
+            --export-method app-store \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+      - name: Verify the IPA signature
+        run: |
+          ipa=$(find /tmp/h2hfitness/build/ios/ipa -name '*.ipa' -print -quit)
+          test -n "$ipa"
+          rm -rf "$RUNNER_TEMP/ipa"
+          unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
+          codesign --verify --deep --strict "$RUNNER_TEMP/ipa/Payload/Runner.app"
+          echo "IPA signature verified."
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-release-ipa-${{ inputs.build_name }}-${{ inputs.build_number }}
+          path: /tmp/h2hfitness/build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/h2h-signing.keychain-db" 2>/dev/null || true
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/h2hfitness.mobileprovision"

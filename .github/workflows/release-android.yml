@@ -1,0 +1,148 @@
+name: H2HFITNESS Android release AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_name:
+        description: 'Version name (for example 1.0.0)'
+        required: true
+        default: '1.0.0'
+      build_number:
+        description: 'Version code (positive integer)'
+        required: true
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-aab:
+    name: Signed release App Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate required secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in SUPABASE_URL SUPABASE_ANON_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            eval "value=\${$name}"
+            if [ -z "$value" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            echo "Add them under Settings > Secrets and variables > Actions. Values are never printed."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "::error::SUPABASE_URL must be the HTTPS Supabase project URL."; exit 1 ;;
+          esac
+
+      - name: Prepare Android runner project
+        run: |
+          flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          cp -R mobile/lib /tmp/h2hfitness/
+          cp -R mobile/assets /tmp/h2hfitness/
+          cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
+          cp -R mobile/test /tmp/h2hfitness/
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 /tmp/h2hfitness/assets/branding/gym_logo.svg -o /tmp/h2hfitness/assets/branding/gym_logo.png
+          python3 mobile/scripts/configure_android_project.py /tmp/h2hfitness
+
+      - name: Configure Android Firebase
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          if [ -z "$FIREBASE_ANDROID_CONFIG" ]; then
+            echo "::warning::FIREBASE_ANDROID_CONFIG is empty; the AAB will build without push notifications."
+            exit 0
+          fi
+          printf '%s' "$FIREBASE_ANDROID_CONFIG" > "$RUNNER_TEMP/firebase-android.json"
+          python3 mobile/scripts/configure_android_project.py /tmp/h2hfitness \
+            --firebase-config "$RUNNER_TEMP/firebase-android.json"
+          rm -f "$RUNNER_TEMP/firebase-android.json"
+
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload-keystore.jks"
+          python3 mobile/scripts/configure_android_signing.py /tmp/h2hfitness
+
+      - name: Install dependencies and generate icons
+        working-directory: /tmp/h2hfitness
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Analyze and test release code
+        working-directory: /tmp/h2hfitness
+        run: |
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub
+
+      - name: Build signed AAB
+        working-directory: /tmp/h2hfitness
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build appbundle --release --no-pub \
+            --build-name="${{ inputs.build_name }}" \
+            --build-number="${{ inputs.build_number }}" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+      - name: Verify the AAB signature
+        run: |
+          aab=/tmp/h2hfitness/build/app/outputs/bundle/release/app-release.aab
+          test -f "$aab"
+          jarsigner -verify "$aab"
+          echo "AAB signature verified."
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-release-aab-${{ inputs.build_name }}-${{ inputs.build_number }}
+          path: /tmp/h2hfitness/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/upload-keystore.jks"
+          rm -f /tmp/h2hfitness/android/key.properties
