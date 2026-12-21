@@ -223,7 +223,7 @@ class _EmptyRow extends StatelessWidget {
       children: [
         Icon(icon, color: AppTheme.muted, size: 18),
         const SizedBox(width: 9),
-        Text(text, style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
+        Expanded(child: Text(text, style: const TextStyle(color: AppTheme.muted, fontSize: 11))),
       ],
     ),
   );
