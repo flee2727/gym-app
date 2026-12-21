@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, design/mix4]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, design/mix4]
   workflow_dispatch:
 
 permissions:
