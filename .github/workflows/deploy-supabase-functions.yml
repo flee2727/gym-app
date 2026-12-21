@@ -58,10 +58,10 @@ jobs:
           for f in $FUNCTIONS; do
             case "$f" in
               owner-assistant|sports-assistant|meal-analysis)
-                supabase functions deploy "$f" --project-ref "$PROJECT_REF"
+                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes
                 ;;
               push-delivery)
-                supabase functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt
+                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes --no-verify-jwt
                 ;;
               *)
                 echo "::error::Unknown function: $f"
