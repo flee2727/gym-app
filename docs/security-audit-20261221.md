@@ -202,6 +202,9 @@ jarsigner -verify app-release.aab
   sağlık verisi işlenebilir. İşletme yaş doğrulamasını üyelik başlangıcında
   zorunlu kılmalı veya sağlık rızasını doğrulanmış yetişkinle sınırlayan ayrı
   bir ürün kararı almalıdır.
-- `exhausted_at` olan bildirimleri owner'a gösteren bir arayüz yoktur.
+- `exhausted_at` olan bildirimler `admin-web` bildirimler ekranında "Denemeler
+  tükendi" durumuyla gösterilir ve okunmamış tüm tükenen bildirimler owner
+  tarafından `owner_retry_notice` ile yeniden kuyruğa alınabilir. Mobil owner
+  arayüzünde henüz ayrı bir retry ekranı yoktur.
 - Hukuki metinler, açık rıza, veri işleyen sözleşmeleri ve saklama süreleri
   hukuk incelemesi gerektirir. Bu belge onay yerine geçmez.
