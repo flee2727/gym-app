@@ -36,6 +36,22 @@ jobs:
           echo "pages_http=$code"
           jq '{success, errors}' /tmp/pages.json
 
+      - name: Token metadata
+        run: |
+          set -euo pipefail
+          verify=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify)
+          token_id=$(printf '%s' "$verify" | jq -r '.result.id // empty')
+          echo "token_id_present=$([ -n "$token_id" ] && echo yes || echo no)"
+          if [ -n "$token_id" ]; then
+            echo "token_id_prefix=${token_id:0:8}"
+            code=$(curl -s -o /tmp/token.json -w '%{http_code}' \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/user/tokens/$token_id")
+            echo "token_detail_http=$code"
+            jq '{success, errors, token: (if .success then {id: .result.id, name: .result.name, status: .result.status, policies: .result.policies} else null end)}' /tmp/token.json
+          fi
+
       - name: Check account id shape
         run: |
           set -euo pipefail
