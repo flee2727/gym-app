@@ -51,7 +51,7 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 ### C. Canlı Ortam ve Fiziksel Cihaz Doğrulaması
 
 - [x] `admin-web/` GitHub Pages üzerinde yayında: https://flee2727.github.io/gym-app/
-- [ ] Cloudflare Pages'e geçiş (opsiyonel, güvenlik başlıkları için): `CLOUDFLARE_API_TOKEN` token'ına `Account → Cloudflare Pages → Edit` yetkisi ver veya doğru `CLOUDFLARE_ACCOUNT_ID` ile yeniden oluştur; sonra **Deploy admin web** workflow'unu çalıştır.
+- [ ] Cloudflare Pages'e geçiş (opsiyonel, güvenlik başlıkları için): token'da `Account → Cloudflare Pages → Edit` iznini ve **Account Resources → Include → [salon hesabı]** seçimini doğrula; `CLOUDFLARE_ACCOUNT_ID` dashboard URL'sindeki 32 karakterli hesap ID'si olmalı. Sonra **Deploy admin web** workflow'unu çalıştır.
 - [x] Supabase Dashboard → Authentication → URL Configuration → Redirect URLs içinde `h2hfitness://login-callback/` adresini doğrula
 - [x] Supabase `Site URL` değeri `https://flee2727.github.io/gym-app/` olarak güncellendi; `h2hfitness://login-callback/`, GitHub Pages URL'si ve yerel geliştirme için `http://localhost:3000/**` allow list'te
 - [ ] İmzalı APK/AAB ve TestFlight build'i ile fiziksel telefonda tüm rol akışlarını test et
@@ -64,7 +64,7 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 
 ### E. Bilinen engeller
 
-- Cloudflare token'ı geçerli ama Pages API **403** döndürüyor; `Account → Cloudflare Pages → Edit` yetkisi veya doğru Account ID gerekiyor. Admin panel şimdilik GitHub Pages'te yayında.
+- Cloudflare token'ı `/user/tokens/verify` ile **active**; ancak `/accounts` **0 hesap** döndürüyor ve Pages API **403**. Token'ın **Account Resources** bölümünde hesap seçili değil veya `CLOUDFLARE_ACCOUNT_ID` yanlış. Admin panel şimdilik GitHub Pages'te yayında.
 - GitHub Pages `admin-web/_headers` dosyasını uygulamıyor. HTML'e `noindex`, `no-referrer` ve frame-busting eklendi; tam güvenlik başlıkları için Cloudflare Pages'e geçilmeli.
 - GitHub Pages proje siteleri `flee2727.github.io` origin'ini paylaşır. Aynı kullanıcı altındaki başka bir Pages sitesi admin panelin `localStorage` oturumunu okuyabilir; bu yüzden Cloudflare Pages'e (özel origin) geçiş önerilir.
 - Apple Developer/App Store Connect hesabı ve iOS imzalama secret'ları yok.
