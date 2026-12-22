@@ -75,14 +75,16 @@ Düzeltme:
 - `has_current_health_consent`: doğrulanmış küçük için her zaman `false`.
 - `set_ai_transfer_permission`: `accepted=true` için doğrulanmış yetişkin şartı.
 - `accept_member_nutrition_consent`: doğrulanmış yetişkin şartı.
+- `complete_member_onboarding`: `p_health_consent=true` için doğrulanmış yetişkin şartı; küçük/doğrulanmamış üye sağlık rızası olmadan onboarding'i tamamlayabilir.
 - `sports-assistant`: yalnızca `adult_review_recorded`.
 - `is_verified_adult`: ilgisiz üyelerin başka üyenin yaş durumunu okuması
   engellendi; owner ve aktif ataması olan personel okuyabilir.
 
 Test: `ai_and_minor_safety_test.sql` — küçük AI rızası reddi, küçük sağlık
-rızasının saklı kabul satırına rağmen kapalı kalması, owner'ın küçük sağlık
-rızasını görememesi, yetişkin akışının çalışması ve yaş durumu sorgusunun
-yetkisiz üyeye kapalı olması.
+rızasının saklı kabul satırına rağmen kapalı kalması, küçük/doğrulanmamış
+onboarding sağlık rızası reddi, küçük rızasız onboarding, yetişkin sağlık
+yanıtının saklanması, owner'ın küçük sağlık rızasını görememesi ve yaş durumu
+sorgusunun yetkisiz üyeye kapalı olması.
 
 ### 4. Yüksek — Eşzamanlı push teslimatında çift gönderim (düzeltildi)
 
@@ -197,11 +199,10 @@ jarsigner -verify app-release.aab
   gelecekte eklenmelidir.
 - AI bütçesi kullanıcı başına saatliktir. Sağlayıcı tarafında aylık kota ve
   maliyet uyarısı ayrıca yapılandırılmalıdır.
-- Yaş doğrulaması tamamlanmadan sağlık rızası alınabilir. Owner, üyeyi küçük
-  olarak doğruladığı anda erişim kapanır; ancak doğrulama öncesi dönemde
-  sağlık verisi işlenebilir. İşletme yaş doğrulamasını üyelik başlangıcında
-  zorunlu kılmalı veya sağlık rızasını doğrulanmış yetişkinle sınırlayan ayrı
-  bir ürün kararı almalıdır.
+- Onboarding sağlık rızası artık doğrulanmış yetişkin şartına bağlı. Bu
+  değişiklik geçmişte oluşmuş küçük sağlık rızası satırlarını silmez;
+  `has_current_health_consent` küçükler için kapalı döner, ancak geçmiş
+  kayıtlar için ayrı veri incelemesi/temizliği yapılmalıdır.
 - `exhausted_at` olan bildirimler `admin-web` bildirimler ekranında "Denemeler
   tükendi" durumuyla gösterilir ve okunmamış tüm tükenen bildirimler owner
   tarafından `owner_retry_notice` ile yeniden kuyruğa alınabilir. Mobil owner
