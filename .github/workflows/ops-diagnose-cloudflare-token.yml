@@ -1,0 +1,58 @@
+name: Ops diagnose Cloudflare token
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: Diagnose Cloudflare Pages access
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Verify token and configured account id
+        run: |
+          set -euo pipefail
+          echo "configured_account_id_length=${#CLOUDFLARE_ACCOUNT_ID}"
+          echo "configured_account_id_prefix=${CLOUDFLARE_ACCOUNT_ID:0:6}"
+          code=$(curl -s -o /tmp/verify.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify)
+          echo "verify_http=$code"
+          jq '{success, status: .result.status}' /tmp/verify.json
+
+      - name: List accounts visible to token
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /tmp/accounts.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts)
+          echo "accounts_http=$code"
+          jq '{success, count: (.result | length), accounts: [.result[]? | {id, name}]}' /tmp/accounts.json
+          jq -r '.result[]?.id' /tmp/accounts.json > /tmp/account_ids || true
+          echo "configured_account_matches=$(grep -c "^${CLOUDFLARE_ACCOUNT_ID}$" /tmp/account_ids || true)"
+
+      - name: Check Pages access for each visible account
+        run: |
+          set -euo pipefail
+          if [ ! -s /tmp/account_ids ]; then
+            echo "No accounts returned by /accounts; checking configured account only."
+            exit 0
+          fi
+          while read -r id; do
+            [ -z "$id" ] && continue
+            code=$(curl -s -o /tmp/pages.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$id/pages/projects")
+            echo "account=${id:0:6}... pages_http=$code"
+            if [ "$code" = "200" ]; then
+              jq '{success, projects: [.result[]? | {name, subdomain}]}' /tmp/pages.json
+            else
+              jq '{success, errors}' /tmp/pages.json
+            fi
+          done < /tmp/account_ids
+
+      - name: Check configured account Pages access
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /tmp/pages_configured.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
+          echo "configured_pages_http=$code"
+          jq '{success, errors}' /tmp/pages_configured.json
