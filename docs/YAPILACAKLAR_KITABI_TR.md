@@ -1,263 +1,60 @@
-# H2H FITNESS — Yapılacaklar Kitabı
+# H2H FITNESS — Güncel Yayın Kontrol Listesi
 
-Son güncelleme: 20.12.2026
-Branch: `design/mix4`
-Son commit: `405f339`
-
----
-
-## 1. Tamamlananlar
-
-- [x] Flutter mobil uygulama Karışım 04 tasarımı
-- [x] Üye ana ekranı, beslenme, takvim ve sekmeler
-- [x] Giriş, kayıt, onboarding ve şifre sıfırlama ekranları
-- [x] Resepsiyon paneli
-- [x] PT ekranları
-- [x] Diyetisyen ekranları
-- [x] Salon sahibi dashboard ve alt ekranları
-- [x] Bildirim kutusu
-- [x] Admin web paneli Karışım 04 teması
-- [x] GitHub Actions ile otomatik Android debug APK
-- [x] `design/mix4` branch'i GitHub'a push edildi
-- [x] Supabase güvenlik testleri ve Flutter testleri geçti
-- [x] Firebase push teslimat Edge Function kodu eklendi
+Son güncelleme: 22.12.2026
+Branch: `main`
+Son sürüm: `1.0.0+1` (`mobile/pubspec.yaml`)
 
 ---
 
-## 2. Kalan işler — öncelik sırası
+## 1. Tamamlananlar (kod, CI ve altyapı)
 
-### A. Hemen yapılması gerekenler
-
-- [ ] APK'yı telefona kur ve tüm akışları test et
-- [ ] Firebase Android yapılandırmasını (`google-services.json`) GitHub Actions'a ekle
-- [ ] Firebase servis hesabını Supabase'e ekle
-- [ ] `push-delivery` Edge Function'ı deploy et
-- [ ] Push teslimat cron görevini kur
-- [ ] Supabase Auth redirect adresini ayarla
-- [ ] Admin paneli için kalıcı yayın adresi belirle
-
-### B. Yayın öncesi
-
-- [ ] KVKK aydınlatma metnini Salon Ayarları'na gir
-- [ ] Üyelik sözleşmesini Salon Ayarları'na gir
-- [ ] Hukukçu onayı al
-- [ ] İmzalı release AAB üret
-- [ ] Play Store / App Store hesap ve görsellerini hazırla
-
-### C. Son karar
-
-- [ ] `design/mix4` branch'ini `main` ile birleştir
-- [ ] Gerekirse PR aç
-- [ ] Canlı ortamda son kontrolü yap
+- [x] Flutter mobil uygulama Karışım 04 tasarımı ve tüm rol ekranları (`main`)
+- [x] `design/mix4` ve güvenlik sertleştirme PR'ları `main` ile birleştirildi
+- [x] Canlı şema uyumluluk migration'ı (`20261222090000`) ve personel vardiya/randevu çakışma koruması (PR #21) `main`'de
+- [x] Tüm GitHub Actions CI kontrolleri yeşil (`flutter analyze`, `flutter test`, APK ve SQL güvenlik testleri)
+- [x] `H2HFITNESS Android release AAB` workflow'u imzalı `.aab` üretebiliyor (Android keystore ve `FIREBASE_ANDROID_CONFIG` secret'ları tanımlı)
+- [x] `Deploy Supabase Edge Functions`, `pg_net` ve push cron doğrulama workflow'ları çalıştı
+- [x] iOS imzalı build workflow'u (`release-ios-testflight.yml`) desteklenen `macos-latest` runner'ına taşındı
+- [x] `mobile/pubspec.yaml` sürümü `1.0.0+1` olarak hizalandı
+- [x] `admin-web` bildirimler ekranı denemesi tükenen (`exhausted_at`) bildirimleri "Denemeler tükendi" olarak gösteriyor ve okunmamış tüm tükenen bildirimler `owner_retry_notice` ile yeniden kuyruğa alınabiliyor
 
 ---
 
-## 3. Telefon test listesi
+## 2. Yayın öncesi dışarıdan tamamlanması gerekenler
 
-APK linki:
-https://work-1-yqvogfxhlytxkyeg.prod-runtime.all-hands.dev/h2hfitness-debug.apk
+### A. Mağaza ve Hukuk (yayın engelleyici)
 
-Test edilecekler:
+- [ ] İşletmeye özel KVKK aydınlatma metnini ve üyelik sözleşmesini sürüm numarasıyla **Salon Ayarları**'na gir
+- [ ] Hukukçu onayı al (açık rıza, saklama/imha, VERBİS, başvuru ve 72 saat ihlal bildirimi süreci)
+- [ ] Supabase, Firebase/Google, Groq ve e-posta sağlayıcısı veri işleyen sözleşmelerini tamamla; **`AI_TRANSFER_APPROVED`** yalnızca hukuk onayı sonrası açılmalı
+- [ ] Canlı gizlilik politikası URL'sini yayınla
+- [ ] Play Console ve App Store Connect uygulama kayıtlarını, ekran görüntülerini, açıklamaları ve veri güvenliği formlarını doldur
+- [ ] Mağaza incelemesi için örnek verili demo üye hesabı hazırla ve hesap silme akışını inceleme notlarına yaz
 
-- [ ] Giriş yap
-- [ ] Yeni üye kaydı
-- [ ] Şifremi unuttum
-- [ ] Onboarding: KVKK
-- [ ] Onboarding: üyelik sözleşmesi
-- [ ] Onboarding: spor geçmişi ve sağlık formu
-- [ ] Üye ana ekranı
-- [ ] Beslenme: su ekleme
-- [ ] Beslenme: öğün ekleme
-- [ ] Beslenme: diyetisyen planını görme
-- [ ] Takvim: grup dersi rezervasyonu
-- [ ] Takvim: PT randevu talebi
-- [ ] Profil: salon telefonu
-- [ ] Profil: dondurma talebi
-- [ ] Bildirim kutusu
-- [ ] Resepsiyon: üye arama
-- [ ] Resepsiyon: giriş kaydı
-- [ ] Resepsiyon: çıkış kaydı
-- [ ] PT: randevu onaylama
-- [ ] PT: program oluşturma
-- [ ] PT: gelişim ölçümü ekleme
-- [ ] Diyetisyen: plan oluşturma
-- [ ] Diyetisyen: plan geçmişi
-- [ ] Salon sahibi: üyelik atama
-- [ ] Salon sahibi: grup dersi oluşturma
-- [ ] Salon sahibi: vardiya ekleme
-- [ ] Salon sahibi: rapor görüntüleme
+### B. iOS İmzalama ve TestFlight
+
+- [ ] Apple Developer Program hesabı, App ID (`com.h2hfitness.h2hfitness`) ve Push Notifications yetkisi
+- [ ] APNs `.p8` anahtarını Firebase Cloud Messaging'e yükle
+- [ ] GitHub Actions'a iOS imzalama secret'larını ekle (`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_PROVISIONING_PROFILE_NAME`, `IOS_KEYCHAIN_PASSWORD`) — veya Codemagic kurulumunu tamamla (`docs/IOS_KURULUM_TR.md`)
+
+### C. Canlı Ortam ve Fiziksel Cihaz Doğrulaması
+
+- [ ] `admin-web/` için kalıcı yayın adresi belirle ve deploy et (`npx wrangler deploy` veya Firebase Hosting)
+- [ ] Supabase Dashboard → Authentication → URL Configuration → Redirect URLs içinde `h2hfitness://login-callback/` adresini doğrula
+- [ ] İmzalı APK/AAB ve TestFlight build'i ile fiziksel telefonda tüm rol akışlarını test et
+- [ ] Gerçek cihazda FCM/APNs push teslimatını, deep link yönlendirmesini ve Health Connect / Apple HealthKit izinlerini doğrula
+
+### D. Açık Ürün Kararları ve Depo Temizliği
+
+- [ ] **Yaş doğrulaması öncesi sağlık rızası:** `set_ai_transfer_permission` ve `accept_member_nutrition_consent` doğrulanmış yetişkin şartı arıyor. Onboarding'deki isteğe bağlı sağlık beyanının da doğrulanmış yetişkinle sınırlanıp sınırlanmayacağına karar ver.
+- [ ] Eski taslak PR zinciri (`#1, #2, #4, #5, #7, #8, #9`) ve Issue `#10`: hangilerinin kapatılacağını belirle.
 
 ---
 
-## 4. Firebase push kurulumu
+## 3. İlgili belgeler
 
-### 4.1 Firebase Android dosyası
-
-1. Firebase Console'a gir.
-2. Projeyi aç.
-3. Project settings > Your apps bölümüne git.
-4. Android uygulaması `com.h2hfitness.h2hfitness` varsa seç.
-5. `google-services.json` dosyasını indir.
-6. GitHub deposunda Settings > Secrets and variables > Actions bölümüne git.
-7. `FIREBASE_ANDROID_CONFIG` adında secret oluştur.
-8. Dosyanın tüm JSON içeriğini bu secret'a yapıştır.
-
-Bu secret yoksa APK Firebase olmadan derlenir ve telefona push bildirimi gelmez.
-
-### 4.2 Firebase servis hesabı
-
-1. Firebase Console > Project settings > Service accounts bölümüne git.
-2. “Generate new private key” ile JSON dosyası indir.
-3. Bu dosyayı kimseyle paylaşma ve Git'e ekleme.
-
-### 4.3 Supabase secret ayarları
-
-Terminalde proje klasöründe:
-
-```bash
-supabase login
-supabase link --project-ref PROJE_REF
-supabase functions deploy push-delivery
-supabase secrets set FCM_SERVICE_ACCOUNT_JSON="$(cat service-account.json)"
-supabase secrets set PUSH_WORKER_SECRET='UZUN_RASTGELE_BIR_SIFRE'
-```
-
-### 4.4 Push cron görevi
-
-Supabase Dashboard > Integrations > Cron bölümünde yeni görev oluştur.
-
-- Schedule: her 1 dakika
-- Method: POST
-- URL:
-  `https://PROJE_REF.supabase.co/functions/v1/push-delivery`
-- Header:
-  `x-push-worker-secret: UZUN_RASTGELE_BIR_SIFRE`
-- Body:
-  `{}`
-
-### 4.5 Test
-
-1. Admin panelden bir bildirim gönder.
-2. `notification_outbox` tablosunda yeni kayıt oluştuğunu kontrol et.
-3. Telefonda bildirimin geldiğini kontrol et.
-4. `sent_at` alanının dolduğunu kontrol et.
-
----
-
-## 5. Supabase Auth ayarı
-
-Supabase Dashboard > Authentication > URL Configuration:
-
-- Site URL:
-  `https://PROJE_REF.supabase.co`
-- Redirect URLs:
-  `h2hfitness://login-callback/`
-
-Bu ayar yapılmazsa şifre sıfırlama e-postasındaki bağlantı uygulamaya dönmez.
-
----
-
-## 6. Admin paneli yayını
-
-Geçici önizleme linki:
-
-https://work-1-yqvogfxhlytxkyeg.prod-runtime.all-hands.dev/admin/
-
-Kalıcı yayın için iki seçenek var:
-
-### Seçenek A — Cloudflare
-
-```bash
-npx wrangler deploy
-```
-
-Cloudflare hesabı ve `CLOUDFLARE_API_TOKEN` gerekir.
-
-### Seçenek B — Firebase Hosting
-
-```bash
-npm install -g firebase-tools
-firebase login
-firebase init hosting
-firebase deploy --only hosting
-```
-
-Yayın klasörü: `admin-web`
-
-Not: Firebase Hosting için Firebase proje kimliği gerekir.
-
----
-
-## 7. Mağaza sürümü
-
-- [ ] Android keystore oluştur
-- [ ] `key.properties` dosyasını güvenli yerde tut
-- [ ] İmzalı release AAB üret
-- [ ] Play Console'da uygulama oluştur
-- [ ] Gizlilik politikası linki ekle
-- [ ] Ekran görüntüleri ve açıklama ekle
-- [ ] KVKK ve veri güvenliği formlarını doldur
-- [ ] iOS için Codemagic/TestFlight kurulumunu tamamla
-
----
-
-## 8. Hukuki metinler
-
-Salon Ayarları ekranına girilecek:
-
-- [ ] İşletmeye özel KVKK aydınlatma metni
-- [ ] İşletmeye özel üyelik sözleşmesi
-- [ ] Metin sürüm numarası
-- [ ] Hukukçu onayı
-- [ ] Yayın öncesi son kontrol
-
----
-
-## 9. Branch birleştirme
-
-Hazır olduğunda:
-
-```bash
-git checkout main
-git pull origin main
-git merge design/mix4
-git push origin main
-```
-
-Veya GitHub üzerinden PR aç:
-
-`design/mix4` → `main`
-
----
-
-## 10. Benim tekrar yapabileceğim işler
-
-Bunlar için erişim/anahtar gerekir:
-
-- [ ] Cloudflare yayını
-- [ ] Supabase Auth ayarı
-- [ ] Firebase Edge Function deploy
-- [ ] Firebase cron kurulumu
-- [ ] Mağaza release build
-- [ ] Kalan üye ekranlarının tasarımı
-- [ ] Gerçek cihaz testi sonrası hata düzeltmeleri
-
----
-
-## 11. Güncel linkler
-
-- APK:
-  https://work-1-yqvogfxhlytxkyeg.prod-runtime.all-hands.dev/h2hfitness-debug.apk
-- Admin panel:
-  https://work-1-yqvogfxhlytxkyeg.prod-runtime.all-hands.dev/admin/
-- Son başarılı CI:
-  https://github.com/flee2727/gym-app/actions/runs/50682740205
-- Branch:
-  https://github.com/flee2727/gym-app/tree/design/mix4
-
----
-
-## 12. Not
-
-Bu kitap, teknik bilgisi olmayan kullanıcı için hazırlanmıştır.
-Maddeleri sırayla yapabilirsin. Takıldığın maddede tekrar sor.
+- İmzalama ve mağaza kontrol listesi: `docs/RELEASE_SIGNING_CHECKLIST.md`
+- iOS kurulum rehberi: `docs/IOS_KURULUM_TR.md`
+- Migration rehberi: `docs/MIGRATION_RUNBOOK_TR.md`
+- Güvenlik denetimi: `docs/security-audit-20261221.md`
+- KVKK teknik kontrol listesi: `docs/kvkk-teknik-kontrol-listesi.md`
