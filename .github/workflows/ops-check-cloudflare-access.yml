@@ -1,0 +1,37 @@
+name: Ops check Cloudflare access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check token accounts and Pages access
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check token
+        run: |
+          set -euo pipefail
+          echo "Token verify:"
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify \
+            | jq '{success, status: .result.status}'
+
+          echo "Accounts visible to token:"
+          code=$(curl -s -o /tmp/accounts.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            https://api.cloudflare.com/client/v4/accounts)
+          echo "accounts_http=$code"
+          jq '{success, count: (.result | length), accounts: [.result[]? | {id, name}]}' /tmp/accounts.json
+
+          echo "Configured account Pages access:"
+          code=$(curl -s -o /tmp/pages.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
+          echo "pages_http=$code"
+          jq '{success, errors}' /tmp/pages.json
