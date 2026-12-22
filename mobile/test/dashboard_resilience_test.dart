@@ -162,4 +162,20 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     expect(find.textContaining('Bugün 2 set'), findsOneWidget);
   });
+  testWidgets('member home keeps Kuvvet ligi without an emblem image', (tester) async {
+    tester.view.physicalSize = const Size(420, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(ProviderScope(overrides: [
+      memberDashboardProvider.overrideWith((ref) async => const MemberDashboard(name: 'Üye', remainingDays: 12)),
+      memberPtAccessProvider.overrideWith((ref) async => true),
+    ], child: const MaterialApp(
+      home: MemberHomeScreen(attendance: SizedBox.shrink()),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Kuvvet ligi'), findsOneWidget);
+    expect(find.byIcon(Icons.emoji_events_outlined), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
 }
