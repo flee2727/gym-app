@@ -1,0 +1,61 @@
+name: Ops diagnose owner login
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: Read owner auth/profile health
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: mrtetbocgwbihnyuvnjv
+    steps:
+      - name: Auth URL and email settings
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            | jq '{site_url, uri_allow_list, external_email_enabled, disable_signup, mailer_autoconfirm, mailer_allow_unverified_email_sign_ins}'
+
+      - name: Owner profile aggregates
+        run: |
+          set -euo pipefail
+          query=$(cat <<'SQL'
+with owner_profiles as (
+  select p.id, u.id as auth_id, u.email_confirmed_at
+  from public.profiles p
+  left join auth.users u on u.id = p.id
+  where p.role = 'owner'
+)
+select
+  (select count(*) from public.profiles) as total_profiles,
+  (select count(*) from owner_profiles) as owner_profiles,
+  (select count(*) from owner_profiles where auth_id is not null) as owner_with_auth_user,
+  (select count(*) from owner_profiles where email_confirmed_at is not null) as owner_with_confirmed_email,
+  (select count(*) from owner_profiles where auth_id is null) as owner_without_auth_user,
+  (select count(*) from auth.users) as total_auth_users;
+SQL
+)
+          payload=$(jq -n --arg q "$query" '{query: $q}')
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query/read-only" \
+            | jq .
+
+      - name: Profile role counts
+        run: |
+          set -euo pipefail
+          query='select role, count(*)::int as count from public.profiles group by role order by role;'
+          payload=$(jq -n --arg q "$query" '{query: $q}')
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query/read-only" \
+            | jq .
