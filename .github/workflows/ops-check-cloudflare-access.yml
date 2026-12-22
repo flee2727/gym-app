@@ -35,3 +35,37 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
           echo "pages_http=$code"
           jq '{success, errors}' /tmp/pages.json
+
+      - name: Check account id shape
+        run: |
+          set -euo pipefail
+          echo "Configured account id length: ${#CLOUDFLARE_ACCOUNT_ID}"
+          echo "Configured account id prefix: ${CLOUDFLARE_ACCOUNT_ID:0:6}"
+
+          echo "Memberships:"
+          code=$(curl -s -o /tmp/memberships.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            https://api.cloudflare.com/client/v4/memberships)
+          echo "memberships_http=$code"
+          jq '{success, count: (.result | length), memberships: [.result[]? | {account: {id: .account.id, name: .account.name}, status}]}' /tmp/memberships.json
+
+          echo "Zones:"
+          code=$(curl -s -o /tmp/zones.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones?per_page=50")
+          echo "zones_http=$code"
+          jq '{success, count: (.result | length), zones: [.result[]? | {id, name, account: {id: .account.id, name: .account.name}}]}' /tmp/zones.json
+
+          echo "Direct account lookup:"
+          code=$(curl -s -o /tmp/account.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID")
+          echo "account_http=$code"
+          jq '{success, errors, account: (if .success then {id: .result.id, name: .result.name} else null end)}' /tmp/account.json
+
+          echo "Configured id matches a membership account:"
+          jq -r --arg id "$CLOUDFLARE_ACCOUNT_ID" 'any(.result[]?; .account.id == $id)' /tmp/memberships.json 2>/dev/null || true
+          echo "Configured id matches a zone account:"
+          jq -r --arg id "$CLOUDFLARE_ACCOUNT_ID" 'any(.result[]?; .account.id == $id)' /tmp/zones.json 2>/dev/null || true
+          echo "Configured id is a zone id:"
+          jq -r --arg id "$CLOUDFLARE_ACCOUNT_ID" 'any(.result[]?; .id == $id)' /tmp/zones.json 2>/dev/null || true
