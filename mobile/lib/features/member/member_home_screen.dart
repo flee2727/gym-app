@@ -153,10 +153,7 @@ class MemberHomeScreen extends ConsumerWidget {
               ])
                 Card(
                   child: ListTile(
-                    leading: title == 'Kuvvet ligi'
-                        ? ClipRRect(borderRadius: BorderRadius.circular(10),
-                            child: Image.asset('assets/branding/catalogue_v2.webp', width: 48, height: 48, fit: BoxFit.cover))
-                        : Icon(icon, color: AppTheme.lime),
+                    leading: Icon(icon, color: AppTheme.lime),
                     title: Text(title),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => _open(context, screen),
