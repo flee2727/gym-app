@@ -23,6 +23,9 @@ supabase db reset
 eval "$(supabase status -o env)"
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_role_matrix_test.sql
+# Upgrade path: mutates a disposable DB into the verified live drift shape,
+# applies 20261222090000, and compares the result with a clean install.
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/live_schema_drift_upgrade_test.sql
 ```
 
 The tests set both `request.jwt.claim.sub` and `request.jwt.claims`. Supabase's
@@ -40,3 +43,9 @@ per-claim setting makes every role-switched test fail with a null user.
   (`claim_due_notifications`) are service-role only.
 - Push registration requires the per-install `device_id`; never reintroduce a
   token-only registration overload.
+- Live schema drift is repaired with a new forward-only migration, never by
+  editing an applied one. The repair must preserve counters, archive rows it
+  cannot attribute instead of deleting them, and re-assert the RLS, grant and
+  adult/consent boundaries it touches.
+- AI budget RPCs use the `actor_id` parameter name expected by the edge
+  functions; keep `reserve_ai_request(uuid, integer)` service-role only.
