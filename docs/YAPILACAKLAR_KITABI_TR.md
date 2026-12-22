@@ -66,6 +66,7 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 
 - Cloudflare token'ı geçerli ama Pages API **403** döndürüyor; `Account → Cloudflare Pages → Edit` yetkisi veya doğru Account ID gerekiyor. Admin panel şimdilik GitHub Pages'te yayında.
 - GitHub Pages `admin-web/_headers` dosyasını uygulamıyor. HTML'e `noindex`, `no-referrer` ve frame-busting eklendi; tam güvenlik başlıkları için Cloudflare Pages'e geçilmeli.
+- GitHub Pages proje siteleri `flee2727.github.io` origin'ini paylaşır. Aynı kullanıcı altındaki başka bir Pages sitesi admin panelin `localStorage` oturumunu okuyabilir; bu yüzden Cloudflare Pages'e (özel origin) geçiş önerilir.
 - Apple Developer/App Store Connect hesabı ve iOS imzalama secret'ları yok.
 - Play Console hesabı, mağaza görselleri ve veri güvenliği formları yok.
 - Fiziksel cihaz testleri yapılmadı.
