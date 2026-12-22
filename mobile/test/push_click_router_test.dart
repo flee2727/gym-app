@@ -58,6 +58,27 @@ void main() {
     );
   });
 
+  test('same notification id with different message ids is routed once', () {
+    final router = PushClickRouter();
+
+    expect(
+      router.route(
+        messageId: 'retry-1',
+        data: const {'notification_id': notificationId},
+        signedIn: true,
+      ),
+      isNotNull,
+    );
+    expect(
+      router.route(
+        messageId: 'retry-2',
+        data: const {'notification_id': notificationId},
+        signedIn: true,
+      ),
+      isNull,
+    );
+  });
+
   test('notification id deduplicates when the message id is missing', () {
     final router = PushClickRouter();
 
