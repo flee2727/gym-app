@@ -35,9 +35,50 @@ jobs:
             exit 1
           fi
 
+      - name: Verify Cloudflare token
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/token-verify.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify)
+          echo "token_verify_http=$code"
+          if [ "$code" != "200" ]; then
+            echo "Cloudflare token verification failed with HTTP $code."
+            cat /tmp/token-verify.json
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          data = json.load(open('/tmp/token-verify.json'))
+          if not data.get('success'):
+              raise SystemExit('Cloudflare token verification failed: ' + json.dumps(data.get('errors')))
+          print('token_status:', data.get('result', {}).get('status'))
+          PY
+
+      - name: Verify Pages access
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/pages.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
+          echo "pages_projects_http=$code"
+          if [ "$code" != "200" ]; then
+            echo "Cloudflare Pages API rejected the token/account."
+            cat /tmp/pages.json
+            exit 1
+          fi
+
       - name: Deploy static admin panel
         run: |
-          npx --yes wrangler@4 pages project create h2h-admin --production-branch main || true
+          set -euo pipefail
+          if ! npx --yes wrangler@4 pages project create h2h-admin --production-branch main > /tmp/project-create.log 2>&1; then
+            if grep -qiE 'already exists|already taken' /tmp/project-create.log; then
+              echo "Cloudflare Pages project h2h-admin already exists."
+            else
+              cat /tmp/project-create.log
+              exit 1
+            fi
+          fi
           npx --yes wrangler@4 pages deploy admin-web \
             --project-name h2h-admin \
             --branch main \
