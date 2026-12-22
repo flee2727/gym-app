@@ -88,6 +88,23 @@ begin
     raise exception 'verified adult AI consent was not recorded';
   end if;
 
+  -- A verified adult can withdraw the AI transfer permission, and the
+  -- withdrawal is audited so the member has a record of the change.
+  perform set_config('request.jwt.claim.sub', adult_id::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', adult_id::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.set_ai_transfer_permission(false, 'v1');
+  reset role;
+  if (select accepted from public.ai_transfer_permissions where user_id = adult_id) is not false then
+    raise exception 'verified adult AI consent withdrawal was not recorded';
+  end if;
+  if not exists (
+    select 1 from public.audit_log
+    where actor_id = adult_id and action = 'withdraw_ai_transfer'
+  ) then
+    raise exception 'AI consent withdrawal was not audited';
+  end if;
+
   -- Guardian-verified minor cannot grant optional AI or health consent.
   perform set_config('request.jwt.claim.sub', minor_id::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', minor_id::text, 'role', 'authenticated')::text, true);
