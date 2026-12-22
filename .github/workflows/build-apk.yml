@@ -51,7 +51,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           missing=""
-          for name in SUPABASE_URL SUPABASE_ANON_KEY ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          for name in SUPABASE_URL SUPABASE_ANON_KEY; do
             eval "value=\${$name}"
             if [ -z "$value" ]; then missing="$missing $name"; fi
           done
@@ -63,6 +63,17 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "::error::SUPABASE_URL must be the HTTPS Supabase project URL."; exit 1 ;;
           esac
+          missing_signing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            eval "value=\${$name}"
+            if [ -z "$value" ]; then missing_signing="$missing_signing $name"; fi
+          done
+          if [ -n "$missing_signing" ]; then
+            echo "::warning::Missing signing secrets:$missing_signing; building a debug APK instead."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          fi
 
       - name: Prepare Android runner project
         run: |
@@ -92,6 +103,7 @@ jobs:
           rm -f "$RUNNER_TEMP/firebase-android.json"
 
       - name: Configure release signing
+        if: env.SIGNED == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -115,24 +127,38 @@ jobs:
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
           flutter test --no-pub
 
-      - name: Build signed APK
+      - name: Build APK
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          flutter build apk --release --no-pub \
-            --build-name="${{ inputs.build_name || '1.0.0' }}" \
-            --build-number="${{ inputs.build_number || '1' }}" \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          if [ "$SIGNED" = "true" ]; then
+            flutter build apk --release --no-pub \
+              --build-name="${{ inputs.build_name || '1.0.0' }}" \
+              --build-number="${{ inputs.build_number || '1' }}" \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          else
+            flutter build apk --debug --no-pub \
+              --build-name="${{ inputs.build_name || '1.0.0' }}" \
+              --build-number="${{ inputs.build_number || '1' }}" \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          fi
 
       - name: Verify and rename APK
         run: |
-          apk=/tmp/h2hfitness/build/app/outputs/flutter-apk/app-release.apk
+          if [ "$SIGNED" = "true" ]; then
+            apk=/tmp/h2hfitness/build/app/outputs/flutter-apk/app-release.apk
+            flavor=release
+          else
+            apk=/tmp/h2hfitness/build/app/outputs/flutter-apk/app-debug.apk
+            flavor=debug
+          fi
           test -f "$apk"
           jarsigner -verify "$apk"
-          name="h2hfitness-${{ inputs.build_name || '1.0.0' }}-${{ inputs.build_number || '1' }}.apk"
+          name="h2hfitness-$flavor-${{ inputs.build_name || '1.0.0' }}-${{ inputs.build_number || '1' }}.apk"
           cp "$apk" "/tmp/$name"
           echo "APK_NAME=$name" >> "$GITHUB_ENV"
           ls -lh "/tmp/$name"
@@ -152,7 +178,8 @@ jobs:
           name: H2HFITNESS APK ${{ inputs.build_name || '1.0.0' }} (${{ inputs.build_number || '1' }})
           body: |
             This APK was built by an AI agent (OpenHands) on behalf of the repository owner.
-            Signed release APK for device testing. Not a Play Store upload.
+            Installable APK for device testing. If signing secrets were absent, this is a debug APK and cannot be uploaded to Google Play.
+            Play Store uploads require a signed AAB built with the upload keystore.
           files: /tmp/${{ env.APK_NAME }}
           prerelease: true
           generate_release_notes: false
