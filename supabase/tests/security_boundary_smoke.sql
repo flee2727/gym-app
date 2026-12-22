@@ -58,8 +58,14 @@ begin
     where schemaname='public' and tablename='notification_outbox'
       and cmd in ('INSERT','UPDATE','DELETE','ALL')
       and 'authenticated' = any(roles)
-      and (coalesce(qual,'') not like '%is_owner%'
-        or coalesce(with_check,'') not like '%is_owner%')
+      and (
+        (cmd = 'INSERT' and coalesce(with_check,'') not like '%is_owner%')
+        or (cmd = 'DELETE' and coalesce(qual,'') not like '%is_owner%')
+        or (cmd in ('UPDATE','ALL') and (
+          coalesce(qual,'') not like '%is_owner%'
+          or coalesce(with_check,'') not like '%is_owner%'
+        ))
+      )
   ) then
     raise exception 'Only owner-gated writes are allowed on notification_outbox';
   end if;
