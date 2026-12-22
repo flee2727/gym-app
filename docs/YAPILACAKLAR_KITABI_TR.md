@@ -2,7 +2,8 @@
 
 Son güncelleme: 22.12.2026
 Branch: `main`
-Son sürüm: `1.0.0+1` (`mobile/pubspec.yaml`)
+Son yayın AAB: `1.0.0+2` (GitHub Actions run `51026738666`)
+Pubspec: `1.0.0+1`; release workflow `build_number=2` ile AAB üretti.
 
 ---
 
@@ -17,6 +18,11 @@ Son sürüm: `1.0.0+1` (`mobile/pubspec.yaml`)
 - [x] iOS imzalı build workflow'u (`release-ios-testflight.yml`) desteklenen `macos-latest` runner'ına taşındı
 - [x] `mobile/pubspec.yaml` sürümü `1.0.0+1` olarak hizalandı
 - [x] `admin-web` bildirimler ekranı denemesi tükenen (`exhausted_at`) bildirimleri "Denemeler tükendi" olarak gösteriyor ve okunmamış tüm tükenen bildirimler `owner_retry_notice` ile yeniden kuyruğa alınabiliyor
+- [x] İmzalı Android AAB `1.0.0+2` üretildi ve imzası doğrulandı (run `51026738666`)
+- [x] Onboarding sağlık rızası doğrulanmış yetişkin kapısına bağlandı; reşit olmayan/doğrulanmamış üye sağlık rızası olmadan onboarding'i tamamlayabiliyor (PR #30)
+- [x] Supabase Auth redirect listesinde `h2hfitness://login-callback/` doğrulandı
+- [x] Eski taslak PR zinciri (#1, #2, #4, #5, #7, #8, #9) ve Issue #10 kapatıldı
+- [x] `admin-web` için Cloudflare Pages deploy workflow'u eklendi (PR #31)
 
 ---
 
@@ -30,6 +36,7 @@ Son sürüm: `1.0.0+1` (`mobile/pubspec.yaml`)
 - [ ] Canlı gizlilik politikası URL'sini yayınla
 - [ ] Play Console ve App Store Connect uygulama kayıtlarını, ekran görüntülerini, açıklamaları ve veri güvenliği formlarını doldur
 - [ ] Mağaza incelemesi için örnek verili demo üye hesabı hazırla ve hesap silme akışını inceleme notlarına yaz
+- [ ] `h2hfitness-release-aab-1.0.0-2` artifact'ını indir ve Play Console **Internal testing**'e yükle: https://github.com/flee2727/gym-app/actions/runs/51026738666/artifacts/17533993159
 
 ### B. iOS İmzalama ve TestFlight
 
@@ -39,15 +46,24 @@ Son sürüm: `1.0.0+1` (`mobile/pubspec.yaml`)
 
 ### C. Canlı Ortam ve Fiziksel Cihaz Doğrulaması
 
-- [ ] `admin-web/` için kalıcı yayın adresi belirle ve deploy et (`npx wrangler deploy` veya Firebase Hosting)
-- [ ] Supabase Dashboard → Authentication → URL Configuration → Redirect URLs içinde `h2hfitness://login-callback/` adresini doğrula
+- [ ] `admin-web/` için Cloudflare Pages deploy: GitHub'a `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID` secret'larını ekle, ardından **Deploy admin web** workflow'unu manuel çalıştır. Workflow `h2h-admin` Pages projesini oluşturup `*.pages.dev` URL'sini loglar.
+- [x] Supabase Dashboard → Authentication → URL Configuration → Redirect URLs içinde `h2hfitness://login-callback/` adresini doğrula
+- [ ] Supabase `Site URL` değeri hâlâ `http://localhost:3000`; canlı gizlilik politikası/panel adresini yayınlayınca bu değeri HTTPS canlı adrese çevir
 - [ ] İmzalı APK/AAB ve TestFlight build'i ile fiziksel telefonda tüm rol akışlarını test et
 - [ ] Gerçek cihazda FCM/APNs push teslimatını, deep link yönlendirmesini ve Health Connect / Apple HealthKit izinlerini doğrula
 
-### D. Açık Ürün Kararları ve Depo Temizliği
+### D. Ürün Kararları ve Depo Temizliği
 
-- [ ] **Yaş doğrulaması öncesi sağlık rızası:** `set_ai_transfer_permission` ve `accept_member_nutrition_consent` doğrulanmış yetişkin şartı arıyor. Onboarding'deki isteğe bağlı sağlık beyanının da doğrulanmış yetişkinle sınırlanıp sınırlanmayacağına karar ver.
-- [ ] Eski taslak PR zinciri (`#1, #2, #4, #5, #7, #8, #9`) ve Issue `#10`: hangilerinin kapatılacağını belirle.
+- [x] **Yaş doğrulaması öncesi sağlık rızası:** Onboarding sağlık beyanı doğrulanmış yetişkinle sınırlandı; sunucu RPC'si ve Flutter ekranı güncellendi (PR #30).
+- [x] Eski taslak PR zinciri (#1, #2, #4, #5, #7, #8, #9) ve Issue #10 kapatıldı; gerekli özellikler güncel main üzerinden yeniden açılmalı.
+
+### E. Bilinen engeller
+
+- Cloudflare `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID` secret'ları yok; `admin-web` deploy workflow'u bu yüzden çalıştırılamadı.
+- Supabase `Site URL` hâlâ `http://localhost:3000`.
+- Apple Developer/App Store Connect hesabı ve iOS imzalama secret'ları yok.
+- Play Console hesabı, mağaza görselleri ve veri güvenliği formları yok.
+- Fiziksel cihaz testleri yapılmadı.
 
 ---
 
