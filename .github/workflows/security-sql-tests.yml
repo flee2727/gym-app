@@ -56,3 +56,42 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
+  database-upgrade:
+    name: Live-schema drift upgrade compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Start local Supabase and apply all migrations
+        run: |
+          supabase start
+          supabase db reset
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Simulate live drift and apply the compatibility migration
+        run: |
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/live_schema_drift_upgrade_test.sql
+
+      - name: Re-run security tests on the reconciled schema
+        run: |
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/push_delivery_security_test.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ai_and_minor_safety_test.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_role_matrix_test.sql
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
