@@ -207,5 +207,9 @@ jarsigner -verify app-release.aab
   tükendi" durumuyla gösterilir ve okunmamış tüm tükenen bildirimler owner
   tarafından `owner_retry_notice` ile yeniden kuyruğa alınabilir. Mobil owner
   arayüzünde henüz ayrı bir retry ekranı yoktur.
+- Admin panel GitHub Pages'te yayında. GitHub Pages `_headers` dosyasını
+  uygulamadığı için `X-Frame-Options`/CSP yanıt başlıkları yok; HTML'e
+  `noindex`, `no-referrer` ve frame-busting eklendi. Cloudflare Pages'e
+  geçildiğinde tam güvenlik başlıkları geri gelir.
 - Hukuki metinler, açık rıza, veri işleyen sözleşmeleri ve saklama süreleri
   hukuk incelemesi gerektirir. Bu belge onay yerine geçmez.

@@ -4,6 +4,7 @@ Son güncelleme: 22.12.2026
 Branch: `main`
 Son yayın AAB: `1.0.0+2` (GitHub Actions run `51026738666`)
 Pubspec: `1.0.0+1`; release workflow `build_number=2` ile AAB üretti.
+Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 
 ---
 
@@ -23,6 +24,9 @@ Pubspec: `1.0.0+1`; release workflow `build_number=2` ile AAB üretti.
 - [x] Supabase Auth redirect listesinde `h2hfitness://login-callback/` doğrulandı
 - [x] Eski taslak PR zinciri (#1, #2, #4, #5, #7, #8, #9) ve Issue #10 kapatıldı
 - [x] `admin-web` için Cloudflare Pages deploy workflow'u eklendi (PR #31)
+- [x] `admin-web` GitHub Pages üzerinde canlıya alındı: https://flee2727.github.io/gym-app/
+- [x] Supabase Auth `Site URL` değeri `https://flee2727.github.io/gym-app/` olarak güncellendi; allow list'e GitHub Pages ve `h2hfitness://login-callback/` eklendi
+- [x] PT/diyetisyen danışan detay kartları ve bildirim toast tekrarı düzeltmeleri birleştirildi (PR #34)
 
 ---
 
@@ -46,9 +50,10 @@ Pubspec: `1.0.0+1`; release workflow `build_number=2` ile AAB üretti.
 
 ### C. Canlı Ortam ve Fiziksel Cihaz Doğrulaması
 
-- [ ] `admin-web/` için Cloudflare Pages deploy: GitHub'a `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID` secret'larını ekle, ardından **Deploy admin web** workflow'unu manuel çalıştır. Workflow `h2h-admin` Pages projesini oluşturup `*.pages.dev` URL'sini loglar.
+- [x] `admin-web/` GitHub Pages üzerinde yayında: https://flee2727.github.io/gym-app/
+- [ ] Cloudflare Pages'e geçiş (opsiyonel, güvenlik başlıkları için): `CLOUDFLARE_API_TOKEN` token'ına `Account → Cloudflare Pages → Edit` yetkisi ver veya doğru `CLOUDFLARE_ACCOUNT_ID` ile yeniden oluştur; sonra **Deploy admin web** workflow'unu çalıştır.
 - [x] Supabase Dashboard → Authentication → URL Configuration → Redirect URLs içinde `h2hfitness://login-callback/` adresini doğrula
-- [ ] Supabase `Site URL` değeri hâlâ `http://localhost:3000`; canlı gizlilik politikası/panel adresini yayınlayınca bu değeri HTTPS canlı adrese çevir
+- [x] Supabase `Site URL` değeri `https://flee2727.github.io/gym-app/` olarak güncellendi; `h2hfitness://login-callback/`, GitHub Pages URL'si ve yerel geliştirme için `http://localhost:3000/**` allow list'te
 - [ ] İmzalı APK/AAB ve TestFlight build'i ile fiziksel telefonda tüm rol akışlarını test et
 - [ ] Gerçek cihazda FCM/APNs push teslimatını, deep link yönlendirmesini ve Health Connect / Apple HealthKit izinlerini doğrula
 
@@ -59,8 +64,8 @@ Pubspec: `1.0.0+1`; release workflow `build_number=2` ile AAB üretti.
 
 ### E. Bilinen engeller
 
-- Cloudflare `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID` secret'ları yok; `admin-web` deploy workflow'u bu yüzden çalıştırılamadı.
-- Supabase `Site URL` hâlâ `http://localhost:3000`.
+- Cloudflare token'ı geçerli ama Pages API **403** döndürüyor; `Account → Cloudflare Pages → Edit` yetkisi veya doğru Account ID gerekiyor. Admin panel şimdilik GitHub Pages'te yayında.
+- GitHub Pages `admin-web/_headers` dosyasını uygulamıyor. HTML'e `noindex`, `no-referrer` ve frame-busting eklendi; tam güvenlik başlıkları için Cloudflare Pages'e geçilmeli.
 - Apple Developer/App Store Connect hesabı ve iOS imzalama secret'ları yok.
 - Play Console hesabı, mağaza görselleri ve veri güvenliği formları yok.
 - Fiziksel cihaz testleri yapılmadı.
