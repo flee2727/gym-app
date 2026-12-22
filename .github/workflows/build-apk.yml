@@ -11,8 +11,6 @@ on:
         description: 'Version code (positive integer)'
         required: true
         default: '1'
-  push:
-    branches: [ops/build-apk]
 
 permissions:
   contents: write
