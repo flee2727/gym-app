@@ -254,9 +254,25 @@ begin
      or has_function_privilege('anon', 'public.platform_admin_review_owner_application(uuid,text,text)', 'EXECUTE')
      or has_function_privilege('anon', 'public.pt_check_in()', 'EXECUTE')
      or has_function_privilege('anon', 'public.pt_check_out()', 'EXECUTE')
-     or has_function_privilege('anon', 'public.register_push_device(text,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.register_push_device(text,text,text)', 'EXECUTE')
      or has_function_privilege('anon', 'public.unregister_push_device(text)', 'EXECUTE') then
     raise exception 'Staff, platform review and push registration functions must require authentication';
+  end if;
+
+  if to_regprocedure('public.register_push_device(text,text)') is not null then
+    raise exception 'The token-only push registration overload is a token takeover risk and must not exist';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.reserve_ai_request(uuid,integer)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.reserve_ai_request(uuid,integer)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.reserve_ai_request(uuid,integer)', 'EXECUTE') then
+    raise exception 'AI budget reservation must be service-role only';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.claim_due_notifications(integer)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.claim_due_notifications(integer)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.claim_due_notifications(integer)', 'EXECUTE') then
+    raise exception 'Push dispatch claims must be service-role only';
   end if;
 
 end;

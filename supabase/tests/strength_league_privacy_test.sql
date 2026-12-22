@@ -29,9 +29,11 @@ begin
  if ex is null then raise exception 'exercise fixture unavailable'; end if;
  if has_function_privilege('anon','public.get_member_strength_leaderboard(uuid,integer)','EXECUTE') then raise exception 'anonymous leaderboard access'; end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+ perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000002', 'role', 'authenticated')::text, true);
  select count(*) into n from public.get_member_strength_leaderboard(ex,30);
  if n<>2 then raise exception 'expected two opted-in adults, got %',n; end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+ perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000001', 'role', 'authenticated')::text, true);
  select count(*) into n from public.owner_strength_leaderboard(ex,30);
  if n<>2 then raise exception 'owner league must include only two opted-in adults, got %',n; end if;
  select count(*) into n from public.owner_strength_leaderboard(ex,30) where full_name not in ('Adult A','Adult B');
@@ -40,13 +42,16 @@ begin
  select count(*) into n from public.owner_strength_leaderboard(ex,30);
  if n<>1 then raise exception 'withdrawn participant still visible to owner'; end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+ perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000002', 'role', 'authenticated')::text, true);
  select count(*) into n from public.get_member_strength_leaderboard(ex,30);
  if n<>1 then raise exception 'withdrawn participant still visible'; end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
+ perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000004', 'role', 'authenticated')::text, true);
  denied:=false;
  begin perform * from public.get_member_strength_leaderboard(ex,30); exception when insufficient_privilege then denied:=true; end;
  if not denied then raise exception 'minor viewer was not denied'; end if;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',true);
+ perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-000000000005', 'role', 'authenticated')::text, true);
  denied:=false;
  begin perform * from public.get_member_strength_leaderboard(ex,30); exception when insufficient_privilege then denied:=true; end;
  if not denied then raise exception 'non-participant viewer was not denied'; end if;

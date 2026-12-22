@@ -13,6 +13,7 @@ import 'health_activity_service.dart';
 import 'health_activity_ring.dart';
 import 'activity_sharing_screen.dart';
 import 'membership_summary_card.dart';
+import 'member_ai_assistant.dart';
 import '../../core/widgets/premium_widgets.dart';
 
 final _client = Supabase.instance.client;
@@ -498,22 +499,33 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
  void _bottom() { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _chatScroll.hasClients) _chatScroll.animateTo(_chatScroll.position.maxScrollExtent, duration: const Duration(milliseconds: 230), curve: Curves.easeOut); }); }
  Future<void> _ask([String? suggested])async{
   if (_busy) return;
-  final prompt=(suggested??_message.text).trim();
-  if(prompt.isEmpty||prompt.length>1200){setState(()=>_error='Mesajını yaz (en fazla 1200 karakter).');return;}
+  final raw=suggested??_message.text;
+  final promptError=MemberAiAssistant.promptError(raw);
+  if(promptError!=null){setState(()=>_error=promptError);return;}
+  final prompt=raw.trim();
   try {
-    final permission=await _client.from('ai_transfer_permissions').select('accepted').eq('user_id',_memberId).eq('notice_version','v1').maybeSingle();
+    final profile=await _client.from('profiles').select('role').eq('id',_memberId).maybeSingle();
+    final permission=await _client.from('ai_transfer_permissions').select('accepted').eq('user_id',_memberId).eq('notice_version',MemberAiAssistant.noticeVersion).maybeSingle();
+    final ageStatus=await _client.rpc('my_age_review_status');
     if(!mounted)return;
-    if(permission?['accepted']!=true){setState(()=>_error='AI kullanmak için Profil > AI veri aktarım izni bölümünden izin ver.');return;}
+    final access=MemberAiAssistant.access(
+      role:profile?['role']?.toString(),
+      consentAccepted:permission?['accepted']==true,
+      ageReviewStatus:ageStatus?.toString(),
+    );
+    if(access!=MemberAiAccess.allowed){setState(()=>_error=MemberAiAssistant.accessMessage(access));return;}
   } catch (_) {
     if(mounted)setState(()=>_error='AI izin durumu kontrol edilemedi.');
     return;
   }
   setState((){_busy=true;_error=null;_conversation.add({'role':'user','text':prompt});_message.clear();});
   _bottom();
-  try{final response=await _client.functions.invoke('sports-assistant',body:{'message':prompt});final data=response.data;
-   if(response.status!=200||data is! Map||data['answer'] is! String)throw StateError(data is Map?(data['error']?.toString()??'Asistan şu anda kullanılamıyor.'):'Asistan şu anda kullanılamıyor.');
-   if(mounted)setState(()=>_conversation.add({'role':'assistant','text':data['answer'] as String}));
-  }catch(error){if(mounted)setState(()=>_error=error is StateError?error.message.toString():functionErrorMessage(error,fallback:'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.'));}
+  try{
+   final response=await _client.functions.invoke('sports-assistant',body:{'message':prompt});
+   final reply=MemberAiAssistant.parseReply(response.status,response.data);
+   if(reply.isAnswer){if(mounted)setState(()=>_conversation.add({'role':'assistant','text':reply.answer!}));}
+   else{if(mounted)setState(()=>_error=reply.error);}
+  }catch(error){if(mounted)setState(()=>_error=functionErrorMessage(error,fallback:'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.'));}
   finally{if(mounted){setState(()=>_busy=false); _bottom();}}
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('H2H AI ASİSTAN')),body:Column(children:[

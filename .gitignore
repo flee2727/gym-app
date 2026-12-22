@@ -19,3 +19,7 @@ ios/Pods/
 # Supabase local secrets
 supabase/.temp/
 supabase/.branches/
+
+# Python
+__pycache__/
+*.py[cod]

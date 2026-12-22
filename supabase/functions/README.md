@@ -28,7 +28,15 @@ supabase functions deploy sports-assistant
 ```
 
 They require `GROQ_API_KEY` and `AI_TRANSFER_APPROVED=true`, plus an accepted
-`ai_transfer_permissions` row for notice version `v1`.
+`ai_transfer_permissions` row for notice version `v1`. `sports-assistant`
+requires a verified adult (`adult_review_recorded`); guardian-verified minors
+are refused until a separately reviewed minor flow exists.
+
+All three call `public.reserve_ai_request(actor_id)` before contacting the
+provider. The function and the `ai_request_budget` table come from
+`20261221181000_ai_budget_and_minor_safety.sql`. It allows 30 requests per
+rolling hour per user and is executable only by `service_role`. If the RPC is
+missing the functions fail closed with 503, so apply migrations before deploying.
 
 ## push-delivery
 
@@ -47,8 +55,24 @@ supabase secrets set PUSH_WORKER_SECRET='long-random-secret'
 Firebase Console > Project settings > Service accounts. Keep it server-side.
 `PUSH_WORKER_SECRET` is any long random value shared with the scheduler.
 
-Schedule the function from Supabase Dashboard > Cron with a POST request,
-the `x-push-worker-secret` header, and an empty JSON body. A one-minute
-schedule is enough. A recipient with no registered device is marked processed;
-temporary FCM failures stay pending for the next run. Invalid or unregistered
-tokens are removed from `push_devices`.
+`20261221180000_push_delivery_hardening.sql` adds the dispatch claim RPC,
+attempt counters and optional `pg_cron` scheduling. The worker claims due rows
+with `public.claim_due_notifications(50)` (`FOR UPDATE SKIP LOCKED`), so two
+overlapping runs cannot send the same notification twice. A row is retried at
+most 8 times and is then marked with `exhausted_at`.
+
+The migration schedules a one-minute job only when `pg_cron`, `pg_net` and the
+Vault secrets `h2h_push_worker_url` and `h2h_push_worker_secret` exist. Set them
+with:
+
+```sql
+select vault.create_secret('https://<project>.supabase.co/functions/v1/push-delivery', 'h2h_push_worker_url');
+select vault.create_secret('<long-random-secret>', 'h2h_push_worker_secret');
+```
+
+Without Vault the migration prints a notice and leaves scheduling to the
+dashboard. A recipient with no registered device is marked processed; temporary
+FCM failures stay pending for the next run. Invalid or unregistered tokens are
+removed from `push_devices`. Device registration now requires the per-install
+`device_id`; the old two-argument overload was dropped to prevent token
+takeover.
