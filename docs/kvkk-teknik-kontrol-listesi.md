@@ -94,7 +94,8 @@ Hukuk incelemesi ve kurum onayı olmadan canlıya alınmamalıdır.
 - Sağlık rızası geri çekildiğinde yeni bir `consents` satırı (`accepted=false`)
   yazılır; `has_current_health_consent` en güncel kararı okur.
 - AI izni geri çekildiğinde `ai_transfer_permissions.accepted=false` olur ve
-  edge function 403 döner.
+  edge function 403 döner. Yetişkin geri çekme ve denetim kaydı
+  `ai_and_minor_safety_test.sql` içinde doğrulanır.
 - Silme sonrası yedek kopyaları için ayrı saklama prosedürü gerekir.
 
 ## 6. Hukuk incelemesi kontrol listesi
@@ -111,3 +112,54 @@ Hukuk incelemesi ve kurum onayı olmadan canlıya alınmamalıdır.
 
 Bu maddeler tamamlanana kadar ürün "KVKK uyumlu" veya "hukuken onaylı" olarak
 sunulmamalıdır.
+
+## 7. Teknik doğrulama kaydı — 22 Aralık 2026
+
+Bu bölüm yalnızca yerel ve canlı okuma testlerinin sonucunu kaydeder. Hukuki
+onay veya uyumluluk beyanı değildir.
+
+Yerel (Supabase CLI 3.7.0, Docker, `supabase db reset`):
+
+- 86 migration sıfır veritabanına hatasız uygulandı.
+- 6 SQL güvenlik testi geçti: `security_boundary_smoke`,
+  `rls_role_matrix_test`, `ai_and_minor_safety_test`,
+  `push_delivery_security_test`, `pt_assignment_privacy_test`,
+  `strength_league_privacy_test`.
+- `ai_and_minor_safety_test.sql` içine yetişkin AI izni geri çekme ve
+  `audit_log` kaydı kontrolü eklendi.
+- `flutter analyze`: 0 hata, 0 uyarı, 123 bilgi düzeyi uyarı (kullanımdan
+  kalkan Material içe aktarması).
+- `flutter test`: 82 test geçti.
+
+Sentetik hesaplarla HTTP testleri (yerel Supabase; gerçek üye verisi yok):
+
+- Yetişkin + AI izni + kill switch kapalı: 403 "AI özelliği şu anda kapalı".
+  Dış AI sağlayıcısına istek gönderilmedi.
+- AI iznini geri çeken yetişkin: 403 "AI kullanım izni gerekli";
+  `audit_log` içinde `accept_ai_transfer` ve `withdraw_ai_transfer` kayıtları
+  oluştu.
+- Veli onaylı küçük: 403 "Verified adult eligibility required".
+- Sağlık rızası geri çekme: atanmış PT `health_forms` kaydını 1'den 0'a
+  düştü; `has_current_health_consent` true değerinden false değerine geçti.
+- Anonim rol `profiles` ve `health_forms` okuyamadı; üye başka üyenin push
+  token'ını görmedi; `push_devices` doğrudan yazma 403; `reserve_ai_request`
+  ve `claim_due_notifications` üye rolü için 403.
+- `push-delivery`: eksik veya yanlış worker sırrı 401, doğru sır 503
+  (FCM yapılandırması yok). Sır adı ve kontrolü çalışıyor.
+- Vault + `pg_cron` yolu: yerel `pg_cron`/`pg_net` ve geçici Vault sırlarıyla
+  dakikalık `h2h-push-delivery` job'ı oluştu; blok tekrar çalıştırıldığında
+  job çoğalmadı. Test sonrası job ve geçici sırlar silindi.
+
+Canlı proje (yalnızca okuma):
+
+- `https://mrtetbocgwbihnyuvnjv.supabase.co` erişilebilir; dört edge function
+  yetkisiz isteğe 401 döndü.
+- Canlı migration geçmişi, Vault sırları ve cron job'ları bu oturumdaki GitHub
+  jetonuyla doğrulanamadı: Supabase yönetim jetonu yok ve secrets API 403
+  döndü. Bu nedenle canlıya migration uygulanmadı.
+- Canlı edge function sürümünün bu PR'daki sürümle aynı olduğu doğrulanamadı;
+  dağıtım workflow'u `SUPABASE_ACCESS_TOKEN` eksikliği nedeniyle çalışmadı.
+
+Kalan dış işlemler: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` ve proje
+sırları; Android keystore sırları; iOS sertifika, profil ve Apple hesabı;
+Firebase APNs anahtarı; hukuk incelemesi ve kurum onayı.
