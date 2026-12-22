@@ -26,13 +26,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     'none': false,
     'prefer_not_to_say': false,
   };
-  bool _kvkk = false, _contractAccepted = false, _healthConsent = false, _busy = false, _kvkkLoading = true;
+  bool _kvkk = false, _contractAccepted = false, _healthConsent = false, _busy = false, _kvkkLoading = true, _ageLoading = true;
   String _sportHistory = 'never';
   String? _kvkkNotice;
   String? _kvkkVersion;
   String? _kvkkLoadError;
   String? _contractText;
   String? _contractVersion;
+  String? _ageStatus;
   String? _error;
 
   @override
@@ -52,10 +53,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         _contractText = row['membership_contract_text'] as String?;
         _contractVersion = row['membership_contract_version'] as String?;
       }
+      try {
+        final status = await Supabase.instance.client.rpc('my_age_review_status');
+        _ageStatus = status is String ? status : 'pending';
+      } catch (_) {
+        _ageStatus = 'pending';
+      }
     } catch (_) {
       _kvkkLoadError = 'Aydınlatma metni yüklenemedi. Veritabanı kurulumunu kontrol edin.';
+      _ageStatus = 'pending';
     } finally {
-      if (mounted) setState(() => _kvkkLoading = false);
+      if (mounted) setState(() { _kvkkLoading = false; _ageLoading = false; });
     }
   }
 
@@ -78,6 +86,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     if (!_kvkk || !_contractAccepted || _signature.text.trim().length < 3) {
       setState(() => _error = 'KVKK metnini ve üyelik sözleşmesini onayla; adını imza alanına yaz.');
+      return;
+    }
+    if (_healthConsent && _ageStatus != 'adult_review_recorded') {
+      setState(() => _error = 'Sağlık verisi paylaşımı için yaş doğrulaması gerekiyor. Sağlık rızası olmadan kayıt olabilirsin.');
       return;
     }
     setState(() { _busy = true; _error = null; });
@@ -314,29 +326,45 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           )],
         ),
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Sağlık bilgilerini paylaşmak ister misin?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            const SizedBox(height: 5),
-            const Text('Bu tercih isteğe bağlıdır. Açık rıza vermeden sağlık yanıtların kaydedilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
-            const SizedBox(height: 10),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _healthConsent,
-              activeColor: AppTheme.lime,
-              title: const Text('Sağlık verilerimin işlenmesine açık rıza veriyorum', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-              onChanged: (value) => setState(() {
-                _healthConsent = value;
-                if (!value) {
-                  for (final key in _conditions.keys) { _conditions[key] = false; }
-                  _otherHealth.clear();
-                }
-              }),
-            ),
-          ]),
-        ),
+        if (_ageLoading)
+          const _MissingDocumentCard(
+            title: 'Yaş doğrulama durumu kontrol ediliyor',
+            detail: 'Lütfen birkaç saniye bekle.',
+          )
+        else if (_ageStatus != 'adult_review_recorded')
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
+            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Sağlık verisi paylaşımı için yaş doğrulaması gerekli', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              SizedBox(height: 5),
+              Text('Yaş doğrulaması tamamlanana kadar sağlık bilgisi paylaşmadan kayıt olabilirsin. Bu alan açık rıza gerektirir.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+            ]),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Sağlık bilgilerini paylaşmak ister misin?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              const SizedBox(height: 5),
+              const Text('Bu tercih isteğe bağlıdır. Açık rıza vermeden sağlık yanıtların kaydedilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+              const SizedBox(height: 10),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _healthConsent,
+                activeColor: AppTheme.lime,
+                title: const Text('Sağlık verilerimin işlenmesine açık rıza veriyorum', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                onChanged: (value) => setState(() {
+                  _healthConsent = value;
+                  if (!value) {
+                    for (final key in _conditions.keys) { _conditions[key] = false; }
+                    _otherHealth.clear();
+                  }
+                }),
+              ),
+            ]),
+          ),
         if (_healthConsent) ...[
           const SizedBox(height: 13),
           const Text('Sana uygun olanları seçebilirsin', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),

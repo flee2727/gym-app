@@ -3,6 +3,9 @@
 -- minors cannot grant optional health or AI transfer consent.
 begin;
 
+insert into public.gym_settings(kvkk_notice, kvkk_notice_version, membership_contract_text, membership_contract_version)
+values (repeat('KVKK ', 30), 'v1', repeat('Contract ', 30), 'v1');
+
 insert into auth.users(id,email,raw_user_meta_data) values
  ('00000000-0000-4000-8300-000000000001','ai-owner@example.invalid','{}'),
  ('00000000-0000-4000-8300-000000000002','ai-adult@example.invalid','{}'),
@@ -154,6 +157,51 @@ begin
     null;
   end;
   reset role;
+
+  -- Onboarding health consent is adult-only; minors can still onboard without it.
+  perform set_config('request.jwt.claim.sub', minor_id::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', minor_id::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    perform public.complete_member_onboarding(
+      '{"sport_history":"none","heart_condition":"none"}'::jsonb,
+      true, 'v1', 'v1', 'Test Minor');
+    raise exception 'verified minor completed onboarding with health consent';
+  exception when insufficient_privilege then
+    null;
+  end;
+  perform public.complete_member_onboarding(
+    '{"sport_history":"none"}'::jsonb, false, 'v1', 'v1', 'Test Minor');
+  reset role;
+  if (select answers->>'health_data_shared' from public.health_forms where member_id = minor_id) is distinct from 'false' then
+    raise exception 'minor onboarding stored health data without consent';
+  end if;
+
+  -- Unverified members cannot consent to health processing during onboarding.
+  perform set_config('request.jwt.claim.sub', unverified_id::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', unverified_id::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    perform public.complete_member_onboarding(
+      '{"sport_history":"none","heart_condition":"none"}'::jsonb,
+      true, 'v1', 'v1', 'Test Unverified');
+    raise exception 'unverified member completed onboarding with health consent';
+  exception when insufficient_privilege then
+    null;
+  end;
+  reset role;
+
+  -- A verified adult can consent and the health answer is stored.
+  perform set_config('request.jwt.claim.sub', adult_id::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', adult_id::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.complete_member_onboarding(
+    '{"sport_history":"none","heart_condition":"none"}'::jsonb,
+    true, 'v1', 'v1', 'Test Adult');
+  reset role;
+  if (select answers->>'heart_condition' from public.health_forms where member_id = adult_id) is distinct from 'none' then
+    raise exception 'verified adult onboarding did not store health answer';
+  end if;
 
   -- Staff and owner cannot bypass the minor boundary.
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
