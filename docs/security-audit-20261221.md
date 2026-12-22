@@ -211,5 +211,9 @@ jarsigner -verify app-release.aab
   uygulamadığı için `X-Frame-Options`/CSP yanıt başlıkları yok; HTML'e
   `noindex`, `no-referrer` ve frame-busting eklendi. Cloudflare Pages'e
   geçildiğinde tam güvenlik başlıkları geri gelir.
+- GitHub Pages proje siteleri `flee2727.github.io` origin'ini paylaşır.
+  Aynı kullanıcı altındaki başka bir Pages sitesi, admin panelin
+  `localStorage` oturumunu okuyabilir. Cloudflare Pages özel origin
+  sağladığı için tercih edilmelidir.
 - Hukuki metinler, açık rıza, veri işleyen sözleşmeleri ve saklama süreleri
   hukuk incelemesi gerektirir. Bu belge onay yerine geçmez.
