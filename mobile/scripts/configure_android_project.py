@@ -34,7 +34,23 @@ def patch_gradle(app_gradle: Path) -> None:
             source,
             count=1,
         )
+    if "isMinifyEnabled = true" not in source:
+        release = re.search(r"release\s*\{", source)
+        if release is None:
+            raise SystemExit("Could not locate the release build type in app/build.gradle.kts")
+        r8_block = (
+            "\n            isMinifyEnabled = true"
+            "\n            isShrinkResources = true"
+            '\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+        )
+        source = source[: release.end()] + r8_block + source[release.end() :]
     app_gradle.write_text(source)
+
+
+def patch_proguard(android_root: Path) -> None:
+    (android_root / "app" / "proguard-rules.pro").write_text(
+        (SUPPORT / "proguard-rules.pro").read_text()
+    )
 
 
 def patch_manifest(manifest: Path) -> None:
@@ -155,6 +171,7 @@ def main() -> None:
         raise SystemExit(f"Android project not found: {android_root}")
 
     patch_gradle(android_root / "app" / "build.gradle.kts")
+    patch_proguard(android_root)
     patch_manifest(android_root / "app" / "src" / "main" / "AndroidManifest.xml")
     patch_kotlin(android_root)
     if args.firebase_config:
