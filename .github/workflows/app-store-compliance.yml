@@ -1,0 +1,54 @@
+name: App Store compliance guard
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/app-store-compliance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-compliance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Apple and Google Play pre-submission guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare Android project
+        run: |
+          flutter create --platforms=android --org com.h2hfitness --project-name h2hfitness /tmp/h2hfitness
+          cp -R mobile/lib /tmp/h2hfitness/
+          cp -R mobile/assets /tmp/h2hfitness/
+          cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
+          if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
+          cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
+          cp -R mobile/test /tmp/h2hfitness/
+          python3 mobile/scripts/configure_android_project.py /tmp/h2hfitness
+
+      - name: Install Flutter dependencies
+        working-directory: /tmp/h2hfitness
+        run: flutter pub get
+
+      - name: Run compliance guard
+        env:
+          APP_STORE_COMPLIANCE_DIR: ${{ runner.temp }}/app-store-compliance
+        run: bash mobile/scripts/run_app_store_compliance.sh /tmp/h2hfitness

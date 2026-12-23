@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/legal_links.dart';
 import '../../core/widgets/settled_dialog.dart';
 
 class MemberProfileScreen extends StatefulWidget {
@@ -108,6 +109,16 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Telefon araması başlatılamadı.')));
     }
   }
+  Future<void> _openPrivacyPolicy() async {
+    try {
+      final launched = await launchUrl(Uri.parse(privacyPolicyUrl), mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gizlilik politikası açılamadı.')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gizlilik politikası açılamadı.')));
+    }
+  }
   Future<void> _save() async{
     setState(()=>_saving=true);
     try{await Supabase.instance.client.from('profiles').update({'full_name':_name.text.trim(),'phone':_phone.text.trim()}).eq('id',_uid);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellendi.')));}
@@ -195,6 +206,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
     OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
     const Divider(height:32),const Text('Gizlilik ve açık rıza'),
+    ListTile(leading:const Icon(Icons.policy_outlined),title:const Text('Gizlilik politikası'),subtitle:const Text('Açık web sayfasında görüntüle'),onTap:_openPrivacyPolicy),
     OutlinedButton.icon(onPressed:_withdrawing?null:_withdrawHealthConsent,icon:const Icon(Icons.privacy_tip_outlined),label:Text(_withdrawing?'İşleniyor…':'Sağlık verisi rızamı geri çek')),
     OutlinedButton.icon(onPressed:_withdrawing?null:_eraseHealthData,icon:const Icon(Icons.delete_outline),label:const Text('Sağlık kayıtlarımı sil')),
     const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
