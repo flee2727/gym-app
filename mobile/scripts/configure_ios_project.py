@@ -44,6 +44,11 @@ query_schemes = data.setdefault("LSApplicationQueriesSchemes", [])
 if "tel" not in query_schemes:
     query_schemes.append("tel")
 
+data["NSHealthShareUsageDescription"] = (
+    "Seçtiğin adım, mesafe, nabız, uyku ve egzersiz özetlerini uygulama içinde "
+    "yalnızca senin görüntülemen için Apple Health'ten okur."
+)
+
 with info_plist.open("wb") as f:
     plistlib.dump(data, f)
 

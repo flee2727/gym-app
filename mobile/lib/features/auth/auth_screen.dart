@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/legal_links.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
 
@@ -16,7 +18,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false, _busy = false;
+  bool _register = false, _busy = false, _acceptedPrivacy = false;
   String? _error;
 
   @override
@@ -27,8 +29,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     super.dispose();
   }
 
+  Future<void> _openPrivacyPolicy() async {
+    try {
+      final launched = await launchUrl(Uri.parse(privacyPolicyUrl), mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        setState(() => _error = 'Gizlilik politikası açılamadı.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Gizlilik politikası açılamadı.');
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_register && !_acceptedPrivacy) {
+      setState(() => _error = 'Devam etmek için Gizlilik Politikası ve kullanım koşullarını onayla.');
+      return;
+    }
     setState(() { _busy = true; _error = null; });
     try {
       final auth = ref.read(authRepositoryProvider);
@@ -219,6 +236,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                                 validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null,
                               ),
+                              if (_register) ...[
+                                const SizedBox(height: 8),
+                                CheckboxListTile(
+                                  value: _acceptedPrivacy,
+                                  onChanged: _busy
+                                      ? null
+                                      : (v) => setState(() => _acceptedPrivacy = v ?? false),
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text(
+                                    'Gizlilik Politikası ve kullanım koşullarını okudum, kabul ediyorum.',
+                                    style: TextStyle(fontSize: 11.5, color: AppTheme.muted, height: 1.35),
+                                  ),
+                                ),
+                              ],
                               if (_error != null) ...[
                                 const SizedBox(height: 13),
                                 Container(
@@ -257,6 +290,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     ? null
                                     : () => setState(() {
                                           _register = !_register;
+                                          _acceptedPrivacy = false;
                                           _error = null;
                                         }),
                                 child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),
@@ -295,7 +329,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 12),
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: _openPrivacyPolicy,
+                          icon: const Icon(Icons.policy_outlined, size: 16),
+                          label: const Text('Gizlilik Politikası', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       const Text(
                         'H2HFİTNESS  ·  ANTRENMANIN YENİ MERKEZİ',
                         textAlign: TextAlign.center,
