@@ -2,8 +2,8 @@
 
 Son güncelleme: 25.12.2026
 Branch: `main`
-Son yayın AAB: `1.0.0+3` (GitHub Actions run `51151941616`)
-Pubspec: `1.0.0+3`; release workflow `build_number=3` ile AAB üretti.
+Son yayın AAB: `1.0.0+4` (yeni release workflow çalıştırması)
+Pubspec: `1.0.0+4`; release workflow `build_number=4` ile AAB üretir.
 Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 
 ---
@@ -17,14 +17,15 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 - [x] `H2HFITNESS Android release AAB` workflow'u imzalı `.aab` üretebiliyor (Android keystore ve `FIREBASE_ANDROID_CONFIG` secret'ları tanımlı)
 - [x] `Deploy Supabase Edge Functions`, `pg_net` ve push cron doğrulama workflow'ları çalıştı
 - [x] iOS imzalı build workflow'u (`release-ios-testflight.yml`) desteklenen `macos-latest` runner'ına taşındı
-- [x] `mobile/pubspec.yaml` sürümü `1.0.0+3` olarak hizalandı
+- [x] `mobile/pubspec.yaml` sürümü `1.0.0+4` olarak hizalandı
 - [x] `admin-web` bildirimler ekranı denemesi tükenen (`exhausted_at`) bildirimleri "Denemeler tükendi" olarak gösteriyor ve okunmamış tüm tükenen bildirimler `owner_retry_notice` ile yeniden kuyruğa alınabiliyor
 - [x] PT danışan detay ekranı ayrı ikonlu kartlara bölündü; son antrenman kayıtları varsayılan kapalı özet kart oldu ve tarih bazlı açılıyor (PR #34)
 - [x] Tekrarlayan "bildirimin var" toast'u kökten düzeltildi: bildirim ID tekilleştirmesi, okundu durumu ve oturum öncesi eski bildirim filtresi (PR #34)
 - [x] Kuvvet ligi ekranındaki dambıl fotoğraflı banner kaldırıldı; özellik ve metin korundu (PR #34)
-- [x] İmzalı Android AAB `1.0.0+3` üretildi ve imzası doğrulandı (run `51151941616`)
+- [ ] İmzalı Android AAB `1.0.0+4` üret ve imzasını doğrula
 - [x] Onboarding sağlık rızası doğrulanmış yetişkin kapısına bağlandı; reşit olmayan/doğrulanmamış üye sağlık rızası olmadan onboarding'i tamamlayabiliyor (PR #30)
 - [x] Gizlilik politikası, kullanım koşulları ve hesap silme sayfaları GitHub Pages'te yayında; giriş/kayıt ve profil ekranlarından erişilebilir
+- [x] Yasal sayfalar taslak ibaresinden arındırıldı; iç bağlantılar GitHub Pages ve Cloudflare Pages'te çalışacak şekilde göreli yapıldı
 - [x] Üye hesabını uygulama içinden kalıcı silen `delete_my_member_account` RPC'si ve negatif yetki testi eklendi (canlı DB'ye uygulanmadı)
 - [x] Supabase Auth redirect listesinde `h2hfitness://login-callback/` doğrulandı
 - [x] Eski taslak PR zinciri (#1, #2, #4, #5, #7, #8, #9) ve Issue #10 kapatıldı
@@ -44,9 +45,11 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 - [x] Canlı gizlilik politikası URL'sini yayınla: https://flee2727.github.io/gym-app/privacy-policy.html
 - [x] Kullanım koşulları: https://flee2727.github.io/gym-app/terms-of-service.html
 - [x] Hesap silme sayfası: https://flee2727.github.io/gym-app/account-deletion.html
-- [ ] Play Console ve App Store Connect uygulama kayıtlarını, ekran görüntülerini, açıklamaları ve veri güvenliği formlarını doldur
+- [ ] Play Console ve App Store Connect uygulama kayıtlarını, ekran görüntülerini, açıklamaları ve veri güvenliği formlarını doldur; taslak metinler `docs/STORE_SUBMISSION_PACK_TR.md` içinde
+- [ ] Google Play geliştirici hesabının sağlık kategorisi için organizasyon hesabı olduğunu doğrula
+- [ ] App Links / Universal Links için release imza SHA-256 ve Apple Team ID ile ilişkilendirme dosyalarını yayınla
 - [ ] Mağaza incelemesi için örnek verili demo üye hesabı hazırla ve hesap silme akışını inceleme notlarına yaz
-- [ ] `h2hfitness-release-aab-1.0.0-3` artifact'ını indir ve Play Console **Internal testing**'e yükle: https://github.com/flee2727/gym-app/actions/runs/51151941616/artifacts/17587351352
+- [ ] `h2hfitness-release-aab-1.0.0-4` artifact'ını indir ve Play Console **Internal testing**'e yükle
 
 ### B. iOS İmzalama ve TestFlight
 
