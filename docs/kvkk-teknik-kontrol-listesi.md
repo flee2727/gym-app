@@ -87,10 +87,14 @@ Hukuk incelemesi ve kurum onayı olmadan canlıya alınmamalıdır.
 
 ## 5. Veri silme ve rıza geri çekme
 
-- Üye `request_my_account_deletion` ile talep açar; talep
+- Üye `request_my_account_deletion` ile inceleme talebi açabilir; talep
   `account_deletion_requests` tablosunda izlenir.
-- Owner işleme RPC'si talebi sonuçlandırır; ilişkili kayıtlar cascade veya
-  anonimleştirme ile kaldırılır.
+- Üye ayrıca `delete_my_member_account` ile hesabını uygulama içinden kalıcı
+  olarak silebilir. RPC yalnızca `member` rolüne açıktır; üyelik ve yoklama
+  kayıtlarını açıkça siler, ardından `auth.users` kaydını silerek profile ve
+  üyeye bağlı tüm cascade kayıtları kaldırır. İşlem `audit_log`'a kimlik
+  içermeyen bir `self_delete_account` kaydı bırakır.
+- Owner işleme RPC'si inceleme talebini sonuçlandırır.
 - Sağlık rızası geri çekildiğinde yeni bir `consents` satırı (`accepted=false`)
   yazılır; `has_current_health_consent` en güncel kararı okur.
 - AI izni geri çekildiğinde `ai_transfer_permissions.accepted=false` olur ve
@@ -100,7 +104,8 @@ Hukuk incelemesi ve kurum onayı olmadan canlıya alınmamalıdır.
 
 ## 6. Hukuk incelemesi kontrol listesi
 
-- [ ] Aydınlatma metni canlı URL'de ve uygulama içinde erişilebilir.
+- [x] Aydınlatma metni canlı URL'de ve uygulama içinde erişilebilir.
+- [x] Kullanım koşulları ve hesap silme sayfası canlı URL'de; giriş/kayıt ve profil ekranlarından erişilebilir.
 - [ ] Sağlık verisi için açık rıza metni ve geri çekme yolu onaylandı.
 - [ ] AI yurt dışı aktarımı için ayrı açık rıza ve sağlayıcı bilgisi onaylandı.
 - [ ] Küçükler için veli doğrulama ve rıza akışı onaylandı.

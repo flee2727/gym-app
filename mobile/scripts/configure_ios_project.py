@@ -41,8 +41,9 @@ if not has_scheme:
     })
 
 query_schemes = data.setdefault("LSApplicationQueriesSchemes", [])
-if "tel" not in query_schemes:
-    query_schemes.append("tel")
+for scheme in ("tel", "mailto"):
+    if scheme not in query_schemes:
+        query_schemes.append(scheme)
 
 data["NSHealthShareUsageDescription"] = (
     "Seçtiğin adım, mesafe, nabız, uyku ve egzersiz özetlerini uygulama içinde "

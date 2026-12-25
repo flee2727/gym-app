@@ -80,6 +80,21 @@ def patch_manifest(manifest: Path) -> None:
             content = content.replace(
                 "<application", "<queries>\n" + package_query + "\n</queries>\n    <application", 1
             )
+    query_intents = """
+    <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="https" />
+    </intent>
+    <intent>
+        <action android:name="android.intent.action.DIAL" />
+        <data android:scheme="tel" />
+    </intent>
+    <intent>
+        <action android:name="android.intent.action.SENDTO" />
+        <data android:scheme="mailto" />
+    </intent>"""
+    if "android.intent.action.SENDTO" not in content:
+        content = content.replace("</queries>", query_intents + "\n</queries>", 1)
     permissions = [
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.POST_NOTIFICATIONS",

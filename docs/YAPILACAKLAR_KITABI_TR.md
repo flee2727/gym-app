@@ -1,6 +1,6 @@
 # H2H FITNESS — Güncel Yayın Kontrol Listesi
 
-Son güncelleme: 22.12.2026
+Son güncelleme: 25.12.2026
 Branch: `main`
 Son yayın AAB: `1.0.0+3` (GitHub Actions run `51151941616`)
 Pubspec: `1.0.0+3`; release workflow `build_number=3` ile AAB üretti.
@@ -24,6 +24,8 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 - [x] Kuvvet ligi ekranındaki dambıl fotoğraflı banner kaldırıldı; özellik ve metin korundu (PR #34)
 - [x] İmzalı Android AAB `1.0.0+3` üretildi ve imzası doğrulandı (run `51151941616`)
 - [x] Onboarding sağlık rızası doğrulanmış yetişkin kapısına bağlandı; reşit olmayan/doğrulanmamış üye sağlık rızası olmadan onboarding'i tamamlayabiliyor (PR #30)
+- [x] Gizlilik politikası, kullanım koşulları ve hesap silme sayfaları GitHub Pages'te yayında; giriş/kayıt ve profil ekranlarından erişilebilir
+- [x] Üye hesabını uygulama içinden kalıcı silen `delete_my_member_account` RPC'si ve negatif yetki testi eklendi (canlı DB'ye uygulanmadı)
 - [x] Supabase Auth redirect listesinde `h2hfitness://login-callback/` doğrulandı
 - [x] Eski taslak PR zinciri (#1, #2, #4, #5, #7, #8, #9) ve Issue #10 kapatıldı
 - [x] `admin-web` için Cloudflare Pages deploy workflow'u eklendi (PR #31)
@@ -39,7 +41,9 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 - [ ] İşletmeye özel KVKK aydınlatma metnini ve üyelik sözleşmesini sürüm numarasıyla **Salon Ayarları**'na gir
 - [ ] Hukukçu onayı al (açık rıza, saklama/imha, VERBİS, başvuru ve 72 saat ihlal bildirimi süreci)
 - [ ] Supabase, Firebase/Google, Groq ve e-posta sağlayıcısı veri işleyen sözleşmelerini tamamla; **`AI_TRANSFER_APPROVED`** yalnızca hukuk onayı sonrası açılmalı
-- [ ] Canlı gizlilik politikası URL'sini yayınla
+- [x] Canlı gizlilik politikası URL'sini yayınla: https://flee2727.github.io/gym-app/privacy-policy.html
+- [x] Kullanım koşulları: https://flee2727.github.io/gym-app/terms-of-service.html
+- [x] Hesap silme sayfası: https://flee2727.github.io/gym-app/account-deletion.html
 - [ ] Play Console ve App Store Connect uygulama kayıtlarını, ekran görüntülerini, açıklamaları ve veri güvenliği formlarını doldur
 - [ ] Mağaza incelemesi için örnek verili demo üye hesabı hazırla ve hesap silme akışını inceleme notlarına yaz
 - [ ] `h2hfitness-release-aab-1.0.0-3` artifact'ını indir ve Play Console **Internal testing**'e yükle: https://github.com/flee2727/gym-app/actions/runs/51151941616/artifacts/17587351352
@@ -57,6 +61,7 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 - [x] Supabase Dashboard → Authentication → URL Configuration → Redirect URLs içinde `h2hfitness://login-callback/` adresini doğrula
 - [x] Supabase `Site URL` değeri `https://flee2727.github.io/gym-app/` olarak güncellendi; `h2hfitness://login-callback/`, GitHub Pages URL'si ve yerel geliştirme için `http://localhost:3000/**` allow list'te
 - [ ] İmzalı APK/AAB ve TestFlight build'i ile fiziksel telefonda tüm rol akışlarını test et
+- [ ] `20261225120000_member_self_deletion.sql` migration'ını inceleyip canlıya uygula; uygulamadan hesap silmeyi gerçek cihazda doğrula
 - [ ] Gerçek cihazda FCM/APNs push teslimatını, deep link yönlendirmesini ve Health Connect / Apple HealthKit izinlerini doğrula
 
 ### D. Ürün Kararları ve Depo Temizliği

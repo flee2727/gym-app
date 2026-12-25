@@ -47,6 +47,7 @@ jobs:
         run: |
           eval "$(supabase status -o env)"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/account_self_deletion_test.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/strength_league_privacy_test.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/pt_assignment_privacy_test.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/push_delivery_security_test.sql

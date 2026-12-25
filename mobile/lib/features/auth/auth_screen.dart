@@ -29,14 +29,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     super.dispose();
   }
 
-  Future<void> _openPrivacyPolicy() async {
+  Future<void> _openLegal(String url, String label) async {
     try {
-      final launched = await launchUrl(Uri.parse(privacyPolicyUrl), mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (!launched && mounted) {
-        setState(() => _error = 'Gizlilik politikası açılamadı.');
+        setState(() => _error = '$label açılamadı.');
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Gizlilik politikası açılamadı.');
+      if (mounted) setState(() => _error = '$label açılamadı.');
     }
   }
 
@@ -329,13 +329,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: _openPrivacyPolicy,
-                          icon: const Icon(Icons.policy_outlined, size: 16),
-                          label: const Text('Gizlilik Politikası', style: TextStyle(fontSize: 12)),
-                        ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 4,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => _openLegal(privacyPolicyUrl, 'Gizlilik politikası'),
+                            icon: const Icon(Icons.policy_outlined, size: 16),
+                            label: const Text('Gizlilik Politikası', style: TextStyle(fontSize: 12)),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => _openLegal(termsOfServiceUrl, 'Kullanım koşulları'),
+                            icon: const Icon(Icons.description_outlined, size: 16),
+                            label: const Text('Kullanım Koşulları', style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       const Text(
