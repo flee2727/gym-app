@@ -23,6 +23,39 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate public legal pages
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          pages = ['privacy-policy.html', 'terms-of-service.html', 'account-deletion.html']
+          forbidden = ['Taslak sürüm', 'yayına almadan', 'tamamlanmalıdır', '[e-posta adresi]', '[İşletme']
+
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'a':
+                      href = dict(attrs).get('href', '')
+                      if href.endswith('.html'):
+                          self.links.append(href)
+
+          for name in pages:
+              text = (Path('admin-web') / name).read_text()
+              for phrase in forbidden:
+                  if phrase in text:
+                      raise SystemExit(f'{name}: unfinished legal text: {phrase}')
+              parser = Links()
+              parser.feed(text)
+              for href in parser.links:
+                  if not (Path('admin-web') / href).exists():
+                      raise SystemExit(f'{name}: broken legal link: {href}')
+          print('Public legal pages are publishable.')
+          PY
+
       - name: Publish admin-web to gh-pages
         env:
           GITHUB_TOKEN: ${{ github.token }}

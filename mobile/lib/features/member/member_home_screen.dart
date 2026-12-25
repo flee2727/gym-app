@@ -456,6 +456,12 @@ class _NotificationPermissionCardState
     try {
       await FirebaseStartup.requestNotificationPermission();
       await PushDeviceService.instance.sync();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Bildirim izni alınamadı. Daha sonra bildirim ayarlarından tekrar deneyebilirsin.'),
+        ));
+      }
     } finally {
       if (mounted) {
         setState(() {
