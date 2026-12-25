@@ -17,7 +17,7 @@ YAPAY ZEKÂ (AI) DESTEKLİ ÖZELLİKLER VE YURT DIŞINA VERİ AKTARIMI
 - Spor eğitim asistanı: Yazdığınız soru ile son antrenman kayıtlarınız ve aktif antrenman programınız (doğrulanmış yaş/veli incelemesi ve aktif PT ataması bulunan üyeler için).
 - Sağlık formu yanıtlarınız, kimlik belgeleriniz ve iletişim bilgileriniz yapay zekâ sağlayıcısına gönderilmez.
 
-Bu aktarım, 6698 sayılı KVKK'nın 9. maddesi kapsamında yürütülen ayrı izin/hukuki aktarım mekanizmasına dayanır. AI veri aktarım izni vermemeniz temel salon üyeliğinizden ve diğer standart hizmetlerden yararlanmanızı engellemez. Verdiğiniz izni dilediğiniz zaman uygulama içindeki gizlilik ayarlarından veya [e-posta adresi] adresine başvurarak geleceğe etkili şekilde geri çekebilirsiniz.
+Bu aktarım, 6698 sayılı KVKK'nın 9. maddesi kapsamında yürütülen ayrı izin/hukuki aktarım mekanizmasına dayanır. AI veri aktarım izni vermemeniz temel salon üyeliğinizden ve diğer standart hizmetlerden yararlanmanızı engellemez. Verdiğiniz izni dilediğiniz zaman uygulama içindeki gizlilik ayarlarından veya h2hfitness.destek@gmail.com adresine başvurarak geleceğe etkili şekilde geri çekebilirsiniz.
 
 Yapay zekâ tarafından üretilen besin değerleri ve spor bilgilendirmeleri yalnızca yaklaşık tahmin ve genel bilgilendirme amaçlıdır; tıbbi teşhis, tedavi veya kişisel diyet reçetesi yerine geçmez.
 ```
@@ -25,7 +25,7 @@ Yapay zekâ tarafından üretilen besin değerleri ve spor bilgilendirmeleri yal
 ---
 
 ## Canlıya almadan önce kontrol listesi
-1. `[İşletme Ticaret Unvanı]` ve `[e-posta adresi]` alanlarını doldurun.
+1. `[İşletme Ticaret Unvanı]` ve `h2hfitness.destek@gmail.com` alanlarını doldurun.
 2. Metni bir hukukçuya inceletip KVKK md. 9 yurt dışı aktarım dayanağını (ör. standart sözleşme / açık rıza) onaylatın.
 3. Yönetim panelinde **Salon ayarları → KVKK aydınlatma metni** bölümüne ekleyip **KVKK metin sürümü** numarasını artırın ve kaydedin.
 4. `AI_TRANSFER_APPROVED=true` ayarını yalnızca bu metin ve hukuki süreç tamamlandıktan sonra aktif tutun.
