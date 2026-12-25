@@ -236,6 +236,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                                 validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null,
                               ),
+                              if (!_register) ...[
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Giriş yaparak Kullanım Koşulları ve Gizlilik Politikası’nı kabul etmiş olursun.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 10.5, color: AppTheme.muted, height: 1.35),
+                                ),
+                              ],
                               if (_register) ...[
                                 const SizedBox(height: 8),
                                 CheckboxListTile(

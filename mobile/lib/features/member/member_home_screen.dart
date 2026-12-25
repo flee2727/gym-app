@@ -1,21 +1,24 @@
-import 'member_attendance_action.dart';
-import 'member_profile_insights.dart';
-import '../community/community_hub_screen.dart';
-import 'member_sport_features_screen.dart';
-import 'pt_messaging_screen.dart';
-import 'member_exercise_log_screen.dart';
-import 'member_pricing_screen.dart';
-import 'member_strength_league_screen.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/firebase_startup.dart';
+import '../../core/services/push_device_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_providers.dart';
+import '../community/community_hub_screen.dart';
+import 'member_attendance_action.dart';
 import 'member_calendar_screen.dart';
 import 'member_dashboard_provider.dart';
-import 'member_nutrition_screen.dart';
+import 'member_exercise_log_screen.dart';
 import 'member_notifications_screen.dart';
+import 'member_nutrition_screen.dart';
+import 'member_pricing_screen.dart';
+import 'member_profile_insights.dart';
+import 'member_sport_features_screen.dart';
+import 'member_strength_league_screen.dart';
 import 'member_workout_screen.dart';
+import 'pt_messaging_screen.dart';
 
 class MemberHomeScreen extends ConsumerWidget {
   const MemberHomeScreen({super.key, this.attendance});
@@ -95,6 +98,7 @@ class MemberHomeScreen extends ConsumerWidget {
                 style: TextStyle(color: AppTheme.muted, fontSize: 13),
               ),
               const SizedBox(height: 20),
+              const _NotificationPermissionCard(),
               _MembershipCard(data: data),
               const SizedBox(height: 12),
               if (data.error != null) ...[
@@ -412,4 +416,93 @@ class _InlineError extends StatelessWidget {
     ),
     child: Text(message, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 11)),
   );
+}
+
+class _NotificationPermissionCard extends StatefulWidget {
+  const _NotificationPermissionCard();
+
+  @override
+  State<_NotificationPermissionCard> createState() =>
+      _NotificationPermissionCardState();
+}
+
+class _NotificationPermissionCardState
+    extends State<_NotificationPermissionCard> {
+  bool _visible = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    if (!FirebaseStartup.isReady) return;
+    try {
+      final settings =
+          await FirebaseMessaging.instance.getNotificationSettings();
+      if (mounted) {
+        setState(() => _visible =
+            settings.authorizationStatus == AuthorizationStatus.notDetermined);
+      }
+    } catch (_) {
+      // The in-app inbox remains available without push permission.
+    }
+  }
+
+  Future<void> _enable() async {
+    setState(() => _busy = true);
+    try {
+      await FirebaseStartup.requestNotificationPermission();
+      await PushDeviceService.instance.sync();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _visible = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.notifications_active_outlined, color: AppTheme.lime),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bildirimleri aç',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+                  SizedBox(height: 4),
+                  Text(
+                    'Ders ve randevu hatırlatmaları, üyelik süresi ve salon duyuruları için bildirim izni isteyebilirsin. İzin isteğe bağlıdır.',
+                    style: TextStyle(color: AppTheme.muted, fontSize: 11.5, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: _busy ? null : _enable,
+              child: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('İzin ver'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
