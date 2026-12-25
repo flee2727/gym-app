@@ -22,37 +22,37 @@ values ('00000000-0000-4000-8600-000000000001');
 
 do $$
 declare
-  member_id uuid := '00000000-0000-4000-8600-000000000001';
+  deleted_member_id uuid := '00000000-0000-4000-8600-000000000001';
   owner_id uuid := '00000000-0000-4000-8600-000000000002';
 begin
   if has_function_privilege('anon', 'public.delete_my_member_account()', 'EXECUTE') then
     raise exception 'anonymous execution is allowed';
   end if;
 
-  perform set_config('request.jwt.claim.sub', member_id::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', member_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', deleted_member_id::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', deleted_member_id, 'role', 'authenticated')::text, true);
   set local role authenticated;
   perform public.delete_my_member_account();
   reset role;
 
-  if exists (select 1 from auth.users where id = member_id) then
+  if exists (select 1 from auth.users where id = deleted_member_id) then
     raise exception 'auth user still exists after self-deletion';
   end if;
-  if exists (select 1 from public.profiles where id = member_id) then
+  if exists (select 1 from public.profiles where id = deleted_member_id) then
     raise exception 'profile still exists after self-deletion';
   end if;
-  if exists (select 1 from public.memberships where member_id = member_id) then
+  if exists (select 1 from public.memberships where member_id = deleted_member_id) then
     raise exception 'membership still exists after self-deletion';
   end if;
-  if exists (select 1 from public.checkins where member_id = member_id) then
+  if exists (select 1 from public.checkins where member_id = deleted_member_id) then
     raise exception 'check-in still exists after self-deletion';
   end if;
-  if exists (select 1 from public.account_deletion_requests where user_id = member_id) then
+  if exists (select 1 from public.account_deletion_requests where user_id = deleted_member_id) then
     raise exception 'deletion request still exists after self-deletion';
   end if;
   if not exists (
     select 1 from public.audit_log
-    where action = 'self_delete_account' and resource_id = member_id
+    where action = 'self_delete_account' and resource_id = deleted_member_id
   ) then
     raise exception 'self-deletion audit record is missing';
   end if;
