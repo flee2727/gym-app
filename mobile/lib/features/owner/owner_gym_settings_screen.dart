@@ -17,14 +17,14 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
   final _kvkkNotice = TextEditingController();
   final _kvkkVersion = TextEditingController(text: 'v1');
   final _contractText = TextEditingController();
-  final _contractVersion = TextEditingController(text: 'draft-v1');
+  final _contractVersion = TextEditingController(text: 'v1');
   bool _loading = true;
   bool _saving = false;
   String? _rowId;
   String _originalKvkkNotice = '';
   String _originalKvkkVersion = 'v1';
   String _originalContractText = '';
-  String _originalContractVersion = 'draft-v1';
+  String _originalContractVersion = 'v1';
 
   @override
   void initState() { super.initState(); _load(); }
@@ -52,24 +52,24 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         _kvkkNotice.text = row['kvkk_notice'] as String? ?? '';
         _kvkkVersion.text = row['kvkk_notice_version'] as String? ?? 'v1';
         _contractText.text = row['membership_contract_text'] as String? ?? '';
-        _contractVersion.text = row['membership_contract_version'] as String? ?? 'draft-v1';
+        _contractVersion.text = row['membership_contract_version'] as String? ?? 'v1';
         _originalKvkkNotice = _kvkkNotice.text;
         _originalKvkkVersion = _kvkkVersion.text;
         _originalContractText = _contractText.text;
         _originalContractVersion = _contractVersion.text;
       } else {
-        _name.text = 'Gym App';
+        _name.text = 'H2HFITNESS';
         _phone.clear();
         _capacity.text = '100';
         _freezeDays.text = '30';
         _kvkkNotice.clear();
         _kvkkVersion.text = 'v1';
         _contractText.clear();
-        _contractVersion.text = 'draft-v1';
+        _contractVersion.text = 'v1';
         _originalKvkkNotice = '';
         _originalKvkkVersion = 'v1';
         _originalContractText = '';
-        _originalContractVersion = 'draft-v1';
+        _originalContractVersion = 'v1';
       }
     } catch (_) {
       if (mounted) _message('Salon ayarları yüklenemedi. Gerekli migration durumunu kontrol edin.');
@@ -129,7 +129,7 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
         'kvkk_notice': notice.isEmpty ? null : notice,
         'kvkk_notice_version': noticeVersion.isEmpty ? 'v1' : noticeVersion,
         'membership_contract_text': contractText.isEmpty ? null : contractText,
-        'membership_contract_version': contractVersion.isEmpty ? 'draft-v1' : contractVersion,
+        'membership_contract_version': contractVersion.isEmpty ? 'v1' : contractVersion,
       };
       if (_rowId == null) {
         final row = await _client.from('gym_settings').insert(values).select('id').single();
@@ -140,7 +140,7 @@ class _OwnerGymSettingsScreenState extends State<OwnerGymSettingsScreen> {
       _originalKvkkNotice = notice;
       _originalKvkkVersion = noticeVersion.isEmpty ? 'v1' : noticeVersion;
       _originalContractText = contractText;
-      _originalContractVersion = contractVersion.isEmpty ? 'draft-v1' : contractVersion;
+      _originalContractVersion = contractVersion.isEmpty ? 'v1' : contractVersion;
       if (mounted) _message('Salon ayarları kaydedildi.');
     } catch (_) {
       if (mounted) _message('Ayarlar kaydedilemedi. Salon sahibi yetkisini ve migration durumunu kontrol edin.');
