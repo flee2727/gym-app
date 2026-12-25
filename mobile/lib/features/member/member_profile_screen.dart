@@ -40,9 +40,19 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     ));
     if(confirmed!=true||!mounted)return;
     setState(()=>_deletingAccount=true);
+    final client=Supabase.instance.client;
     try {
-      await Supabase.instance.client.rpc('delete_my_member_account');
-      try { await Supabase.instance.client.auth.signOut(); } catch (_) {}
+      try {
+        await client.rpc('delete_my_member_account');
+      } on PostgrestException catch (error) {
+        // The RPC ships with a forward-only migration; until it is applied,
+        // keep the reviewed request path available instead of failing the user.
+        if (error.code != 'PGRST202' && !error.message.contains('delete_my_member_account')) rethrow;
+        await client.rpc('request_my_account_deletion');
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Hesap silme talebin incelemeye alındı. İşletme en kısa sürede dönüş yapacak.')));
+        return;
+      }
+      try { await client.auth.signOut(); } catch (_) {}
     } catch (_) {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Hesap silinemedi. Destek ekibine başvur.')));
     } finally {if(mounted)setState(()=>_deletingAccount=false);}
