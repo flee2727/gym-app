@@ -31,7 +31,22 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     _gym=client.from('gym_settings').select('gym_name,contact_phone').order('created_at').limit(1).maybeSingle().then((row)=>row==null?null:Map<String,dynamic>.from(row));
     _announcements=client.from('announcements').select('title,body,published_at').eq('published',true).order('published_at',ascending:false).limit(10).then((rows)=>List<Map<String,dynamic>>.from(rows));
   }
-  bool _withdrawing=false;
+  bool _withdrawing=false, _deletingAccount=false;
+  Future<void> _deleteAccountPermanently() async {
+    final confirmed=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Hesabımı kalıcı olarak sil'),
+      content:const Text('Hesabın, oturumların ve sana bağlı üyelik, yoklama, sağlık/ölçüm, antrenman, beslenme, bildirim ve topluluk verileri silinir. Bu işlem geri alınamaz. Devam etmek istiyor musun?'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Kalıcı olarak sil'))],
+    ));
+    if(confirmed!=true||!mounted)return;
+    setState(()=>_deletingAccount=true);
+    try {
+      await Supabase.instance.client.rpc('delete_my_member_account');
+      try { await Supabase.instance.client.auth.signOut(); } catch (_) {}
+    } catch (_) {
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Hesap silinemedi. Destek ekibine başvur.')));
+    } finally {if(mounted)setState(()=>_deletingAccount=false);}
+  }
   Future<void> _withdrawHealthConsent() async {
     final confirmed=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Sağlık verisi açık rızasını geri çek'),
@@ -109,16 +124,20 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Telefon araması başlatılamadı.')));
     }
   }
-  Future<void> _openPrivacyPolicy() async {
+  Future<void> _openUrl(String url, String label) async {
     try {
-      final launched = await launchUrl(Uri.parse(privacyPolicyUrl), mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gizlilik politikası açılamadı.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label açılamadı.')));
       }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gizlilik politikası açılamadı.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label açılamadı.')));
     }
   }
+  Future<void> _contactSupport() => _openUrl(
+        Uri(scheme: 'mailto', path: supportEmail, queryParameters: {'subject': 'H2HFITNESS destek'}).toString(),
+        'Destek e-postası',
+      );
   Future<void> _save() async{
     setState(()=>_saving=true);
     try{await Supabase.instance.client.from('profiles').update({'full_name':_name.text.trim(),'phone':_phone.text.trim()}).eq('id',_uid);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profil güncellendi.')));}
@@ -155,7 +174,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     ])),
     ListTile(leading:const Icon(Icons.privacy_tip_outlined),title:const Text('AI veri aktarım izni'),subtitle:const Text('İzin durumunu görüntüle veya geri çek'),onTap:_aiPrivacy),
     ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('Yaş ve veli doğrulaması'),onTap:_ageStatus),
-    ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Hesap silme talebi'),onTap:_requestDeletion),
+    ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Hesap silme talebi (inceleme)'),subtitle:const Text('Hemen silmek istemiyorsan işletmeye ilet'),onTap:_requestDeletion),
     for (final (title, icon, screen) in const [
       ('Ölçüm geçmişi', Icons.monitor_weight_outlined, MemberMeasurementsTab()),
       ('Sağlık özeti', Icons.health_and_safety_outlined, MemberHealthSummaryTab()),
@@ -206,9 +225,18 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
     OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
     const Divider(height:32),const Text('Gizlilik ve açık rıza'),
-    ListTile(leading:const Icon(Icons.policy_outlined),title:const Text('Gizlilik politikası'),subtitle:const Text('Açık web sayfasında görüntüle'),onTap:_openPrivacyPolicy),
+    ListTile(leading:const Icon(Icons.policy_outlined),title:const Text('Gizlilik politikası'),subtitle:const Text('Açık web sayfasında görüntüle'),onTap:()=>_openUrl(privacyPolicyUrl,'Gizlilik politikası')),
+    ListTile(leading:const Icon(Icons.description_outlined),title:const Text('Kullanım koşulları'),subtitle:const Text('Üyelik ve hizmet koşulları'),onTap:()=>_openUrl(termsOfServiceUrl,'Kullanım koşulları')),
+    ListTile(leading:const Icon(Icons.delete_forever_outlined),title:const Text('Hesap silme hakkı'),subtitle:const Text('Uygulama içi ve web silme kanalları'),onTap:()=>_openUrl(accountDeletionUrl,'Hesap silme sayfası')),
+    ListTile(leading:const Icon(Icons.support_agent_outlined),title:const Text('Destek ve geri bildirim'),subtitle:Text(supportEmail),onTap:_contactSupport),
     OutlinedButton.icon(onPressed:_withdrawing?null:_withdrawHealthConsent,icon:const Icon(Icons.privacy_tip_outlined),label:Text(_withdrawing?'İşleniyor…':'Sağlık verisi rızamı geri çek')),
     OutlinedButton.icon(onPressed:_withdrawing?null:_eraseHealthData,icon:const Icon(Icons.delete_outline),label:const Text('Sağlık kayıtlarımı sil')),
+    OutlinedButton.icon(
+      onPressed:_deletingAccount?null:_deleteAccountPermanently,
+      icon:_deletingAccount?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.delete_forever_outlined),
+      label:Text(_deletingAccount?'Hesap siliniyor…':'Hesabımı kalıcı olarak sil'),
+      style:OutlinedButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.error),
+    ),
     const Divider(height:32),Text('Duyurular',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<List<Map<String,dynamic>>>(future:_announcements,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();final rows=s.data??[];if(rows.isEmpty)return const ListTile(title:Text('Henüz duyuru yok.'));return Column(children:rows.map((a)=>Card(child:ListTile(leading:const Icon(Icons.campaign),title:Text(a['title'] as String),subtitle:Text(a['body'] as String)))).toList());}),
   ]));

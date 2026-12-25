@@ -70,7 +70,8 @@ void main() {
             pushStarted = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               unawaited(() async {
-                await FirebaseStartup.requestNotificationPermission();
+                // Ask only from the notification settings screen so the user
+                // sees why the permission is needed before the OS prompt.
                 if (AppConfig.isConfigured) {
                   PushDeviceService.instance.start(Supabase.instance.client);
                   PushNavigation.start(Supabase.instance.client);

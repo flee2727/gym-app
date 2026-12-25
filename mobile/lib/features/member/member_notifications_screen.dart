@@ -86,12 +86,12 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
     if (!mounted) return;
     await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('Bildirim izinleri'),
-      content: Text('İzin: ${settings.authorizationStatus.name}\nSes: ${settings.sound.name}\nSes ve titreşimi telefonun Ayarlar > Bildirimler bölümünden yönetebilirsin.'),
+      content: Text('Bildirimler; ders ve randevu hatırlatmaları, üyelik süresi ve salon duyuruları için kullanılır. İzin vermek zorunlu değildir; vermezsen uygulama içi bildirim kutusunu kullanmaya devam edebilirsin.\n\nİzin: ${settings.authorizationStatus.name}\nSes: ${settings.sound.name}\nSes ve titreşimi telefonun Ayarlar > Bildirimler bölümünden yönetebilirsin.'),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Kapat')), TextButton(onPressed: () async {
         Navigator.pop(dialogContext);
         await FirebaseStartup.requestNotificationPermission();
         await PushDeviceService.instance.sync();
-      }, child: const Text('İzin iste'))],
+      }, child: const Text('Bildirimleri aç'))],
     ));
   }
 
