@@ -151,6 +151,7 @@ Deno.serve(async (request) => {
   if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
   if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
 
+  let providerStage = "request";
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
@@ -177,12 +178,32 @@ Deno.serve(async (request) => {
         ],
       }),
     });
-    if (!response.ok) return reply({ error: "AI provider request failed" }, 502);
+    providerStage = "decode";
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const upstreamCode = payload?.error?.code;
+      const acceptedCodes = [
+        "invalid_api_key", "model_not_found", "model_decommissioned",
+        "rate_limit_exceeded", "context_length_exceeded", "insufficient_quota",
+      ];
+      const code = acceptedCodes.includes(upstreamCode) ? upstreamCode : "unknown";
+      console.warn(`owner-assistant Groq rejected: HTTP ${response.status}, code ${code}`);
+      return reply({ error: "AI provider request failed" }, 502);
+    }
     const payload = await response.json();
-    const answer = String(payload.choices?.[0]?.message?.content ?? "").trim();
-    if (!answer) return reply({ error: "Empty AI response" }, 502);
+    const choice = payload?.choices?.[0];
+    const answer = typeof choice?.message?.content === "string"
+      ? choice.message.content.trim()
+      : "";
+    if (!answer) {
+      const reason = ["length", "content_filter", "stop", "tool_calls"].includes(choice?.finish_reason)
+        ? choice.finish_reason : "unknown";
+      console.warn(`owner-assistant Groq empty answer: finish_reason ${reason}`);
+      return reply({ error: "Empty AI response" }, 502);
+    }
     return reply({ answer, disclaimer: "Yapay zekâ yalnızca operasyon verilerini özetler; değişiklikleri yönetim ekranından sen onaylamalısın." });
   } catch {
+    console.warn(`owner-assistant Groq failed while processing stage: ${providerStage}`);
     return reply({ error: "Assistant request failed" }, 502);
   }
 });
