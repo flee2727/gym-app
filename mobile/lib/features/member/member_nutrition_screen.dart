@@ -80,6 +80,12 @@ class _MemberNutritionScreenState extends State<MemberNutritionScreen> {
   }
 
   void _saveError(Object error) {
+    if (error is PostgrestException && (error.code == 'PGRST202' || error.code == '42883')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Canlı beslenme kurulumu eksik. Salon yöneticisine bildir.')),
+      );
+      return;
+    }
     final denied = error is PostgrestException && error.code == '42501';
     if (denied) setState(_refresh);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(

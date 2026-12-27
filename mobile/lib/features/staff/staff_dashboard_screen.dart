@@ -1,7 +1,6 @@
+import 'pt_student_detail_screen.dart';
 import '../owner/owner_staff_calendar_screen.dart';
 import '../member/pt_messaging_screen.dart';
-import 'weekly_service_plan_screen.dart';
-import 'member_shared_activity_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
@@ -10,7 +9,6 @@ import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
 import 'dietitian_plan_history_screen.dart';
-import 'pt_member_progress_screen.dart';
 import 'staff_availability_manage_screen.dart';
 import '../auth/auth_repository.dart';
 import '../member/member_notifications_screen.dart';
@@ -193,7 +191,12 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => _studentDetails(context, student),
+              builder: (_) => _isPt
+                  ? PtStudentDetailScreen(
+                      memberId: student['id'] as String,
+                      memberName: student['full_name'] as String? ?? 'Danışan',
+                    )
+                  : _studentDetails(context, student),
             )),
           ))),
         ]);
@@ -206,20 +209,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       Mix4PageHeader(eyebrow: 'DANIŞAN', title: student['full_name'] as String? ?? 'Üye',
         subtitle: 'Programları, gelişimi ve paylaşılan aktiviteleri yönet.'),
 
-                if (_isPt) ListTile(
-                  leading: const Icon(Icons.edit_note),
-                  title: const Text('Kişiye özel program oluştur'),
-                  onTap: () async {
-                    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
-                      builder: (_) => PtProgramEditorScreen(
-                        memberId: student['id'] as String,
-                        memberName: student['full_name'] as String? ?? 'Danışan',
-                      ),
-                    ));
-                    if (changed == true && mounted) setState(() {});
-                  },
-                ),
-                if (!_isPt) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Align(
@@ -278,93 +267,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                       )).toList());
                     },
                   ),
-                ] else
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: Supabase.instance.client.from('workout_programs')
-                      .select('id,name,active,created_at')
-                      .eq('member_id', student['id'])
-                      .order('created_at', ascending: false),
-                    builder: (context, programs) {
-                      if (programs.connectionState != ConnectionState.done) return const Padding(
-                        padding: EdgeInsets.all(16), child: CircularProgressIndicator());
-                      final rows = programs.data ?? [];
-                      if (rows.isEmpty) return const ListTile(title: Text('Henüz program oluşturulmamış.'));
-                      return Column(children: rows.map((p) => ListTile(
-                        leading: const Icon(Icons.fitness_center),
-                        title: Text(p['name'] as String),
-                        subtitle: Text((p['active'] == true) ? 'Aktif program' : 'Pasif program'),
-                      )).toList());
-                    },
-                  ),
-                if (_isPt) Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilledButton.icon(
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => PtMemberProgressScreen(
-                          memberId: student['id'] as String,
-                          memberName: student['full_name'] as String? ?? 'Üye',
-                        ),
-                      )),
-                      icon: const Icon(Icons.insights),
-                      label: const Text('Gelişim ve ölçüm takibi'),
-                    ),
-                  ),
-                ),
-                if (_isPt) ...[
-                      ListTile(
-                        leading: const Icon(Icons.calendar_view_week),
-                        title: const Text('Haftalık hizmet planı'),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => WeeklyServicePlanScreen(
-                            memberId: student['id'] as String,
-                            memberName: student['full_name'] as String? ?? 'Üye',
-                            canEdit: true,
-                          ),
-                        )),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.directions_walk),
-                        title: const Text('Paylaşılan aktivite'),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => MemberSharedActivityScreen(
-                            memberId: student['id'] as String,
-                            memberName: student['full_name'] as String? ?? 'Üye',
-                          ),
-                        )),
-                      ),
-                ],
-                if (_isPt) FutureBuilder<List<Map<String, dynamic>>>(
-                  future: Supabase.instance.client.from('workout_logs')
-                    .select('performed_at,set_number,reps,weight,exercises(name)')
-                    .eq('member_id', student['id'])
-                    .order('performed_at', ascending: false)
-                    .limit(15)
-                    .then((rows) => List<Map<String, dynamic>>.from(rows)),
-                  builder: (context, logs) {
-                    if (logs.connectionState != ConnectionState.done) return const Padding(
-                      padding: EdgeInsets.all(12), child: LinearProgressIndicator());
-                    if (logs.hasError) return const ListTile(title: Text('Antrenman geçmişi yüklenemedi.'));
-                    final entries = logs.data ?? [];
-                    if (entries.isEmpty) return const ListTile(title: Text('Henüz antrenman kaydı yok.'));
-                    return Column(children: [
-                      const ListTile(leading: Icon(Icons.insights), title: Text('Son antrenman kayıtları')),
-                      ...entries.map((entry) {
-                        final exercise = entry['exercises'] as Map? ?? {};
-                        final date = DateTime.tryParse(entry['performed_at'] as String? ?? '')?.toLocal();
-                        final stamp = date == null ? '' : '${date.day}.${date.month} • ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-                        return ListTile(
-                          dense: true,
-                          title: Text(exercise['name'] as String? ?? 'Egzersiz'),
-                          subtitle: Text('${entry['reps']} tekrar • ${entry['weight']} kg • Set ${entry['set_number']}'),
-                          trailing: Text(stamp),
-                        );
-                      }),
-                    ]);
-                  },
-                ),
-                if (!_isPt) FutureBuilder<List<Map<String, dynamic>>>(
+                FutureBuilder<List<Map<String, dynamic>>>(
                   future: Supabase.instance.client.from('water_logs')
                     .select('amount_ml,logged_at')
                     .eq('member_id', student['id'])

@@ -41,7 +41,16 @@ begin
     raise exception 'Retry duplicated the message';
   end if;
 
+  perform public.accept_member_nutrition_consent();
+  insert into public.meals(member_id, meal_type, description) values (member, 'lunch', 'Takip testi');
+  insert into public.water_logs(member_id, amount_ml) values (member, 250);
+
   perform set_config('request.jwt.claim.sub', trainer::text, true);
+  if not exists (select 1 from public.meals where member_id = member and description = 'Takip testi')
+     or not exists (select 1 from public.water_logs where member_id = member and amount_ml = 250) then
+    raise exception 'Assigned trainer cannot read consented nutrition records';
+  end if;
+
   if not exists (select 1 from public.read_private_pt_phones(array[trainer]) where phone = '+90 555 000 0000') then
     raise exception 'Trainer cannot read their private phone';
   end if;
@@ -71,6 +80,11 @@ begin
   end if;
 
   perform set_config('request.jwt.claim.sub', stranger::text, true);
+  if exists (select 1 from public.meals where member_id = member)
+     or exists (select 1 from public.water_logs where member_id = member) then
+    raise exception 'Unrelated member can view nutrition records';
+  end if;
+
   begin
     perform public.send_pt_chat_once(trainer, stranger, 'Merhaba', repeat('b', 32));
     raise exception 'Unassigned member sent a message';

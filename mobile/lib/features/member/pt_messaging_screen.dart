@@ -8,6 +8,29 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
 import 'chat_order.dart';
 
+bool isMissingPtChatFunction(Object error) =>
+    error is PostgrestException &&
+    (error.code == 'PGRST202' || error.code == '42883');
+
+Future<bool> openPtStudentConversation(
+  NavigatorState navigator,
+  SupabaseClient client,
+  String memberId,
+  String memberName,
+) async {
+  final ptId = client.auth.currentUser?.id;
+  if (ptId == null) return false;
+  final available = await client.rpc<bool>('pt_chat_is_available', params: {
+    'target_pt': ptId,
+    'target_member': memberId,
+  });
+  if (!available || !navigator.mounted || client.auth.currentUser?.id != ptId)
+    return false;
+  await _openThread(navigator,
+      {'pt_id': ptId, 'member_id': memberId, 'peer_name': memberName});
+  return true;
+}
+
 Future<bool> openPtMessageNotification(
   NavigatorState navigator,
   SupabaseClient client,
@@ -135,10 +158,12 @@ class _PtMessagingScreenState extends State<PtMessagingScreen>
           future: _threads,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Mix4EmptyState(
+              return Mix4EmptyState(
                 icon: Icons.cloud_off_outlined,
                 title: 'Sohbetler yüklenemedi',
-                message: 'Bağlantını kontrol edip yenile.',
+                message: isMissingPtChatFunction(snapshot.error!)
+                    ? 'Canlı mesajlaşma kurulumu eksik. Salon yöneticisine bildir.'
+                    : 'Bağlantını kontrol edip yenile.',
               );
             }
             if (!snapshot.hasData)
@@ -394,9 +419,11 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
     } catch (error) {
       if (mounted) {
         setState(
-          () => _sendError =
-              error is PostgrestException && error.code == '42501'
-                  ? 'Bu sohbete erişim sona erdi.'
+          () => _sendError = error is PostgrestException &&
+                  error.code == '42501'
+              ? 'Bu sohbete erişim sona erdi.'
+              : isMissingPtChatFunction(error)
+                  ? 'Canlı mesajlaşma kurulumu eksik. Salon yöneticisine bildir.'
                   : 'Gönderilemedi. Tekrar göndermek için düğmeye dokun.',
         );
       }
