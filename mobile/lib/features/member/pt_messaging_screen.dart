@@ -8,6 +8,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
 import 'chat_order.dart';
 
+// A receipt can finish after its conversation route has already closed.
+final _readReceipts = StreamController<String>.broadcast();
+
 bool isMissingPtChatFunction(Object error) =>
     error is PostgrestException &&
     (error.code == 'PGRST202' || error.code == '42883');
@@ -78,6 +81,7 @@ class _PtMessagingScreenState extends State<PtMessagingScreen>
   late Future<List<Map<String, dynamic>>> _threads;
   RealtimeChannel? _channel;
   Timer? _refreshTimer;
+  StreamSubscription<String>? _receiptSubscription;
 
   @override
   void initState() {
@@ -86,6 +90,9 @@ class _PtMessagingScreenState extends State<PtMessagingScreen>
     _threads = _load();
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return;
+    _receiptSubscription = _readReceipts.stream.listen((readerId) {
+      if (mounted && readerId == _client.auth.currentUser?.id) _refresh();
+    });
     var channel = _client.channel('pt-inbox:$uid');
     for (final column in ['pt_id', 'member_id']) {
       channel = channel.onPostgresChanges(
@@ -118,7 +125,9 @@ class _PtMessagingScreenState extends State<PtMessagingScreen>
 
   Future<void> _refresh() async {
     final pending = _load();
-    setState(() => _threads = pending);
+    setState(() {
+      _threads = pending;
+    });
     try {
       await pending;
     } catch (_) {
@@ -135,6 +144,7 @@ class _PtMessagingScreenState extends State<PtMessagingScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
+    unawaited(_receiptSubscription?.cancel());
     final channel = _channel;
     if (channel != null) unawaited(_client.removeChannel(channel));
     super.dispose();
@@ -283,6 +293,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
   RealtimeChannel? _channel;
   bool _sending = false;
   bool _markingRead = false;
+  List<Map<String, dynamic>>? _lastReadBatch;
   String? _requestId;
   String? _requestBody;
   String? _sendError;
@@ -321,9 +332,6 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
         .order('created_at', ascending: false)
         .order('id', ascending: false)
         .limit(200);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_markRead());
-    });
     return newestMessagesFirst(List<Map<String, dynamic>>.from(rows));
   }
 
@@ -360,22 +368,45 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
         .subscribe();
   }
 
-  Future<void> _markRead() async {
-    if (_markingRead ||
-        _client.auth.currentUser == null ||
-        ModalRoute.of(context)?.isCurrent != true ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+  bool _canMarkRead(String userId) =>
+      _client.auth.currentUser?.id == userId &&
+      ModalRoute.isCurrentOf(context) == true &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  void _scheduleRead(List<Map<String, dynamic>> rows, String? userId) {
+    if (userId == null ||
+        _markingRead ||
+        identical(_lastReadBatch, rows) ||
+        !_canMarkRead(userId) ||
+        !rows.any(
+            (row) => row['sender_id'] != userId && row['read_at'] == null)) {
       return;
+    }
+    _lastReadBatch = rows;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!_canMarkRead(userId)) {
+        _lastReadBatch = null;
+        return;
+      }
+      unawaited(_markRead(userId));
+    });
+  }
+
+  Future<void> _markRead(String userId) async {
     _markingRead = true;
     try {
       await _client.rpc(
         'mark_pt_member_messages_read',
         params: {'target_pt': widget.ptId, 'target_member': widget.memberId},
       );
+      if (_client.auth.currentUser?.id == userId) _readReceipts.add(userId);
     } catch (_) {
-      // Reading the conversation remains available if a receipt update fails.
+      // Leave the server's unread count intact if the receipt failed.
     } finally {
       _markingRead = false;
+      // A newer message batch may have rendered while the receipt was pending.
+      if (mounted) setState(() {});
     }
   }
 
@@ -468,6 +499,9 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
                   );
                 }
                 final rows = snapshot.data ?? [];
+                if (snapshot.connectionState == ConnectionState.done) {
+                  _scheduleRead(rows, myId);
+                }
                 if (rows.isEmpty) {
                   return const Center(
                     child: Text('Sohbeti başlatmak için bir mesaj yaz.'),
@@ -613,6 +647,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
+                    tooltip: 'Gönder',
                     onPressed: _sending ? null : _send,
                     icon: _sending
                         ? const SizedBox(
