@@ -36,9 +36,16 @@ jobs:
       - name: Run database security boundary checks
         run: |
           eval "$(supabase status -o env)"
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_boundary_smoke.sql
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/pt_chat_privacy_smoke.sql
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/strength_league_privacy_test.sql
+          for test in security_boundary_smoke pt_chat_privacy_smoke strength_league_privacy_test; do
+            log="$RUNNER_TEMP/$test.log"
+            if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -f "supabase/tests/$test.sql" > "$log" 2>&1; then
+              cat "$log"
+              error=$(sed -n '/ERROR:/p' "$log" | head -1)
+              printf '::error::%s\n' "${error:-$test failed}"
+              exit 1
+            fi
+            cat "$log"
+          done
 
   flutter:
     name: Flutter analysis, tests and Android debug APK
