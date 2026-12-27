@@ -22,7 +22,7 @@ Admin panel: https://flee2727.github.io/gym-app/ (GitHub Pages)
 - [x] PT danışan detay ekranı ayrı ikonlu kartlara bölündü; son antrenman kayıtları varsayılan kapalı özet kart oldu ve tarih bazlı açılıyor (PR #34)
 - [x] Tekrarlayan "bildirimin var" toast'u kökten düzeltildi: bildirim ID tekilleştirmesi, okundu durumu ve oturum öncesi eski bildirim filtresi (PR #34)
 - [x] Kuvvet ligi ekranındaki dambıl fotoğraflı banner kaldırıldı; özellik ve metin korundu (PR #34)
-- [ ] İmzalı Android AAB `1.0.0+4` üret ve imzasını doğrula
+- [x] İmzalı Android AAB `1.0.0+4` üretildi ve imzası doğrulandı ([GitHub Actions](https://github.com/flee2727/gym-app/actions/runs/51796442020))
 - [x] Onboarding sağlık rızası doğrulanmış yetişkin kapısına bağlandı; reşit olmayan/doğrulanmamış üye sağlık rızası olmadan onboarding'i tamamlayabiliyor (PR #30)
 - [x] Gizlilik politikası, kullanım koşulları ve hesap silme sayfaları GitHub Pages'te yayında; giriş/kayıt ve profil ekranlarından erişilebilir
 - [x] Yasal sayfalar taslak ibaresinden arındırıldı; iç bağlantılar GitHub Pages ve Cloudflare Pages'te çalışacak şekilde göreli yapıldı
