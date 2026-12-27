@@ -27,7 +27,10 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
       (
         label: 'Antrenman',
         icon: Icons.fitness_center,
-        page: const MemberWorkoutScreen()
+        page: MemberWorkoutScreen(
+          onRequestProgram:
+              hasPt ? () => setState(() => _selected = 'Mesajlar') : null,
+        )
       ),
       if (hasPt)
         (
@@ -70,6 +73,7 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
             const AnnouncementPrompt(),
           ])),
       bottomNavigationBar: GlassBottomBar(
+        topIndicator: true,
         tabs: [
           for (final section in sections)
             (label: section.label, icon: section.icon)

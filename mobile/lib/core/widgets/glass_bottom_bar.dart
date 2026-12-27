@@ -10,11 +10,13 @@ class GlassBottomBar extends StatelessWidget {
     required this.tabs,
     required this.selectedIndex,
     required this.onSelected,
+    this.topIndicator = false,
   });
 
   final List<({String label, IconData icon})> tabs;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final bool topIndicator;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +72,15 @@ class GlassBottomBar extends StatelessWidget {
     final selected = index == selectedIndex;
     final tone = selected ? AppTheme.lime : AppTheme.muted;
     final radius = BorderRadius.circular(16);
+    final label = Text(tab.label,
+        textAlign: TextAlign.center,
+        maxLines: topIndicator ? 1 : 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            color: tone,
+            fontSize: 10,
+            height: 1.05,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600));
     return Semantics(
       button: true,
       selected: selected,
@@ -79,7 +90,7 @@ class GlassBottomBar extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-          decoration: selected
+          decoration: selected && !topIndicator
               ? BoxDecoration(
                   borderRadius: radius,
                   color: AppTheme.lime.withValues(alpha: .10),
@@ -88,17 +99,30 @@ class GlassBottomBar extends StatelessWidget {
                 )
               : null,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (topIndicator) ...[
+              Container(
+                width: 27,
+                height: 2,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  color: selected ? AppTheme.lime : Colors.transparent,
+                  boxShadow: [
+                    if (selected)
+                      BoxShadow(
+                        color: AppTheme.lime.withValues(alpha: .7),
+                        blurRadius: 8,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 5),
+            ],
             Icon(tab.icon, color: tone, size: 21),
             const SizedBox(height: 3),
-            Text(tab.label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: tone,
-                    fontSize: 10,
-                    height: 1.05,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
+            if (topIndicator)
+              FittedBox(fit: BoxFit.scaleDown, child: label)
+            else
+              label,
           ]),
         ),
       ),

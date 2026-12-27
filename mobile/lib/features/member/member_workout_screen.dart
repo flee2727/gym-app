@@ -1,12 +1,17 @@
 import '../../core/widgets/mix4_ui.dart';
 import '../../core/widgets/settled_dialog.dart';
 import 'program_period.dart';
+import 'member_screen_ui.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MemberWorkoutScreen extends StatefulWidget {
-  const MemberWorkoutScreen({super.key});
+  const MemberWorkoutScreen(
+      {super.key, this.onRequestProgram, this.loadPrograms});
+
+  final VoidCallback? onRequestProgram;
+  final Future<List<Map<String, dynamic>>> Function()? loadPrograms;
   @override
   State<MemberWorkoutScreen> createState() => _MemberWorkoutScreenState();
 }
@@ -20,94 +25,260 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadPrograms() async {
+    if (widget.loadPrograms != null) return widget.loadPrograms!();
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser!.id;
-    final programs = await client
+    return client
         .from('workout_programs')
-        .select('id,name,starts_on,active,created_at')
+        .select('id,name,starts_on,active,created_at,workout_days('
+            'id,title,day_number,workout_items(id,exercise_id,target_sets,'
+            'target_reps,target_weight,notes,exercises(name,muscle_group)))')
         .eq('member_id', uid)
-        .eq('active', true)
-        .order('created_at', ascending: false);
-    final result = <Map<String, dynamic>>[];
-    for (final p in programs) {
-      final days = await client
-          .from('workout_days')
-          .select(
-              'id,title,day_number,workout_items(id,exercise_id,target_sets,target_reps,target_weight,notes,exercises(name,muscle_group))')
-          .eq('program_id', p['id'])
-          .order('day_number');
-      result.add({...p, 'days': days});
+        .order('created_at', ascending: false)
+        .order('day_number', referencedTable: 'workout_days')
+        .then((rows) => [
+              for (final row in rows) {...row, 'days': row['workout_days']},
+            ]);
+  }
+
+  void _refresh() => setState(() => _programs = _loadPrograms());
+
+  void _view(Map<String, dynamic> program, {required bool readOnly}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) =>
+          WorkoutProgramScreen(program: program, readOnly: readOnly),
+    ));
+  }
+
+  void _requestProgram() {
+    final openMessages = widget.onRequestProgram;
+    if (openMessages != null) {
+      openMessages();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'Yeni bir program istemek için Mesajlar sekmesinden PT antrenörünle iletişime geç. PT ataman yoksa salonuna başvur.'),
+      ));
     }
-    return result;
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-            title: const Row(children: [
-              Icon(Icons.bolt, color: AppTheme.lime),
-              SizedBox(width: 8),
-              Text('ANTRENMANIM',
-                  style:
-                      TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6))
-            ]),
-            actions: [
-              IconButton(
-                  onPressed: () => setState(() => _programs = _loadPrograms()),
-                  icon: const Icon(Icons.refresh))
-            ]),
+        appBar: memberSectionAppBar('ANTRENMANIM', _refresh),
         body: FutureBuilder<List<Map<String, dynamic>>>(
-            future: _programs,
-            builder: (context, s) {
-              if (s.connectionState != ConnectionState.done)
-                return const Center(child: CircularProgressIndicator());
-              if (s.hasError)
-                return const Center(child: Text('Programlar yüklenemedi.'));
-              final programs = s.data ?? [];
-              if (programs.isEmpty)
-                return const Center(
-                    child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                            'Henüz aktif antrenman programın yok. PT eğitmenin program atadığında burada görünecek.')));
-              return ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-                  children: [
-                    const Text('PROGRAMLARIN',
-                        style: TextStyle(
+          future: _programs,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                  child: TextButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Programlar yüklenemedi. Tekrar dene.'),
+              ));
+            }
+            final now = DateTime.now();
+            final current = <Map<String, dynamic>>[];
+            final past = <Map<String, dynamic>>[];
+            for (final program in snapshot.data ?? []) {
+              final isArchived =
+                  programPeriodStatus(program, now: now) == 'Arşiv';
+              (isArchived ? past : current).add(program);
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              children: [
+                const Row(children: [
+                  Icon(Icons.fitness_center, color: AppTheme.lime, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                      child: Text('PROGRAMLARIN',
+                          style: TextStyle(
                             color: AppTheme.lime,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 1.5,
-                            fontSize: 11)),
-                    const SizedBox(height: 10),
-                    for (final program in programs)
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.fitness_center,
-                              color: AppTheme.lime),
-                          title: Text(program['name'] as String),
-                          subtitle: Text(programPeriodLabel(program) ??
-                              programPeriodStatus(program)),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => Navigator.of(context)
-                              .push(MaterialPageRoute<void>(
-                            builder: (_) =>
-                                WorkoutProgramScreen(program: program),
-                          )),
-                        ),
+                            letterSpacing: 1,
+                          ))),
+                ]),
+                const SizedBox(height: 14),
+                if (current.isEmpty)
+                  const MemberPanel(
+                      child: Text('Henüz aktif antrenman programın yok.')),
+                for (final program in current)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _ProgramCard(
+                      program: program,
+                      now: now,
+                      onView: () => _view(program,
+                          readOnly: programPeriodStatus(program, now: now) !=
+                              'Aktif'),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                MemberPanel(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    leading: const Icon(Icons.event_available_outlined,
+                        color: AppTheme.lime),
+                    title: const Text('+ Yeni Program Ekle',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: const Text('Antrenöründen yeni program talep et'),
+                    onTap: _requestProgram,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text('GEÇMİŞ PROGRAMLAR',
+                    style: TextStyle(
+                      color: AppTheme.muted,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    )),
+                const SizedBox(height: 12),
+                if (past.isEmpty)
+                  const MemberPanel(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: Icon(Icons.history),
+                      title: Text('Geçmiş programın bulunmuyor.'),
+                    ),
+                  ),
+                for (final program in past)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: MemberPanel(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: const Icon(Icons.history),
+                        title: Text(program['name'] as String),
+                        subtitle: Text(programPeriodLabel(program) ?? 'Arşiv'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _view(program, readOnly: true),
                       ),
-                  ]);
-            }),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       );
 }
 
+class _ProgramCard extends StatelessWidget {
+  const _ProgramCard(
+      {required this.program, required this.now, required this.onView});
+
+  final Map<String, dynamic> program;
+  final DateTime now;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = programPeriodStatus(program, now: now) == 'Aktif';
+    final start = DateTime.tryParse(program['starts_on']?.toString() ?? '');
+    final end = DateTime.tryParse(monthlyProgramEnd(program) ?? '');
+    final duration =
+        start != null && end != null ? end.difference(start).inDays + 1 : 0;
+    final salonTime = now.toUtc().add(const Duration(hours: 3));
+    final today = DateTime.utc(salonTime.year, salonTime.month, salonTime.day);
+    final elapsed = start != null && duration > 0
+        ? today
+            .difference(DateTime.utc(start.year, start.month, start.day))
+            .inDays
+            .clamp(0, duration)
+        : 0;
+    return MemberPanel(
+      accent: active,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Text.rich(
+                  TextSpan(children: [
+                    const WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child:
+                              Icon(Icons.fitness_center, color: AppTheme.lime)),
+                    ),
+                    TextSpan(text: program['name'] as String),
+                  ]),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800)),
+              MemberStatusPill(active ? 'AKTİF PROGRAM' : 'YAKLAŞAN',
+                  filled: active),
+            ],
+          ),
+          const Divider(height: 28, color: AppTheme.line),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.calendar_today_outlined,
+                color: AppTheme.muted, size: 19),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(programPeriodLabel(program) ?? 'Antrenman programı',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  if (duration > 0)
+                    Text(
+                        '$duration günlük plan · ${active ? 'Devam ediyor' : 'Başlayacak'}',
+                        style: const TextStyle(color: AppTheme.muted)),
+                ])),
+          ]),
+          if (active && duration > 0) ...[
+            const SizedBox(height: 14),
+            LinearProgressIndicator(
+              value: elapsed / duration,
+              minHeight: 7,
+              borderRadius: BorderRadius.circular(8),
+              backgroundColor: AppTheme.line,
+              semanticsLabel: 'Geçen program süresi',
+            ),
+            const SizedBox(height: 6),
+            Text(
+                '${elapsed ~/ 7 + 1}. hafta · Sürenin %${(elapsed * 100 / duration).round()} geçti',
+                style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+          ],
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: onView,
+            child: const Row(children: [
+              Expanded(child: Text('Antrenmanı Görüntüle')),
+              Icon(Icons.chevron_right_rounded),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class WorkoutProgramScreen extends StatefulWidget {
-  const WorkoutProgramScreen({super.key, required this.program, this.loadSets, this.saveSet});
+  const WorkoutProgramScreen({
+    super.key,
+    required this.program,
+    this.loadSets,
+    this.saveSet,
+    this.readOnly = false,
+  });
 
   final Future<Map<String, int>> Function()? loadSets;
   final Future<void> Function(Map<String, dynamic> item, int reps, double weight)? saveSet;
 
   final Map<String, dynamic> program;
+  final bool readOnly;
 
   @override
   State<WorkoutProgramScreen> createState() => _WorkoutProgramScreenState();
@@ -124,6 +295,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
   }
 
   Future<Map<String, int>> _loadTodaySets() async {
+    if (widget.readOnly) return {};
     if (widget.loadSets != null) return widget.loadSets!();
     final client = Supabase.instance.client;
     final now = DateTime.now();
@@ -286,7 +458,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
           if (notes.isNotEmpty) notes,
           if (count > 0) 'Bugün $count set',
         ].join(' · ')),
-        trailing: IconButton(
+        trailing: widget.readOnly ? null : IconButton(
           onPressed: _saving ? null : () => _logSet(item),
           tooltip: 'Set kaydet',
           icon: const Icon(Icons.add_task, color: AppTheme.lime),
