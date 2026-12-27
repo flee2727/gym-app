@@ -1,3 +1,4 @@
+import '../../core/widgets/glass_bottom_bar.dart';
 import 'pt_students_panel.dart';
 import '../owner/owner_staff_calendar_screen.dart';
 import '../member/pt_messaging_screen.dart';
@@ -120,37 +121,23 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     const icons = [Icons.people_outline, Icons.calendar_month_outlined,
       Icons.event_available_outlined, Icons.chat_bubble_outline, Icons.notifications_none];
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(title: const Text('Antrenör'), actions: [
         IconButton(tooltip: 'Çıkış yap', onPressed: () => AuthRepository(Supabase.instance.client).signOut(), icon: const Icon(Icons.logout_rounded)),
       ]),
-      body: IndexedStack(index: _section, children: [
-        for (var i = 0; i < pages.length; i++)
-          if (_openedSections.contains(i)) TickerMode(enabled: _section == i, child: pages[i])
-          else const SizedBox.shrink(),
-      ]),
-      bottomNavigationBar: SafeArea(top: false,
-        minimum: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-        child: Material(color: AppTheme.panel, borderRadius: BorderRadius.circular(22),
-          clipBehavior: Clip.antiAlias, child: Row(children: [
-          for (var i = 0; i < labels.length; i++) Expanded(child: InkWell(
-            onTap: () => setState(() { _section = i; _openedSections.add(i); }),
-            child: Container(
-              margin: const EdgeInsets.all(3),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: i == _section ? BoxDecoration(
-                color: AppTheme.lime.withValues(alpha: .08),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: AppTheme.lime.withValues(alpha: .28)),
-              ) : null,
-              child: Column(
-              mainAxisSize: MainAxisSize.min, children: [
-                Icon(icons[i], size: 21, color: i == _section ? AppTheme.lime : AppTheme.muted),
-                Text(labels[i], maxLines: 2, softWrap: true,
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: i == _section ? AppTheme.lime : AppTheme.muted)),
-              ],
-            )),
-          )),
-        ]))),
+      body: SafeArea(
+        top: false,
+        child: IndexedStack(index: _section, children: [
+          for (var i = 0; i < pages.length; i++)
+            if (_openedSections.contains(i)) TickerMode(enabled: _section == i, child: pages[i])
+            else const SizedBox.shrink(),
+        ]),
+      ),
+      bottomNavigationBar: GlassBottomBar(
+        tabs: [for (var index = 0; index < labels.length; index++) (label: labels[index], icon: icons[index])],
+        selectedIndex: _section,
+        onSelected: (index) => setState(() { _section = index; _openedSections.add(index); }),
+      ),
     );
   }
 

@@ -1,3 +1,4 @@
+import '../../core/widgets/glass_bottom_bar.dart';
 import 'owner_staff_calendar_screen.dart';
 import 'owner_audit_history_screen.dart';
 import 'owner_ai_assistant_screen.dart';
@@ -96,10 +97,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       const OwnerAiAssistantScreen(),
     ];
 
-    return DefaultTabController(
-      length: _sections.length,
-      child: Scaffold(
-        body: IndexedStack(
+    return Scaffold(
+      extendBody: true,
+      body: SafeArea(
+        top: false,
+        child: IndexedStack(
           index: _section,
           children: [
             for (var index = 0; index < pages.length; index++)
@@ -109,31 +111,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                 const SizedBox.shrink(),
           ],
         ),
-        bottomNavigationBar: Material(
-          color: AppTheme.panel,
-          child: SafeArea(
-            top: false,
-            child: TabBar(
-              isScrollable: false,
-              labelPadding: EdgeInsets.zero,
-              labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-              unselectedLabelStyle: const TextStyle(fontSize: 10),
-              labelColor: AppTheme.lime,
-              unselectedLabelColor: AppTheme.muted,
-              indicatorColor: AppTheme.lime,
-              indicatorSize: TabBarIndicatorSize.tab,
-              onTap: _selectSection,
-              tabs: [
-                for (final entry in _sections)
-                  Tab(
-                    height: 48 + 24 * MediaQuery.textScalerOf(context).scale(1),
-                    icon: Icon(entry.icon, size: 20),
-                    child: Text(entry.label, maxLines: 2, textAlign: TextAlign.center),
-                  ),
-              ],
-            ),
-          ),
-        ),
+      ),
+      bottomNavigationBar: GlassBottomBar(
+        tabs: _sections,
+        selectedIndex: _section,
+        onSelected: _selectSection,
       ),
     );
   }

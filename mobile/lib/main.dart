@@ -52,11 +52,13 @@ Future<bool> _initialize() async {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  final reduceMotion = WidgetsBinding
+      .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+  final minimum = reduceMotion
+      ? Future<void>.value()
+      : Future<void>.delayed(StartupSplash.minimumDuration);
   final startup = _initialize().then((firebaseReady) async {
-    if (!WidgetsBinding
-        .instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
-      await Future<void>.delayed(StartupSplash.minimumDuration);
-    }
+    await minimum;
     return firebaseReady;
   });
   var pushStarted = false;

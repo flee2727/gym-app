@@ -80,6 +80,26 @@ jobs:
           # Keep the app manifest aligned with the plugin's actual minimum.
           source = source.replace(min_sdk, 'minSdk = 26', 1)
           gradle.write_text(source)
+
+          # Match the Android launch window to the first Flutter frame.
+          from xml.etree import ElementTree as ET
+          res = gradle.parent / 'src/main/res'
+          for qualifier in ('values', 'values-night'):
+              styles = res / qualifier / 'styles.xml'
+              tree = ET.parse(styles)
+              for name in ('LaunchTheme', 'NormalTheme'):
+                  theme = tree.find(f"./style[@name='{name}']")
+                  theme.find("./item[@name='android:windowBackground']").text = '#0E141C'
+                  ET.SubElement(theme, 'item', name='android:windowLightStatusBar').text = 'false'
+              ET.indent(tree, space='    ')
+              tree.write(styles, encoding='unicode', xml_declaration=True)
+              launch = tree.find("./style[@name='LaunchTheme']")
+              ET.SubElement(launch, 'item', name='android:windowSplashScreenBackground').text = '#0E141C'
+              ET.SubElement(launch, 'item', name='android:windowSplashScreenAnimatedIcon').text = '@android:color/transparent'
+              modern = res / f'{qualifier}-v31' / 'styles.xml'
+              modern.parent.mkdir(exist_ok=True)
+              ET.indent(tree, space='    ')
+              tree.write(modern, encoding='unicode', xml_declaration=True)
           PY
           cp -R mobile/lib /tmp/h2hfitness/
           cp -R mobile/assets /tmp/h2hfitness/

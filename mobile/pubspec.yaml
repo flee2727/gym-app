@@ -34,6 +34,8 @@ flutter:
     - assets/branding/catalogue_v2.webp
     - assets/branding/gym_editorial_v2.webp
     - assets/branding/gym_logo.svg
+    - assets/fonts/BarlowCondensed-OFL.txt
+    - assets/fonts/Outfit-OFL.txt
   fonts:
     - family: BricolageGrotesque
       fonts:
@@ -41,6 +43,14 @@ flutter:
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope.ttf
+
+    - family: BarlowCondensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-ExtraBold.ttf
+          weight: 800
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
 
 flutter_launcher_icons:
   android: true

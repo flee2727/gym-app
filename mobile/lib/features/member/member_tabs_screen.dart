@@ -1,6 +1,6 @@
 import 'announcement_prompt.dart';
 import 'pt_messaging_screen.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/widgets/glass_bottom_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'member_dashboard_provider.dart';
@@ -55,54 +55,28 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
     final selectedIndex =
         sections.indexWhere((section) => section.label == _selected);
     return Scaffold(
-      body: Stack(children: [
-        IndexedStack(
-          index: selectedIndex < 0 ? 0 : selectedIndex,
-          children: [
-            for (final section in sections)
-              KeyedSubtree(key: ValueKey(section.label), child: section.page),
-          ],
-        ),
-        const AnnouncementPrompt(),
-      ]),
-      bottomNavigationBar: Material(
-        color: AppTheme.panel,
-        child: SafeArea(
+      extendBody: true,
+      body: SafeArea(
           top: false,
-          child: Row(children: [
-            for (var index = 0; index < sections.length; index++)
-              Expanded(
-                  child: Semantics(
-                selected: index == selectedIndex,
-                button: true,
-                child: InkWell(
-                  onTap: () =>
-                      setState(() => _selected = sections[index].label),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(sections[index].icon,
-                          size: 21,
-                          color: index == selectedIndex
-                              ? AppTheme.lime
-                              : AppTheme.muted),
-                      const SizedBox(height: 3),
-                      Text(sections[index].label,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 9,
-                              color: index == selectedIndex
-                                  ? AppTheme.lime
-                                  : AppTheme.muted)),
-                    ]),
-                  ),
-                ),
-              )),
-          ]),
-        ),
+          child: Stack(children: [
+            IndexedStack(
+              index: selectedIndex < 0 ? 0 : selectedIndex,
+              children: [
+                for (final section in sections)
+                  KeyedSubtree(
+                      key: ValueKey(section.label), child: section.page),
+              ],
+            ),
+            const AnnouncementPrompt(),
+          ])),
+      bottomNavigationBar: GlassBottomBar(
+        tabs: [
+          for (final section in sections)
+            (label: section.label, icon: section.icon)
+        ],
+        selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+        onSelected: (index) =>
+            setState(() => _selected = sections[index].label),
       ),
     );
   }

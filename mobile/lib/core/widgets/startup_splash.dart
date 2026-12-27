@@ -1,93 +1,311 @@
+import 'dart:math' as math;
+import 'dart:ui' show FontVariation, ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-class StartupSplash extends StatelessWidget {
+class StartupSplash extends StatefulWidget {
   const StartupSplash({super.key, this.message, this.onRetry});
 
-  static const animationDuration = Duration(milliseconds: 1450);
-  static const minimumDuration = Duration(milliseconds: 1900);
+  static const minimumDuration = Duration(milliseconds: 2300);
 
   final String? message;
   final VoidCallback? onRetry;
 
   @override
+  State<StartupSplash> createState() => _StartupSplashState();
+}
+
+class _StartupSplashState extends State<StartupSplash>
+    with SingleTickerProviderStateMixin {
+  static const _green = Color(0xFFA3E635);
+  static const _lightGreen = Color(0xFFBEF264);
+  static const _reveal = Cubic(.16, 1, .3, 1);
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clock.stop();
+    } else if (!_clock.isAnimating) {
+      _clock.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  double _segment(double time, int start, int duration, Curve curve) =>
+      curve.transform(((time - start) / duration).clamp(0.0, 1.0));
+
+  double _wave(double time, int period) =>
+      (1 - math.cos(2 * math.pi * (time % period) / period)) / 2;
+
+  @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
-      backgroundColor: AppTheme.navy,
+      backgroundColor: const Color(0xFF0E141C),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+        child: AnimatedBuilder(
+          animation: _clock,
+          builder: (context, _) {
+            final time =
+                (_clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1000;
+            final reveal = reduced ? 1.0 : _segment(time, 100, 900, _reveal);
+            final line = reduced ? 1.0 : _segment(time, 500, 850, _reveal);
+            final motto = reduced ? 1.0 : _segment(time, 1050, 900, _reveal);
+            final shine = _segment(time, 1100, 1200, Curves.easeInOut);
+            final pulse =
+                reduced || time < 1400 ? 0.0 : _wave(time - 1400, 2400);
+            final breathe = reduced ? .5 : _wave(time, 2800);
+            final mottoGlow =
+                reduced || time < 2000 ? 0.0 : _wave(time - 2000, 3000);
+            final sweep = reduced || time < 1400
+                ? null
+                : Curves.easeInOut.transform(((time - 1400) % 1500) / 1500);
+            return Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.center,
               children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
-                  duration: reduceMotion ? Duration.zero : animationDuration,
-                  builder: (context, progress, child) {
-                    final title =
-                        const Interval(0, .65, curve: Curves.easeOutCubic)
-                            .transform(progress);
-                    final line =
-                        const Interval(.25, 1, curve: Curves.easeInOutCubic)
-                            .transform(progress);
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Opacity(
-                          opacity: title,
-                          child: Transform.translate(
-                              offset: Offset(0, 8 * (1 - title)), child: child),
+                Center(
+                  child: Transform.scale(
+                    scale: .92 + .23 * breathe,
+                    child: Container(
+                      width: 300,
+                      height: 300,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            _green.withValues(alpha: .055 + .045 * breathe),
+                            Colors.transparent
+                          ],
+                          radius: .7,
                         ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: 144,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              width: 144 * line,
-                              height: 3,
-                              decoration: BoxDecoration(
-                                color: AppTheme.lime,
-                                borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Transform.translate(
+                      offset: const Offset(0, -20),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Opacity(
+                          opacity: reveal,
+                          child: Transform.scale(
+                            scale: .93 + .07 * reveal,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ImageFiltered(
+                                enabled: reveal < 1,
+                                imageFilter: ImageFilter.blur(
+                                    sigmaX: 6 * (1 - reveal),
+                                    sigmaY: 6 * (1 - reveal)),
+                                child: _wordmark(
+                                    !reduced && time >= 1100 && time < 2300
+                                        ? shine
+                                        : null),
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    );
-                  },
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text.rich(
-                      const TextSpan(children: [
-                        TextSpan(
-                            text: 'H2H',
-                            style: TextStyle(color: AppTheme.lime)),
-                        TextSpan(
-                            text: ' FITNESS',
-                            style: TextStyle(color: AppTheme.ink)),
+                        const SizedBox(height: 16),
+                        _progressLine(line, pulse, sweep),
+                        if (widget.message != null) ...[
+                          const SizedBox(height: 24),
+                          Text(widget.message!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: AppTheme.muted)),
+                        ],
+                        if (widget.onRetry != null)
+                          TextButton(
+                              onPressed: widget.onRetry,
+                              child: const Text('Tekrar dene')),
                       ]),
-                      style: Theme.of(context).textTheme.displaySmall,
                     ),
                   ),
                 ),
-                if (message != null) ...[
-                  const SizedBox(height: 24),
-                  Text(message!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppTheme.muted)),
-                ],
-                if (onRetry != null)
-                  TextButton(
-                      onPressed: onRetry, child: const Text('Tekrar dene')),
+                if (widget.message == null && widget.onRetry == null)
+                  Align(
+                    alignment: const Alignment(0, .54),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Opacity(
+                        opacity: motto,
+                        child: Transform.translate(
+                          offset: Offset(0, 10 * (1 - motto)),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              _mottoLine(false),
+                              const SizedBox(width: 12),
+                              Text('en iyisinin bir iyisi',
+                                  style: TextStyle(
+                                    color: Color.lerp(const Color(0xFFF8FAFC),
+                                        _lightGreen, mottoGlow),
+                                    fontFamily: 'Outfit',
+                                    fontVariations: const [
+                                      FontVariation.weight(700)
+                                    ],
+                                    fontSize: 16,
+                                    letterSpacing: 2.2,
+                                    shadows: [
+                                      Shadow(
+                                          color: _green.withValues(
+                                              alpha: .3 + .45 * mottoGlow),
+                                          blurRadius: 14 + 8 * mottoGlow)
+                                    ],
+                                  )),
+                              const SizedBox(width: 12),
+                              _mottoLine(true),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
+
+  Widget _wordmark(double? shine) {
+    const style = TextStyle(
+      fontFamily: 'BarlowCondensed',
+      fontWeight: FontWeight.w800,
+      fontSize: 54,
+      height: .95,
+      letterSpacing: 1.6,
+      color: Colors.white,
+    );
+    final h2h = ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [_lightGreen, _green, Color(0xFF65A30D)],
+        stops: [0, .55, 1],
+      ).createShader(bounds),
+      child: const Text('H2H', style: style),
+    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Stack(children: [
+        const ExcludeSemantics(
+            child: Text('H2H',
+                style: TextStyle(
+                  fontFamily: 'BarlowCondensed',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 54,
+                  height: .95,
+                  letterSpacing: 1.6,
+                  color: _green,
+                  shadows: [Shadow(color: Color(0x59A3E635), blurRadius: 12)],
+                ))),
+        if (shine == null)
+          h2h
+        else
+          ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (bounds) {
+              final x = -1.5 + 3 * shine;
+              return LinearGradient(
+                begin: Alignment(x - .35, -1),
+                end: Alignment(x + .35, 1),
+                colors: const [
+                  Colors.transparent,
+                  Colors.white,
+                  Colors.transparent
+                ],
+              ).createShader(bounds);
+            },
+            child: h2h,
+          ),
+      ]),
+      const SizedBox(width: 10),
+      ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, Color(0xFFCBD5E1)],
+          stops: [.3, 1],
+        ).createShader(bounds),
+        child: const Text('FITNESS', style: style),
+      ),
+    ]);
+  }
+
+  Widget _progressLine(double grow, double pulse, double? sweep) =>
+      Transform.scale(
+        scaleX: grow,
+        child: Container(
+          width: 152,
+          height: 4,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                  color: _green.withValues(alpha: .5 + .45 * pulse),
+                  blurRadius: 10 + 10 * pulse)
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Stack(fit: StackFit.expand, children: [
+              const DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                colors: [
+                  Color(0xFF84CC16),
+                  _green,
+                  _lightGreen,
+                  _green,
+                  Color(0xFF84CC16)
+                ],
+              ))),
+              if (sweep != null)
+                FractionalTranslation(
+                  translation: Offset(2 * sweep - 1, 0),
+                  child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      Colors.white,
+                      Colors.transparent
+                    ],
+                  ))),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _mottoLine(bool right) => Container(
+        width: 28,
+        height: 1.5,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4),
+          gradient: LinearGradient(
+            colors: right
+                ? [_green.withValues(alpha: .75), Colors.transparent]
+                : [Colors.transparent, _green.withValues(alpha: .75)],
+          ),
+        ),
+      );
 }
