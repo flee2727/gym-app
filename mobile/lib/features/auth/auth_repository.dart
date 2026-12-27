@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'google_sign_in.dart';
 import 'password_recovery.dart';
+import '../../core/config/app_config.dart';
 import '../../core/services/push_device_service.dart';
 
 const mobileAuthRedirect = 'h2hfitness://login-callback/';
@@ -14,6 +16,21 @@ class AuthRepository {
 
   Future<void> signIn({required String email, required String password}) async {
     await _client.auth.signInWithPassword(email: email.trim(), password: password);
+  }
+
+  Future<void> signInWithGoogle() async {
+    if (!await AppConfig.isGoogleSignInEnabled()) {
+      throw const AuthException(
+        'Google provider is disabled',
+        code: 'provider_disabled',
+      );
+    }
+    final opened = await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: googleAuthRedirect,
+      queryParams: {'prompt': 'select_account'},
+    );
+    if (!opened) throw StateError('Could not open Google sign-in');
   }
 
   Future<bool> signUp({required String fullName, required String email, required String password}) async {

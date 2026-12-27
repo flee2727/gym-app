@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
+import 'google_sign_in.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -20,7 +21,26 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    if (googleSignInLinkFailed.value) {
+      _error = 'Google ile giriş tamamlanamadı. Tekrar deneyebilirsin.';
+      googleSignInLinkFailed.value = false;
+    }
+    googleSignInLinkFailed.addListener(_handleGoogleLinkError);
+  }
+
+  void _handleGoogleLinkError() {
+    if (!googleSignInLinkFailed.value) return;
+    setState(() {
+      _error = 'Google ile giriş tamamlanamadı. Tekrar deneyebilirsin.';
+    });
+    googleSignInLinkFailed.value = false;
+  }
+
+  @override
   void dispose() {
+    googleSignInLinkFailed.removeListener(_handleGoogleLinkError);
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -40,6 +60,26 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = _friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).signInWithGoogle();
+    } catch (error) {
+      if (!mounted) return;
+      final disabled =
+          error is AuthException && error.code == 'provider_disabled';
+      setState(() => _error = disabled
+          ? 'Google ile giriş bu salon için henüz etkinleştirilmedi.'
+          : 'Google ile giriş başlatılamadı. Bağlantını kontrol edip tekrar dene.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -251,6 +291,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       )
                                     : Text(_register ? 'Hesap oluştur' : 'Giriş yap'),
                               ),
+                              if (supportsGoogleSignIn) ...[
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _busy ? null : _signInWithGoogle,
+                                  icon: const Icon(Icons.account_circle_outlined),
+                                  label: const Text('Google ile devam et'),
+                                ),
+                              ],
                               const SizedBox(height: 4),
                               TextButton(
                                 onPressed: _busy

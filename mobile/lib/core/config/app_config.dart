@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppConfig {
@@ -8,6 +11,19 @@ class AppConfig {
 
   static bool get isConfigured =>
       _supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty;
+
+  static Future<bool> isGoogleSignInEnabled() async {
+    final endpoint = Uri.parse(_supabaseUrl).resolve('/auth/v1/settings');
+    final response = await http.get(
+      endpoint,
+      headers: {'apikey': _supabaseAnonKey},
+    ).timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw StateError('Auth settings are unavailable');
+    }
+    final settings = jsonDecode(response.body) as Map<String, dynamic>;
+    return (settings['external'] as Map?)?['google'] == true;
+  }
 
   static Future<void> initializeSupabase() async {
     if (!isConfigured) return;

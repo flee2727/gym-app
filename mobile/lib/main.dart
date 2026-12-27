@@ -14,6 +14,7 @@ import 'core/widgets/startup_splash.dart';
 import 'core/services/push_device_service.dart';
 import 'core/services/push_background.dart';
 import 'core/services/push_navigation.dart';
+import 'features/auth/google_sign_in.dart';
 import 'features/auth/password_recovery.dart';
 
 Future<bool> _initialize() async {
@@ -29,6 +30,15 @@ Future<bool> _initialize() async {
           uri.scheme != 'h2hfitness' ||
           uri.host != 'login-callback' ||
           !handled.add(uri)) return;
+      if (isGoogleSignInLink(uri)) {
+        if (passwordRecovery.phase != RecoveryPhase.idle) return;
+        if (!hasGoogleSignInCode(uri)) {
+          googleSignInLinkFailed.value = true;
+          return;
+        }
+        // The shared callback keeps the recovery gate in place if the
+        // authorization code belongs to a password-reset flow.
+      }
       await passwordRecovery.handleLink(uri, auth.getSessionFromUrl);
     }
 

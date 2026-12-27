@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_app/features/auth/google_sign_in.dart';
 import 'package:gym_app/features/auth/password_recovery.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -79,6 +80,34 @@ void main() {
     signOut.complete();
     await cancel;
     expect(recovery.phase, RecoveryPhase.idle);
+  });
+
+  test('Google callback accepts the authorization code on its own path', () {
+    final googleCallback = Uri.parse('$googleAuthRedirect?code=test-code');
+    expect(isGoogleSignInLink(googleCallback), isTrue);
+    expect(hasGoogleSignInCode(googleCallback), isTrue);
+    expect(isGoogleSignInLink(callback), isFalse);
+    expect(
+      hasGoogleSignInCode(Uri.parse('$googleAuthRedirect?error=access_denied')),
+      isFalse,
+    );
+    expect(
+      hasGoogleSignInCode(Uri.parse('$googleAuthRedirect#access_token=sample')),
+      isFalse,
+    );
+  });
+
+  test('Google sign-in uses the same check for a password recovery code',
+      () async {
+    final googleCallback = Uri.parse('$googleAuthRedirect?code=test-code');
+    await recovery.handleLink(
+      googleCallback,
+      (_) async => AuthSessionUrlResponse(
+        session: session,
+        redirectType: AuthChangeEvent.passwordRecovery.name,
+      ),
+    );
+    expect(recovery.phase, RecoveryPhase.required);
   });
 
   test('a regular email confirmation leaves normal sign-in available',
