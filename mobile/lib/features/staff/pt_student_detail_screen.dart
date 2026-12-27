@@ -6,6 +6,7 @@ import '../member/pt_messaging_screen.dart';
 import '../member/program_period.dart';
 import 'member_shared_activity_screen.dart';
 import 'pt_member_progress_screen.dart';
+import 'pt_body_composition_screen.dart';
 import 'pt_program_editor_screen.dart';
 import 'weekly_service_plan_screen.dart';
 
@@ -241,6 +242,16 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
                 memberName: widget.memberName,
               )),
             ),
+          ),
+          const SizedBox(height: 10),
+          _DetailTile(
+            icon: Icons.monitor_weight_outlined,
+            title: 'Yağ ölçümü',
+            subtitle: 'Yağ oranını ve vücut kompozisyonunu kaydet',
+            onTap: () => _open(PtBodyCompositionScreen(
+              memberId: widget.memberId,
+              memberName: widget.memberName,
+            )),
           ),
           const SizedBox(height: 16),
           FutureBuilder<List<Map<String, dynamic>>>(

@@ -1,4 +1,4 @@
-import 'pt_student_detail_screen.dart';
+import 'pt_students_panel.dart';
 import '../owner/owner_staff_calendar_screen.dart';
 import '../member/pt_messaging_screen.dart';
 import 'package:flutter/material.dart';
@@ -37,11 +37,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Future<List<Map<String, dynamic>>> _loadStudents() async {
     final client = Supabase.instance.client;
     final userId = client.auth.currentUser!.id;
+    final today = DateTime.now().toUtc().add(const Duration(hours: 3)).toIso8601String().substring(0, 10);
     final assignments = await client.from('pt_assignments')
       .select('member_id')
       .eq('staff_id', userId)
       .eq('staff_role', widget.role)
-      .eq('active', true);
+      .eq('active', true)
+      .lte('starts_on', today)
+      .or('ends_on.is.null,ends_on.gte.$today');
     final ids = assignments.map((row) => row['member_id'] as String).toList();
     if (ids.isEmpty) return [];
     final profiles = await client.from('profiles')
@@ -125,11 +128,21 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           if (_openedSections.contains(i)) TickerMode(enabled: _section == i, child: pages[i])
           else const SizedBox.shrink(),
       ]),
-      bottomNavigationBar: Material(color: AppTheme.panel, child: SafeArea(top: false,
-        child: Row(children: [
+      bottomNavigationBar: SafeArea(top: false,
+        minimum: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+        child: Material(color: AppTheme.panel, borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias, child: Row(children: [
           for (var i = 0; i < labels.length; i++) Expanded(child: InkWell(
             onTap: () => setState(() { _section = i; _openedSections.add(i); }),
-            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
+            child: Container(
+              margin: const EdgeInsets.all(3),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: i == _section ? BoxDecoration(
+                color: AppTheme.lime.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: AppTheme.lime.withValues(alpha: .28)),
+              ) : null,
+              child: Column(
               mainAxisSize: MainAxisSize.min, children: [
                 Icon(icons[i], size: 21, color: i == _section ? AppTheme.lime : AppTheme.muted),
                 Text(labels[i], maxLines: 2, softWrap: true,
@@ -176,6 +189,17 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Danışanlar yüklenemedi', message: 'Atamaları ve bağlantını kontrol edip yeniden dene.');
         final students = snapshot.data ?? [];
+        if (_isPt) {
+          return PtStudentsPanel(students: students, onRefresh: () async {
+            final next = widget.loadStudents?.call() ?? _loadStudents();
+            setState(() => _students = next);
+            try {
+              await next;
+            } catch (_) {
+              // The screen reports a failure through its FutureBuilder.
+            }
+          });
+        }
         if (students.isEmpty) return const Mix4EmptyState(icon: Icons.people_outline_rounded, title: 'Henüz danışan yok', message: 'Salon sahibi sana üye atadığında burada görünecek.');
         return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
           Mix4PageHeader(
@@ -191,12 +215,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             subtitle: Text(student['phone'] as String? ?? 'Telefon bilgisi yok'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => _isPt
-                  ? PtStudentDetailScreen(
-                      memberId: student['id'] as String,
-                      memberName: student['full_name'] as String? ?? 'Danışan',
-                    )
-                  : _studentDetails(context, student),
+              builder: (_) => _studentDetails(context, student),
             )),
           ))),
         ]);

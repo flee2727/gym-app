@@ -8,6 +8,9 @@ insert into auth.users (id, email) values
 update public.profiles set role = 'pt', phone = '+90 555 000 0000'
 where id = 'f0000000-0000-4000-8000-000000000002';
 update public.profiles set role = 'owner' where id = 'f0000000-0000-4000-8000-000000000004';
+update public.profiles set birth_date = date '1990-01-01' where id = 'f0000000-0000-4000-8000-000000000001';
+insert into public.age_verification(user_id, verified_birth_date, verified_by)
+values ('f0000000-0000-4000-8000-000000000001', date '1990-01-01', 'f0000000-0000-4000-8000-000000000004');
 insert into public.pt_assignments(staff_id, member_id, staff_role) values
   ('f0000000-0000-4000-8000-000000000002', 'f0000000-0000-4000-8000-000000000001', 'pt');
 insert into public.staff_availability(staff_id, weekday, starts_at, ends_at) values
@@ -51,6 +54,25 @@ begin
     raise exception 'Assigned trainer cannot read consented nutrition records';
   end if;
 
+  begin
+    insert into public.body_metrics(member_id, recorded_by, body_fat_percent, fat_mass_kg)
+    values (member, trainer, 22.5, 18);
+    raise exception 'Trainer recorded body composition without measurement consent';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub', member::text, true);
+  insert into public.measurement_consent(member_id, allowed) values (member, true);
+  perform set_config('request.jwt.claim.sub', trainer::text, true);
+  insert into public.body_metrics(member_id, recorded_by, body_fat_percent, fat_mass_kg,
+    fat_free_mass_kg, skeletal_muscle_kg, total_body_water_l, measurement_method)
+  values (member, trainer, 22.5, 18, 62, 31, 45, 'bia');
+  if not exists (
+    select 1 from public.body_metrics where member_id = member and recorded_by = trainer
+      and body_fat_percent = 22.5 and fat_mass_kg = 18 and measurement_method = 'bia'
+  ) then
+    raise exception 'Assigned trainer cannot read back the body composition record';
+  end if;
+
   if not exists (select 1 from public.read_private_pt_phones(array[trainer]) where phone = '+90 555 000 0000') then
     raise exception 'Trainer cannot read their private phone';
   end if;
@@ -81,8 +103,9 @@ begin
 
   perform set_config('request.jwt.claim.sub', stranger::text, true);
   if exists (select 1 from public.meals where member_id = member)
-     or exists (select 1 from public.water_logs where member_id = member) then
-    raise exception 'Unrelated member can view nutrition records';
+     or exists (select 1 from public.water_logs where member_id = member)
+     or exists (select 1 from public.body_metrics where member_id = member) then
+    raise exception 'Unrelated member can view health or nutrition records';
   end if;
 
   begin
