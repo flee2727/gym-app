@@ -1,4 +1,6 @@
 import 'announcement_prompt.dart';
+import 'pt_messaging_screen.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'member_dashboard_provider.dart';
@@ -33,6 +35,12 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
           icon: Icons.restaurant,
           page: const MemberNutritionScreen()
         ),
+      if (hasPt)
+        (
+          label: 'Mesajlar',
+          icon: Icons.chat_bubble_outline,
+          page: const PtMessagingScreen()
+        ),
       (
         label: 'Takvim',
         icon: Icons.calendar_month_outlined,
@@ -57,25 +65,43 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
         ),
         const AnnouncementPrompt(),
       ]),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: NavigationBar(
-              height: 66,
-              selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
-              onDestinationSelected: (value) =>
-                  setState(() => _selected = sections[value].label),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                for (final section in sections)
-                  NavigationDestination(
-                      icon: Icon(section.icon), label: section.label),
-              ],
-            ),
-          ),
+      bottomNavigationBar: Material(
+        color: AppTheme.panel,
+        child: SafeArea(
+          top: false,
+          child: Row(children: [
+            for (var index = 0; index < sections.length; index++)
+              Expanded(
+                  child: Semantics(
+                selected: index == selectedIndex,
+                button: true,
+                child: InkWell(
+                  onTap: () =>
+                      setState(() => _selected = sections[index].label),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(sections[index].icon,
+                          size: 21,
+                          color: index == selectedIndex
+                              ? AppTheme.lime
+                              : AppTheme.muted),
+                      const SizedBox(height: 3),
+                      Text(sections[index].label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 9,
+                              color: index == selectedIndex
+                                  ? AppTheme.lime
+                                  : AppTheme.muted)),
+                    ]),
+                  ),
+                ),
+              )),
+          ]),
         ),
       ),
     );

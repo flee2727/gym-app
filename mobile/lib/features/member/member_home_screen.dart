@@ -2,7 +2,6 @@ import 'member_attendance_action.dart';
 import 'member_profile_insights.dart';
 import '../community/community_hub_screen.dart';
 import 'member_sport_features_screen.dart';
-import 'pt_messaging_screen.dart';
 import 'member_exercise_log_screen.dart';
 import 'member_pricing_screen.dart';
 import 'member_strength_league_screen.dart';
@@ -147,9 +146,6 @@ class MemberHomeScreen extends ConsumerWidget {
                 )),
                 (Icons.emoji_events_outlined, 'Kuvvet ligi', const MemberStrengthLeagueScreen()),
                 (Icons.sell_outlined, 'Salon fiyatları', const MemberPricingScreen()),
-                if (hasPt) ...[
-                  (Icons.chat_bubble_outline, 'PT mesajları', const PtMessagingScreen()),
-                ],
               ])
                 Card(
                   child: ListTile(

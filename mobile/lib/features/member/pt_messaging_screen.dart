@@ -1,10 +1,46 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/mix4_ui.dart';
 import 'chat_order.dart';
+
+Future<bool> openPtMessageNotification(
+  NavigatorState navigator,
+  SupabaseClient client,
+  String notificationId,
+) async {
+  final userId = client.auth.currentUser?.id;
+  if (userId == null) return false;
+  final thread = await client.rpc(
+    'resolve_pt_chat_notification',
+    params: {'target_notification': notificationId},
+  ).maybeSingle();
+  if (thread == null ||
+      !navigator.mounted ||
+      client.auth.currentUser?.id != userId) {
+    return false;
+  }
+  await _openThread(navigator, thread);
+  return true;
+}
+
+Future<void> _openThread(
+  NavigatorState navigator,
+  Map<String, dynamic> thread,
+) =>
+    navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => _PtConversationScreen(
+          ptId: thread['pt_id'] as String,
+          memberId: thread['member_id'] as String,
+          peerName: thread['peer_name'] as String? ?? 'Sohbet',
+        ),
+      ),
+    );
 
 class PtMessagingScreen extends StatefulWidget {
   const PtMessagingScreen({super.key});
@@ -13,119 +49,190 @@ class PtMessagingScreen extends StatefulWidget {
   State<PtMessagingScreen> createState() => _PtMessagingScreenState();
 }
 
-class _PtMessagingScreenState extends State<PtMessagingScreen> {
+class _PtMessagingScreenState extends State<PtMessagingScreen>
+    with WidgetsBindingObserver {
   final _client = Supabase.instance.client;
-  late Future<List<Map<String, dynamic>>> _contacts;
-  bool _isPt = false;
+  late Future<List<Map<String, dynamic>>> _threads;
+  RealtimeChannel? _channel;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addObserver(this);
+    _threads = _load();
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    var channel = _client.channel('pt-inbox:$uid');
+    for (final column in ['pt_id', 'member_id']) {
+      channel = channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'pt_member_messages',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: column,
+          value: uid,
+        ),
+        callback: (_) {
+          _refreshTimer?.cancel();
+          _refreshTimer = Timer(const Duration(milliseconds: 180), () {
+            if (mounted) _refresh();
+          });
+        },
+      );
+    }
+    _channel = channel.subscribe((status, _) {
+      if (mounted && status == RealtimeSubscribeStatus.subscribed) _refresh();
+    });
   }
 
-  void _load() {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      _contacts = Future.value([]);
-      return;
+  Future<List<Map<String, dynamic>>> _load() async {
+    if (_client.auth.currentUser == null) return [];
+    final rows = await _client.rpc('get_pt_chat_inbox');
+    return List<Map<String, dynamic>>.from(rows as List);
+  }
+
+  Future<void> _refresh() async {
+    final pending = _load();
+    setState(() => _threads = pending);
+    try {
+      await pending;
+    } catch (_) {
+      // FutureBuilder displays the request error.
     }
-    _contacts = _client.from('profiles').select('role').eq('id', user.id).single()
-        .then((profile) async {
-      _isPt = profile['role'] == 'pt';
-      final rows = await _client.rpc('get_pt_message_contacts');
-      return List<Map<String, dynamic>>.from(rows);
-    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _refreshTimer?.cancel();
+    final channel = _channel;
+    if (channel != null) unawaited(_client.removeChannel(channel));
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: Text(_isPt ? 'ÜYE MESAJLARI' : 'PT İLE MESAJLAŞMA'),
+        appBar: mix4AppBar(
+          title: 'Mesajlar',
+          eyebrow: 'H2H FITNESS',
+          icon: Icons.chat_bubble_outline_rounded,
           actions: [
             IconButton(
+              onPressed: _refresh,
               tooltip: 'Yenile',
-              onPressed: () => setState(_load),
               icon: const Icon(Icons.refresh),
             ),
           ],
         ),
         body: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _contacts,
+          future: _threads,
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
             if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Mesajlaşma yüklenemedi. Tekrar dene.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+              return const Mix4EmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: 'Sohbetler yüklenemedi',
+                message: 'Bağlantını kontrol edip yenile.',
               );
             }
-            final contacts = snapshot.data ?? [];
-            if (contacts.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    _isPt
-                        ? 'Aktif üyeliği olan atanmış danışanın bulunmuyor.'
-                        : 'Henüz sana atanmış aktif bir PT bulunmuyor.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppTheme.muted),
-                  ),
-                ),
+            if (!snapshot.hasData)
+              return const Center(child: CircularProgressIndicator());
+            final threads = snapshot.data!;
+            if (threads.isEmpty) {
+              return const Mix4EmptyState(
+                icon: Icons.chat_bubble_outline,
+                title: 'Henüz sohbet yok',
+                message: 'Aktif PT ve üye atamaları burada görünür.',
               );
             }
-            return ListView.separated(
-              padding: const EdgeInsets.all(14),
-              itemCount: contacts.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final contact = contacts[index];
-                final peerId = contact['peer_id'] as String;
-                final peerName = contact['peer_name']?.toString() ??
-                    (_isPt ? 'Üye' : 'PT eğitmenin');
-                final currentUserId = _client.auth.currentUser?.id;
-                if (currentUserId == null) return const SizedBox.shrink();
-                return Card(
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: AppTheme.panelRaised,
-                      child: Icon(Icons.person_outline),
-                    ),
-                    title: Text(
-                      peerName,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    subtitle: Text(
-                      _isPt
-                          ? 'Aktif danışanınla güvenli sohbet'
-                          : 'Yalnızca sana atanmış PT ile sohbet',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => _PtConversationScreen(
-                          ptId: _isPt ? currentUserId : peerId,
-                          memberId: _isPt ? peerId : currentUserId,
-                          peerName: peerName,
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+                itemCount: threads.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 6),
+                itemBuilder: (context, index) {
+                  final thread = threads[index];
+                  final name = thread['peer_name'] as String? ?? 'Sohbet';
+                  final unread = (thread['unread_count'] as num?)?.toInt() ?? 0;
+                  final sentAt = _messageDate(thread['last_message_at']);
+                  return Card(
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: AppTheme.panelRaised,
+                        foregroundColor: AppTheme.lime,
+                        child: Text(
+                          name.trim().isEmpty
+                              ? '•'
+                              : name.trim().characters.first.toUpperCase(),
                         ),
                       ),
+                      title: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight:
+                              unread > 0 ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        thread['last_message'] as String? ?? 'Sohbeti başlat',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: sentAt == null
+                          ? null
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  DateUtils.isSameDay(sentAt, DateTime.now())
+                                      ? _clock(sentAt)
+                                      : MaterialLocalizations.of(
+                                          context,
+                                        ).formatCompactDate(sentAt),
+                                  style: const TextStyle(
+                                    color: AppTheme.muted,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                                if (unread > 0)
+                                  Badge(
+                                    label:
+                                        Text(unread > 99 ? '99+' : '$unread'),
+                                    backgroundColor: AppTheme.lime,
+                                    textColor: AppTheme.navy,
+                                  ),
+                              ],
+                            ),
+                      onTap: () async {
+                        await _openThread(Navigator.of(context), thread);
+                        if (mounted) await _refresh();
+                      },
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             );
           },
         ),
       );
 }
+
+DateTime? _messageDate(Object? value) =>
+    DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+
+String _clock(DateTime date) =>
+    '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 
 class _PtConversationScreen extends StatefulWidget {
   const _PtConversationScreen({
@@ -142,7 +249,8 @@ class _PtConversationScreen extends StatefulWidget {
   State<_PtConversationScreen> createState() => _PtConversationScreenState();
 }
 
-class _PtConversationScreenState extends State<_PtConversationScreen> {
+class _PtConversationScreenState extends State<_PtConversationScreen>
+    with WidgetsBindingObserver {
   final _client = Supabase.instance.client;
   final _input = TextEditingController();
   final _scrollController = ScrollController();
@@ -150,17 +258,21 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
   RealtimeChannel? _channel;
   bool _sending = false;
   bool _markingRead = false;
+  String? _requestId;
+  String? _requestBody;
+  String? _sendError;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _messages = _loadMessages();
-    _markRead();
     _subscribe();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _input.dispose();
     _scrollController.dispose();
     final channel = _channel;
@@ -171,6 +283,11 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadMessages() async {
+    final available = await _client.rpc<bool>(
+      'pt_chat_is_available',
+      params: {'target_pt': widget.ptId, 'target_member': widget.memberId},
+    );
+    if (!available) throw StateError('Conversation unavailable');
     final rows = await _client
         .from('pt_member_messages')
         .select('id,sender_id,message,created_at,read_at')
@@ -179,6 +296,9 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
         .order('created_at', ascending: false)
         .order('id', ascending: false)
         .limit(200);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_markRead());
+    });
     return newestMessagesFirst(List<Map<String, dynamic>>.from(rows));
   }
 
@@ -187,7 +307,11 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
     setState(() {
       _messages = _loadMessages();
     });
-    _markRead();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reloadMessages();
   }
 
   void _subscribe() {
@@ -212,13 +336,17 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
   }
 
   Future<void> _markRead() async {
-    if (_markingRead || _client.auth.currentUser == null) return;
+    if (_markingRead ||
+        _client.auth.currentUser == null ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
     _markingRead = true;
     try {
-      await _client.rpc('mark_pt_member_messages_read', params: {
-        'target_pt': widget.ptId,
-        'target_member': widget.memberId,
-      });
+      await _client.rpc(
+        'mark_pt_member_messages_read',
+        params: {'target_pt': widget.ptId, 'target_member': widget.memberId},
+      );
     } catch (_) {
       // Reading the conversation remains available if a receipt update fails.
     } finally {
@@ -226,47 +354,50 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
     }
   }
 
-  String _time(Object? raw) {
-    final date = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
-    if (date == null) return '';
-    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')} '
-        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-  }
-
   Future<void> _send() async {
     final message = _input.text.trim();
     if (message.isEmpty || _sending) return;
-    setState(() => _sending = true);
+    if (_requestId == null || _requestBody != message) {
+      final random = Random.secure();
+      _requestId = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      _requestBody = message;
+    }
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
     try {
-      await _client.rpc('send_pt_member_message', params: {
-        'target_pt': widget.ptId,
-        'target_member': widget.memberId,
-        'message_body': message,
-      });
+      await _client.rpc(
+        'send_pt_chat_once',
+        params: {
+          'target_pt': widget.ptId,
+          'target_member': widget.memberId,
+          'message_body': message,
+          'client_request_id': _requestId,
+        },
+      );
       if (!mounted) return;
       if (_input.text.trim() == message) _input.clear();
+      _requestId = null;
+      _requestBody = null;
       _reloadMessages();
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF3B2925),
-            content: Row(
-              children: [
-                const Icon(Icons.error_outline, color: Color(0xFFE0B39D)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Mesaj gönderilemedi. Tekrar dene.',
-                    style: const TextStyle(color: Color(0xFFF0D8CF)),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        setState(
+          () => _sendError =
+              error is PostgrestException && error.code == '42501'
+                  ? 'Bu sohbete erişim sona erdi.'
+                  : 'Gönderilemedi. Tekrar göndermek için düğmeye dokun.',
         );
       }
     } finally {
@@ -278,18 +409,36 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
   Widget build(BuildContext context) {
     final myId = _client.auth.currentUser?.id;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.peerName)),
+      appBar: AppBar(
+        title: Text(
+          widget.peerName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Yenile',
+            onPressed: _reloadMessages,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _messages,
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done && !snapshot.hasData) {
+                if (snapshot.connectionState != ConnectionState.done &&
+                    !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return const Center(child: Text('Mesaj geçmişi yüklenemedi.'));
+                  return const Center(
+                    child: Text(
+                      'Sohbet yüklenemedi. Atamanı veya bağlantını kontrol et.',
+                    ),
+                  );
                 }
                 final rows = snapshot.data ?? [];
                 if (rows.isEmpty) {
@@ -305,74 +454,116 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
                   itemBuilder: (context, index) {
                     final row = rows[index];
                     final mine = row['sender_id'] == myId;
-                    return Align(
+                    final date = _messageDate(row['created_at']);
+                    final previous = index + 1 < rows.length
+                        ? _messageDate(rows[index + 1]['created_at'])
+                        : null;
+                    final showDate =
+                        date != null && !DateUtils.isSameDay(date, previous);
+                    return Column(
                       key: ValueKey(row['id']),
-                      alignment:
-                          mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * .82,
-                        ),
-                        margin: const EdgeInsets.only(bottom: 9),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: mine ? AppTheme.white : AppTheme.panel,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(16),
-                            topRight: const Radius.circular(16),
-                            bottomLeft: Radius.circular(mine ? 16 : 4),
-                            bottomRight: Radius.circular(mine ? 4 : 16),
-                          ),
-                          border: Border.all(color: AppTheme.surfaceBorder),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              row['message']?.toString() ?? '',
-                              style: TextStyle(color: mine ? AppTheme.navy : AppTheme.white, height: 1.4),
+                      children: [
+                        if (showDate)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 12),
+                            child: Text(
+                              MaterialLocalizations.of(
+                                context,
+                              ).formatCompactDate(date),
+                              style: const TextStyle(
+                                color: AppTheme.muted,
+                                fontSize: 11,
+                              ),
                             ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                          ),
+                        Align(
+                          alignment: mine
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width * .82,
+                            ),
+                            margin: const EdgeInsets.only(bottom: 9),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: mine ? AppTheme.lime : AppTheme.panel,
+                              borderRadius: BorderRadius.only(
+                                topLeft: const Radius.circular(16),
+                                topRight: const Radius.circular(16),
+                                bottomLeft: Radius.circular(mine ? 16 : 4),
+                                bottomRight: Radius.circular(mine ? 4 : 16),
+                              ),
+                              border: Border.all(color: AppTheme.surfaceBorder),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  _time(row['created_at']),
+                                  row['message']?.toString() ?? '',
                                   style: TextStyle(
-                                    color: mine ? const Color(0xFF505256) : AppTheme.muted,
-                                    fontSize: 11,
+                                    color:
+                                        mine ? AppTheme.navy : AppTheme.white,
+                                    height: 1.4,
                                   ),
                                 ),
-                                if (mine && row['read_at'] != null) ...[
-                                  const SizedBox(width: 5),
-                                  const Icon(
-                                    Icons.done_all,
-                                    size: 13,
-                                    color: AppTheme.navy,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  const Text(
-                                    'Görüldü',
-                                    style: TextStyle(
-                                      color: Color(0xFF505256),
-                                      fontSize: 11,
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      date == null ? '' : _clock(date),
+                                      style: TextStyle(
+                                        color: mine
+                                            ? const Color(0xFF505256)
+                                            : AppTheme.muted,
+                                        fontSize: 11,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    if (mine) ...[
+                                      const SizedBox(width: 5),
+                                      Icon(
+                                        row['read_at'] == null
+                                            ? Icons.done
+                                            : Icons.done_all,
+                                        size: 13,
+                                        color: AppTheme.navy,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        row['read_at'] == null
+                                            ? 'Gönderildi'
+                                            : 'Görüldü',
+                                        style: const TextStyle(
+                                          color: Color(0xFF505256),
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     );
                   },
                 );
               },
             ),
           ),
+          if (_sendError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                _sendError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           SafeArea(
             top: false,
             child: Padding(

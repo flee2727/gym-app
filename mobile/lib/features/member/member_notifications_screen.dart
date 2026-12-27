@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'pt_messaging_screen.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../core/services/firebase_startup.dart';
 import '../../core/services/push_device_service.dart';
@@ -55,6 +56,27 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Bildirim okundu olarak işaretlenemedi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _openMessage(String id, bool read) async {
+    setState(() => _busyId = id);
+    try {
+      if (await openPtMessageNotification(Navigator.of(context), _client, id)) {
+        if (mounted && !read) await _markRead(id);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bu sohbete artık erişilemiyor.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sohbet açılamadı. Tekrar dene.')),
         );
       }
     } finally {
@@ -142,7 +164,9 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
                       : _busyId == id
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.circle, size: 9),
-                  onTap: read || _busyId != null ? null : () => _markRead(id),
+                  onTap: _busyId != null ? null : row['event_type'] == 'pt_message'
+                      ? () => _openMessage(id, read)
+                      : read ? null : () => _markRead(id),
                 ),
               );
             },

@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/member/member_notifications_screen.dart';
+import '../../features/member/pt_messaging_screen.dart';
 
 class PushNavigation {
   static final navigator = GlobalKey<NavigatorState>();
@@ -22,31 +23,50 @@ class PushNavigation {
       if (_seen.length > 200) _seen.remove(_seen.first);
       messenger.currentState?.showSnackBar(SnackBar(
         content: const Text('Yeni bildirimin var.'),
-        action: SnackBarAction(label: 'Aç', onPressed: () {
-          if (client.auth.currentUser?.id == uid) _open(client);
-        }),
+        action: SnackBarAction(
+            label: 'Aç',
+            onPressed: () {
+              if (client.auth.currentUser?.id == uid)
+                unawaited(_open(client, message));
+            }),
       ));
     });
-    FirebaseMessaging.onMessageOpenedApp.listen((_) => _open(client));
+    FirebaseMessaging.onMessageOpenedApp
+        .listen((message) => unawaited(_open(client, message)));
     unawaited(_initial(client));
   }
 
   static Future<void> _initial(SupabaseClient client) async {
     try {
-      if (await FirebaseMessaging.instance.getInitialMessage() != null) {
-        _open(client);
-      }
+      final message = await FirebaseMessaging.instance.getInitialMessage();
+      if (message != null) await _open(client, message);
     } catch (_) {
       // App remains usable if initial notification cannot be read.
     }
   }
 
-  static void _open(SupabaseClient client) {
+  static Future<void> _open(
+      SupabaseClient client, RemoteMessage message) async {
     final nav = navigator.currentState;
-    if (nav == null || client.auth.currentUser == null || _opening) return;
+    final uid = client.auth.currentUser?.id;
+    if (nav == null || uid == null || _opening) return;
     _opening = true;
-    unawaited(nav.push<void>(MaterialPageRoute<void>(
-      builder: (_) => const NotificationInboxScreen(),
-    )).whenComplete(() { _opening = false; }));
+    try {
+      final id = message.data['notification_id'];
+      if (message.data['event_type'] == 'pt_message' && id is String) {
+        try {
+          if (await openPtMessageNotification(nav, client, id)) return;
+        } catch (_) {
+          // The inbox remains useful when a conversation cannot be resolved.
+        }
+      }
+      if (nav.mounted && client.auth.currentUser?.id == uid) {
+        await nav.push<void>(MaterialPageRoute<void>(
+          builder: (_) => const NotificationInboxScreen(),
+        ));
+      }
+    } finally {
+      _opening = false;
+    }
   }
 }

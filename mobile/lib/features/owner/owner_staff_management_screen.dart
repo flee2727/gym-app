@@ -19,9 +19,7 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
   void initState() { super.initState(); _refresh(); }
 
   void _refresh() {
-    _staff = _client.from('profiles').select('id,full_name,phone,role')
-      .inFilter('role', ['pt', 'dietitian']).order('full_name')
-      .then((r) => List<Map<String, dynamic>>.from(r));
+    _staff = _loadStaff();
     _members = _client.from('profiles').select('id,full_name,phone')
       .eq('role', 'member').order('full_name')
       .then((r) => List<Map<String, dynamic>>.from(r));
@@ -29,6 +27,24 @@ class _OwnerStaffManagementScreenState extends State<OwnerStaffManagementScreen>
       .select('id,staff_id,member_id,staff_role,active,staff:profiles!pt_assignments_staff_id_fkey(full_name),member:profiles!pt_assignments_member_id_fkey(full_name)')
       .order('created_at', ascending: false)
       .then((r) => List<Map<String, dynamic>>.from(r));
+  }
+
+  Future<List<Map<String, dynamic>>> _loadStaff() async {
+    final staff = await _client.from('profiles').select('id,full_name,phone,role')
+        .inFilter('role', ['pt', 'dietitian']).order('full_name');
+    final trainers = staff.where((row) => row['role'] == 'pt').map((row) => row['id']).toList();
+    if (trainers.isEmpty) return staff;
+    final privatePhones = await _client.rpc('read_private_pt_phones', params: {
+      'profile_ids': trainers,
+    });
+    final phonesById = {
+      for (final row in privatePhones as List)
+        row['profile_id']: row['phone'],
+    };
+    return [
+      for (final row in staff)
+        {...row, if (phonesById.containsKey(row['id'])) 'phone': phonesById[row['id']]},
+    ];
   }
 
   Future<void> _createAssignment() async {

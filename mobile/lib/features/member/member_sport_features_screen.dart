@@ -7,7 +7,6 @@ import 'workout_history_data.dart';
 import 'member_calendar_screen.dart';
 import 'member_nutrition_screen.dart';
 import 'member_strength_league_screen.dart';
-import 'pt_messaging_screen.dart';
 import 'health_activity_service.dart';
 import 'health_activity_ring.dart';
 import 'activity_sharing_screen.dart';
@@ -66,9 +65,6 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
             _FeatureTile(icon: Icons.auto_awesome, title: 'PT AI spor asistanı',
               subtitle: 'Sana atanmış PT programına göre antrenman desteği',
               onTap: () => _open(context, const SportsAssistantScreen())),
-            _FeatureTile(icon: Icons.chat_bubble_outline, title: 'PT ile mesajlaşma',
-              subtitle: 'Sana atanmış PT ile sohbet',
-              onTap: () => _open(context, const PtMessagingScreen())),
             _FeatureTile(icon: Icons.restaurant_outlined, title: 'Beslenme takibim',
               subtitle: 'Öğün ve su kayıtları',
               onTap: () => _open(context, const MemberNutritionScreen())),
