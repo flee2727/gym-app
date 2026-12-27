@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_app/features/onboarding/member_birth_date_gate.dart';
@@ -6,16 +8,23 @@ void main() {
   testWidgets('first sign-in asks for a date and proceeds after saving',
       (tester) async {
     DateTime? recorded;
+    final status = Completer<bool>();
+    var signedOut = false;
     await tester.pumpWidget(MaterialApp(
       home: MemberBirthDateGate(
-        loadSaved: () async => false,
+        loadSaved: () => status.future,
         saveDate: (date) async => recorded = date,
-        onSignOut: () {},
+        onSignOut: () => signedOut = true,
         child: const Text('Üyelik adımları'),
       ),
     ));
+    expect(find.text('Doğum tarihin'), findsNothing);
+    status.complete(false);
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
     expect(find.text('Doğum tarihin'), findsOneWidget);
+    await tester.tap(find.text('Çıkış yap'));
+    expect(signedOut, isTrue);
     expect(find.text('Üyelik adımları'), findsNothing);
 
     await tester.tap(find.text('Doğum tarihini gir'));
@@ -30,15 +39,20 @@ void main() {
     expect(find.text('Üyelik adımları'), findsOneWidget);
   });
 
-  testWidgets('a returning member with a date skips the form', (tester) async {
+  testWidgets('a returning member never sees the form while checking',
+      (tester) async {
+    final status = Completer<bool>();
     await tester.pumpWidget(MaterialApp(
       home: MemberBirthDateGate(
-        loadSaved: () async => true,
+        loadSaved: () => status.future,
         saveDate: (_) async => throw StateError('Unexpected save'),
         onSignOut: () {},
         child: const Text('Üyelik adımları'),
       ),
     ));
+    expect(find.text('Doğum tarihin'), findsNothing);
+    expect(find.text('Üyelik adımları'), findsNothing);
+    status.complete(true);
     await tester.pumpAndSettle();
     expect(find.text('Doğum tarihin'), findsNothing);
     expect(find.text('Üyelik adımları'), findsOneWidget);

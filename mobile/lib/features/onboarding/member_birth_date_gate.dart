@@ -77,6 +77,14 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
     return FutureBuilder<bool>(
       future: _saved,
       builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(
+                  semanticsLabel: 'Üye bilgileri yükleniyor'),
+            ),
+          );
+        }
         if (snapshot.data == true) return widget.child;
         final date = _birthDate;
         return Scaffold(
@@ -84,13 +92,6 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
             title: 'Üye kaydı',
             eyebrow: 'H2H FITNESS',
             icon: Icons.cake_outlined,
-            actions: [
-              IconButton(
-                tooltip: 'Çıkış yap',
-                onPressed: _saving ? null : widget.onSignOut,
-                icon: const Icon(Icons.logout),
-              ),
-            ],
           ),
           body: ListView(
             padding: const EdgeInsets.all(18),
@@ -102,9 +103,7 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
                     'Bu bilgi salonun yaş doğrulamasının yerine geçmez.',
               ),
               const SizedBox(height: 20),
-              if (snapshot.connectionState != ConnectionState.done)
-                const LinearProgressIndicator()
-              else if (snapshot.hasError) ...[
+              if (snapshot.hasError) ...[
                 const Text('Doğum tarihi bilgisi kontrol edilemedi.'),
                 TextButton(
                   onPressed: () => setState(() {
@@ -130,6 +129,12 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
                   child: Text(_saving ? 'Kaydediliyor…' : 'Kaydet ve devam et'),
                 ),
               ],
+              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: _saving ? null : widget.onSignOut,
+                icon: const Icon(Icons.logout),
+                label: const Text('Çıkış yap'),
+              ),
             ],
           ),
         );

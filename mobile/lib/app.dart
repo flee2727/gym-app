@@ -85,9 +85,11 @@ class _AppGateState extends State<_AppGate> {
           return const PlatformAdminScreen();
         }
         return FutureBuilder<Map<String, dynamic>?>(
+          key: ValueKey(session.user.id),
           future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
           builder: (context, profile) {
-            if (profile.connectionState != ConnectionState.done) {
+            // Keep the current member form mounted during same-account refreshes.
+            if (!profile.hasData && profile.connectionState != ConnectionState.done) {
               return const Scaffold(body: Center(child: CircularProgressIndicator()));
             }
             if (profile.hasError || profile.data == null) {
