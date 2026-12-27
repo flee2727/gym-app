@@ -62,8 +62,11 @@ begin
   perform public.send_pt_chat_once(trainer, member, 'Hoş geldin', repeat('c', 32));
 
   perform set_config('request.jwt.claim.sub', member::text, true);
+  -- Both messages share a transaction timestamp in this fixture.
   if not exists (select 1 from public.get_pt_chat_inbox() where pt_id = trainer
-                 and unread_count = 1 and last_message = 'Hoş geldin') then
+                 and unread_count = 1)
+     or not exists (select 1 from public.pt_member_messages
+                    where sender_id = trainer and message = 'Hoş geldin') then
     raise exception 'Member did not receive the trainer reply';
   end if;
 
