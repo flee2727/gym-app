@@ -4,6 +4,22 @@ class OnboardingRepository {
   OnboardingRepository(this._client);
   final SupabaseClient _client;
 
+  Future<bool> hasBirthDate() async {
+    try {
+      return await _client.rpc<bool>('has_member_birth_date');
+    } on PostgrestException catch (error) {
+      // Keep sign-in usable during a staggered mobile and database rollout.
+      if (error.code == 'PGRST202' || error.code == '42883') return true;
+      rethrow;
+    }
+  }
+
+  Future<void> saveBirthDate(DateTime date) async {
+    await _client.rpc('save_member_birth_date', params: {
+      'p_birth_date': date.toIso8601String().split('T').first,
+    });
+  }
+
   Future<void> saveOnboarding({
     required Map<String, dynamic> healthAnswers,
     required bool healthConsent,

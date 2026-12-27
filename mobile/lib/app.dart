@@ -10,10 +10,12 @@ import 'features/member/membership_access_gate.dart';
 import 'features/platform_admin/platform_admin_screen.dart';
 import 'core/widgets/startup_splash.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/auth/auth_repository.dart';
 import 'features/auth/update_password_screen.dart';
 import 'features/owner/owner_dashboard_screen.dart';
 import 'features/staff/staff_dashboard_screen.dart';
 import 'features/onboarding/onboarding_repository.dart';
+import 'features/onboarding/member_birth_date_gate.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/reception/reception_dashboard_screen.dart';
 
@@ -102,23 +104,42 @@ class _AppGateState extends State<_AppGate> {
             if (role != 'member') {
               return const Scaffold(body: Center(child: Text('Hesap rolü doğrulanamadı.')));
             }
-            return FutureBuilder<bool>(
-              future: OnboardingRepository(client).isComplete(),
-              builder: (context, onboarding) {
-                if (onboarding.connectionState != ConnectionState.done) {
-                  return const Scaffold(body: Center(child: CircularProgressIndicator()));
-                }
-                if (onboarding.hasError) {
-                  return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
-                }
-                return onboarding.data == true
-                    ? const MembershipAccessGate()
-                    : OnboardingScreen(onCompleted: () => setState(() {}));
-              },
+            final repository = OnboardingRepository(client);
+            return MemberBirthDateGate(
+              key: ValueKey(session.user.id),
+              loadSaved: repository.hasBirthDate,
+              saveDate: repository.saveBirthDate,
+              onSignOut: () => AuthRepository(client).signOut(),
+              child: _MemberOnboarding(
+                repository: repository,
+                onCompleted: () => setState(() {}),
+              ),
             );
           },
         );
       },
     );
   }
+}
+
+class _MemberOnboarding extends StatelessWidget {
+  const _MemberOnboarding({required this.repository, required this.onCompleted});
+  final OnboardingRepository repository;
+  final VoidCallback onCompleted;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+      future: repository.isComplete(),
+      builder: (context, onboarding) {
+        if (onboarding.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (onboarding.hasError) {
+          return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
+        }
+        return onboarding.data == true
+            ? const MembershipAccessGate()
+            : OnboardingScreen(onCompleted: onCompleted);
+      },
+    );
 }

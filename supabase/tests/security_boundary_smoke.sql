@@ -261,3 +261,62 @@ begin
 
 end;
 $$;
+
+begin;
+
+insert into auth.users (id, email) values
+  ('f0000000-0000-4000-8000-000000000071', 'birth-date-member@example.invalid'),
+  ('f0000000-0000-4000-8000-000000000072', 'birth-date-other@example.invalid');
+
+set local role authenticated;
+
+do $$
+declare
+  member constant uuid := 'f0000000-0000-4000-8000-000000000071';
+  other_member constant uuid := 'f0000000-0000-4000-8000-000000000072';
+begin
+  perform set_config('request.jwt.claim.sub', member::text, true);
+  if public.has_member_birth_date() then
+    raise exception 'A new member skipped the birth-date step';
+  end if;
+  begin
+    perform public.save_member_birth_date(current_date + 3);
+    raise exception 'A future birth date was accepted';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  perform public.save_member_birth_date(date '2000-09-15');
+  perform public.save_member_birth_date(date '2010-09-15');
+  if not public.has_member_birth_date() or public.my_age_review_status() <> 'pending' then
+    raise exception 'A self-reported date did not save or was treated as verified';
+  end if;
+  perform set_config('request.jwt.claim.sub', other_member::text, true);
+  if public.has_member_birth_date() then
+    raise exception 'A member can see another member’s declaration status';
+  end if;
+end;
+$$;
+
+reset role;
+
+do $$
+begin
+  if has_table_privilege('authenticated',
+      'h2h_private.member_birth_date_declarations', 'SELECT')
+     or has_table_privilege('authenticated',
+      'h2h_private.member_birth_date_declarations', 'INSERT') then
+    raise exception 'Members can directly access private birth-date declarations';
+  end if;
+
+  if not exists (
+    select 1 from h2h_private.member_birth_date_declarations d
+    join public.profiles p on p.id = d.member_id
+    where d.member_id = 'f0000000-0000-4000-8000-000000000071'
+      and d.birth_date = date '2000-09-15' and p.birth_date is null
+  ) then
+    raise exception 'The declaration replaced a verified date or the first submitted date';
+  end if;
+end;
+$$;
+
+rollback;
