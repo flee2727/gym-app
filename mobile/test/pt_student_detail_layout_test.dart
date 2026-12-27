@@ -36,6 +36,23 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Kuvvet Programı'), findsOneWidget);
         expect(find.text('Gelişim ve ölçüm takibi'), findsOneWidget);
+        final sizes = <Size>{};
+        for (final title in [
+          'Kişiye özel program',
+          'Aktif program',
+          'Haftalık hizmet planı',
+          'Paylaşılan aktivite',
+          'Mesaj gönder',
+          'Beslenme takibi',
+        ]) {
+          final label = find.text(title);
+          await tester.scrollUntilVisible(label, 120);
+          final tile =
+              find.ancestor(of: label, matching: find.byType(InkWell)).first;
+          sizes.add(tester.getSize(tile));
+        }
+        expect(sizes, hasLength(1));
+
         await tester.scrollUntilVisible(find.text('Rear Deltoid Fly'), 200);
         expect(find.text('10 tekrar'), findsOneWidget);
         expect(tester.takeException(), isNull);

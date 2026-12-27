@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
 import '../../core/theme/app_theme.dart';
-import 'pt_program_editor_screen.dart';
 import 'pt_appointments_screen.dart';
 import 'dietitian_plan_editor_screen.dart';
 import 'dietitian_plan_history_screen.dart';

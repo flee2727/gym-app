@@ -179,6 +179,7 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
             first: _DetailTile(
               icon: Icons.playlist_add_rounded,
               title: 'Kişiye özel program',
+              paired: true,
               subtitle: 'Yeni program oluştur',
               onTap: _createProgram,
             ),
@@ -187,6 +188,7 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
               builder: (context, snapshot) => _DetailTile(
                 icon: Icons.fitness_center_rounded,
                 title: 'Aktif program',
+                paired: true,
                 subtitle: snapshot.connectionState != ConnectionState.done
                     ? 'Yükleniyor…'
                     : snapshot.hasError
@@ -212,6 +214,7 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
             first: _DetailTile(
               icon: Icons.calendar_view_week_outlined,
               title: 'Haftalık hizmet planı',
+              paired: true,
               onTap: () => _open(WeeklyServicePlanScreen(
                 memberId: widget.memberId,
                 memberName: widget.memberName,
@@ -221,6 +224,7 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
             second: _DetailTile(
               icon: Icons.directions_walk_rounded,
               title: 'Paylaşılan aktivite',
+              paired: true,
               onTap: () => _open(MemberSharedActivityScreen(
                 memberId: widget.memberId,
                 memberName: widget.memberName,
@@ -232,11 +236,13 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
             first: _DetailTile(
               icon: Icons.chat_bubble_outline_rounded,
               title: 'Mesaj gönder',
+              paired: true,
               onTap: _openingChat ? null : _message,
             ),
             second: _DetailTile(
               icon: Icons.restaurant_outlined,
               title: 'Beslenme takibi',
+              paired: true,
               onTap: () => _open(_StudentNutritionScreen(
                 memberId: widget.memberId,
                 memberName: widget.memberName,
@@ -308,21 +314,24 @@ class _TilePair extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth < 300 ||
-              MediaQuery.textScalerOf(context).scale(14) > 18) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final stacked = constraints.maxWidth < 300 || scaler.scale(14) > 18;
+          final height = 30 + scaler.scale(14) * 3.6 + scaler.scale(12) * 2.4;
+          final leading = SizedBox(height: height, child: first);
+          final trailing = SizedBox(height: height, child: second);
+          if (stacked) {
             return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  first,
-                  const SizedBox(height: 8),
-                  second,
-                ]);
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [leading, const SizedBox(height: 8), trailing],
+            );
           }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: first),
-            const SizedBox(width: 10),
-            Expanded(child: second),
-          ]);
+          return Row(
+            children: [
+              Expanded(child: leading),
+              const SizedBox(width: 10),
+              Expanded(child: trailing),
+            ],
+          );
         },
       );
 }
@@ -334,12 +343,14 @@ class _DetailTile extends StatelessWidget {
     this.subtitle,
     this.onTap,
     this.highlighted = false,
+    this.paired = false,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
   final bool highlighted;
+  final bool paired;
 
   @override
   Widget build(BuildContext context) {
@@ -360,17 +371,26 @@ class _DetailTile extends StatelessWidget {
             const SizedBox(width: 9),
             Expanded(
                 child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   Text(title,
+                      maxLines: paired ? 3 : null,
+                      overflow: paired ? TextOverflow.ellipsis : null,
                       style: TextStyle(
-                          color: foreground, fontWeight: FontWeight.w800)),
+                          color: foreground,
+                          fontSize: paired ? 14 : null,
+                          height: paired ? 1.2 : null,
+                          fontWeight: FontWeight.w800)),
                   if (subtitle != null) ...[
                     const SizedBox(height: 4),
                     Text(subtitle!,
+                        maxLines: paired ? 2 : null,
+                        overflow: paired ? TextOverflow.ellipsis : null,
                         style: TextStyle(
                             color: highlighted ? AppTheme.navy : AppTheme.muted,
-                            fontSize: 12)),
+                            fontSize: 12,
+                            height: paired ? 1.2 : null)),
                   ],
                 ])),
             if (highlighted)
