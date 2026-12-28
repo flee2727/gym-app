@@ -112,12 +112,14 @@ void main() {
           'Reddedildi',
           'Gizlilik ve Açık Rıza',
           'Salon duyurusu',
+          'Salon iletişim bilgileri',
         ]) {
           await tester.scrollUntilVisible(find.text(title).hitTestable(), 180,
               scrollable: list);
           expect(find.text(title).hitTestable(), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
+        expect(find.text('Personel başvurusu'), findsNothing);
       });
     }
   }

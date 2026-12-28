@@ -1,4 +1,3 @@
-import '../staff/staff_application_screen.dart';
 import 'member_profile_insights.dart';
 import 'member_screen_ui.dart';
 import 'membership_countdown.dart';
@@ -522,15 +521,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                         : phone),
               ]);
             }),
-            const SizedBox(height: 8),
-            _actions([
-              _action(
-                  Icons.person_add_alt,
-                  'Personel başvurusu',
-                  () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const StaffApplicationScreen(),
-                      ))),
-            ]),
           ],
         ),
       );
