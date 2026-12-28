@@ -115,7 +115,12 @@ jobs:
           cp mobile/pubspec.yaml /tmp/h2hfitness/pubspec.yaml
           sudo apt-get update
           sudo apt-get install -y librsvg2-bin
-          rsvg-convert -w 1024 -h 1024 /tmp/h2hfitness/assets/branding/gym_logo.svg -o /tmp/h2hfitness/assets/branding/gym_logo.png
+          branding=/tmp/h2hfitness/assets/branding
+          rsvg-convert -w 1024 -h 1024 "$branding/gym_logo.svg" -o "$branding/gym_logo.png"
+          # Android supplies the full-bleed background behind the adaptive foreground.
+          printf '%s\n' '#logo-background { display: none; }' > /tmp/h2h-logo-foreground.css
+          rsvg-convert -w 1024 -h 1024 --stylesheet /tmp/h2h-logo-foreground.css \
+            "$branding/gym_logo.svg" -o "$branding/gym_logo_foreground.png"
           if [ -f mobile/pubspec.lock ]; then cp mobile/pubspec.lock /tmp/h2hfitness/pubspec.lock; fi
           cp mobile/analysis_options.yaml /tmp/h2hfitness/analysis_options.yaml
           if [ -d mobile/test ]; then cp -R mobile/test /tmp/h2hfitness/; fi
