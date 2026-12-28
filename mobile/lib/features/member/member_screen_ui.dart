@@ -66,7 +66,7 @@ class MemberPanel extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  accent ? const AppTheme.accentSoft : AppTheme.panelRaised,
+                  accent ? AppTheme.accentSoft : AppTheme.panelRaised,
                   AppTheme.panel,
                 ],
               ),
