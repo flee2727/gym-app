@@ -73,7 +73,7 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF142139), AppTheme.navy, Color(0xFF080D17)],
+            colors: [AppTheme.accentSoft, AppTheme.canvas, AppTheme.panelRaised],
           ),
         ),
         child: SafeArea(
@@ -87,7 +87,7 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
                   decoration: BoxDecoration(
                     color: AppTheme.panel,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFF2B3B55)),
+                    border: Border.all(color: AppTheme.line),
                   ),
                   child: Form(
                     key: _formKey,
@@ -95,7 +95,7 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Icon(Icons.lock_reset_rounded,
-                            size: 52, color: AppTheme.lime),
+                            size: 40, color: AppTheme.accent),
                         const SizedBox(height: 18),
                         Text(
                           widget.invalidLink
@@ -103,7 +103,12 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
                               : 'Yeni şifreni belirle',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              fontSize: 23, fontWeight: FontWeight.w800),
+                            color: AppTheme.accent,
+                            fontFamily: 'BarlowCondensed',
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            height: 1.05,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -156,7 +161,9 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
                                     width: 20,
                                     height: 20,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                      color: AppTheme.onAccent,
+                                    ),
                                   )
                                 : const Text('ŞİFREMİ GÜNCELLE'),
                           ),

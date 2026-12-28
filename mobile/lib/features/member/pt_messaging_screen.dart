@@ -245,7 +245,7 @@ class _PtMessagingScreenState extends State<PtMessagingScreen>
                                     label:
                                         Text(unread > 99 ? '99+' : '$unread'),
                                     backgroundColor: AppTheme.lime,
-                                    textColor: AppTheme.navy,
+                                    textColor: AppTheme.onAccent,
                                   ),
                               ],
                             ),
@@ -567,7 +567,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
                                   row['message']?.toString() ?? '',
                                   style: TextStyle(
                                     color:
-                                        mine ? AppTheme.navy : AppTheme.white,
+                                        mine ? AppTheme.onAccent : AppTheme.ink,
                                     height: 1.4,
                                   ),
                                 ),
@@ -579,7 +579,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
                                       date == null ? '' : _clock(date),
                                       style: TextStyle(
                                         color: mine
-                                            ? const Color(0xFF505256)
+                                            ? AppTheme.onAccent
                                             : AppTheme.muted,
                                         fontSize: 11,
                                       ),
@@ -591,7 +591,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
                                             ? Icons.done
                                             : Icons.done_all,
                                         size: 13,
-                                        color: AppTheme.navy,
+                                        color: AppTheme.onAccent,
                                       ),
                                       const SizedBox(width: 3),
                                       Text(
@@ -599,7 +599,7 @@ class _PtConversationScreenState extends State<_PtConversationScreen>
                                             ? 'Gönderildi'
                                             : 'Görüldü',
                                         style: const TextStyle(
-                                          color: Color(0xFF505256),
+                                          color: AppTheme.onAccent,
                                           fontSize: 11,
                                         ),
                                       ),

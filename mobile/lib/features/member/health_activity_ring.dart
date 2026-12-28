@@ -28,8 +28,8 @@ class HealthActivityRing extends StatelessWidget {
   final bool refreshing;
 
   static const _colors = [
-    Color(0xFFFF345D), Color(0xFF00D8F2), Color(0xFFCCFA00),
-    Color(0xFFFFA36C), Color(0xFFB2A0FF), Color(0xFF76DCAF),
+    AppTheme.accent, AppTheme.blue, AppTheme.sageInk,
+    AppTheme.orange, Color(0xFF6B4055), AppTheme.success,
   ];
 
   static const _labels = ['Bugünkü adımlar', 'Son mesafe kaydı', 'Dinlenik nabız', 'Son nabız', 'Son uyku kaydı', 'Son antrenman kaydı'];
@@ -87,7 +87,7 @@ class HealthActivityRing extends StatelessWidget {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.directions_walk_rounded, color: _colors[0], size: 19),
                       const SizedBox(height: 3),
-                      Text(value, style: _numberStyle.copyWith(fontSize: 29, color: AppTheme.white)),
+                      Text(value, style: _numberStyle.copyWith(fontSize: 29, color: AppTheme.ink)),
                       const SizedBox(height: 2),
                       const Text('adım', style: TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w500,
@@ -119,7 +119,7 @@ class HealthActivityRing extends StatelessWidget {
                   const SizedBox(width: 9),
                   Expanded(child: Text(_labels[i], style: const TextStyle(
                     fontSize: 13, fontWeight: FontWeight.w500, height: 1.25,
-                    color: AppTheme.white,
+                    color: AppTheme.ink,
                   ))),
                 ]);
                 final reading = Text(values[i], textAlign: TextAlign.end,

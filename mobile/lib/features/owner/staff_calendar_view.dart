@@ -17,9 +17,9 @@ List<Map<String,dynamic>> calendarEventsOn(DateTime day, List<Map<String,dynamic
 String calendarTime(DateTime d) => '${d.hour.toString().padLeft(2,'0')}:${d.minute.toString().padLeft(2,'0')}';
 String calendarDate(DateTime d) => '${d.day.toString().padLeft(2,'0')}.${d.month.toString().padLeft(2,'0')}';
 Color calendarColor(Map<String,dynamic> row) => switch (row['category']) {
-  'İzin' => const Color(0xFFB9A3ED),
+  'İzin' => const Color(0xFF6B4055),
   'Vardiya' => AppTheme.muted,
-  'Grup dersi' => const Color(0xFF9DC8F5),
+  'Grup dersi' => AppTheme.blue,
   _ => row['status']=='pending'?AppTheme.warning:AppTheme.success,
 };
 

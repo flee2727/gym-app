@@ -35,7 +35,7 @@ class GymApp extends StatelessWidget {
           scaffoldMessengerKey: idle ? PushNavigation.messenger : null,
           title: 'H2HFİTNESS',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.dark,
+          theme: AppTheme.warm,
           locale: const Locale('tr', 'TR'),
           supportedLocales: const [Locale('tr', 'TR')],
           localizationsDelegates: const [

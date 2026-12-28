@@ -218,7 +218,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF1D2D26), Color(0xFF121B29), Color(0xFF0F1723)],
+              colors: [AppTheme.accentSoft, AppTheme.panel, AppTheme.panelRaised],
             ),
             borderRadius: BorderRadius.circular(26),
             border: Border.all(color: AppTheme.lime.withValues(alpha: .30)),
@@ -246,7 +246,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             const SizedBox(height: 8),
             const Text(
               'Birkaç kısa adımla antrenman deneyimini ve ihtiyaçlarını öğrenelim. Paylaştığın bilgiler, sana uygun bir deneyim sunulmasına yardımcı olur.',
-              style: TextStyle(color: Colors.white70, height: 1.5, fontSize: 13),
+              style: TextStyle(color: AppTheme.muted, height: 1.5, fontSize: 13),
             ),
             const SizedBox(height: 17),
             Row(children: [
@@ -271,8 +271,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   selected: selected,
                   onSelected: (_) => setState(() => _sportHistory = value),
                   selectedColor: AppTheme.lime.withValues(alpha: .18),
-                  labelStyle: TextStyle(color: selected ? AppTheme.lime : Colors.white, fontWeight: selected ? FontWeight.w800 : FontWeight.w500),
-                  side: BorderSide(color: selected ? AppTheme.lime.withValues(alpha: .7) : const Color(0xFF30415C)),
+                  labelStyle: TextStyle(color: selected ? AppTheme.lime : AppTheme.ink, fontWeight: selected ? FontWeight.w800 : FontWeight.w500),
+                  side: BorderSide(color: selected ? AppTheme.lime.withValues(alpha: .7) : AppTheme.line),
                   showCheckmark: false,
                 );
               }),
@@ -284,16 +284,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: const Color(0xFF17283A),
+            color: AppTheme.panelRaised,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF31506A)),
+            border: Border.all(color: AppTheme.line),
           ),
           child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.info_outline, color: AppTheme.lime, size: 21),
             SizedBox(width: 10),
             Expanded(child: Text(
               'Bu bölüm teşhis veya tedavi amacı taşımaz. Bilgiler, antrenörünün egzersiz seçimini ve programı mevcut kısıtlamalarına göre değerlendirmesine yardımcı olur. Sağlık bilgisi paylaşmak zorunda değilsin.',
-              style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5),
+              style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.5),
             )),
           ]),
         ),
@@ -310,7 +310,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           subtitle: const Text('Açık rıza metnini görüntüle', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
           children: const [Text(
             'Açık rıza metni: Kalp-dolaşım, tansiyon, solunum, diyabet, sakatlık, eklem-bel-sırt sorunları, ameliyat, düzenli ilaç kullanımı ve doktor kısıtlamaları gibi tarafımdan gönüllü olarak paylaşılan sağlık bilgilerimin; antrenman güvenliğimin değerlendirilmesi, uygun olmayan hareketlerden kaçınılması ve egzersiz programımın mevcut kısıtlamalarıma göre uyarlanması amacıyla HeadtoHead Fitness tarafından işlenmesine açık rıza veriyorum. Bu bilgiler teşhis veya tedavi amacıyla kullanılmaz. Sağlık bilgisi paylaşmak zorunlu değildir; açık rıza vermemem üyelik hizmetinin diğer unsurlarından yararlanmamı engellemez. Açık rızamı geleceğe etkili olarak geri alabileceğimi ve talebimi h2hfitness.destek@gmail.com adresine iletebileceğimi biliyorum.',
-            style: TextStyle(color: Colors.white70, height: 1.5, fontSize: 12),
+            style: TextStyle(color: AppTheme.muted, height: 1.5, fontSize: 12),
           )],
         ),
         const SizedBox(height: 10),
@@ -403,18 +403,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 13),
           Container(
             padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(color: const Color(0xFF3A2028), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF8A3B49))),
+            decoration: BoxDecoration(color: AppTheme.accentSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppTheme.danger)),
             child: Row(children: [
-              const Icon(Icons.error_outline, color: Color(0xFFFF8792)),
+              const Icon(Icons.error_outline, color: AppTheme.danger),
               const SizedBox(width: 9),
-              Expanded(child: Text(_error!, style: const TextStyle(color: Color(0xFFFFC4CA), fontSize: 13))),
+              Expanded(child: Text(_error!, style: const TextStyle(color: AppTheme.danger, fontSize: 13))),
             ]),
           ),
         ],
         const SizedBox(height: 22),
         FilledButton.icon(
           onPressed: _busy ? null : _save,
-          icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.navy)) : const Icon(Icons.arrow_forward_rounded),
+          icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onAccent)) : const Icon(Icons.arrow_forward_rounded),
           label: Text(_busy ? 'Kaydediliyor...' : 'Onayla ve devam et'),
         ),
         const SizedBox(height: 8),
@@ -427,7 +427,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .05),
+        color: AppTheme.panelRaised,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: active ? AppTheme.lime.withValues(alpha: .28) : AppTheme.line),
       ),
@@ -445,7 +445,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 8.5, color: Colors.white70, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 8.5, color: AppTheme.muted, fontWeight: FontWeight.w700),
         ),
       ]),
     ),
@@ -469,14 +469,14 @@ class _LegalDocumentCard extends StatelessWidget {
         leading: Icon(icon, color: AppTheme.lime),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
         subtitle: Text('Sürüm $version • Görüntülemek için dokun', style: const TextStyle(color: AppTheme.muted, fontSize: 11)),
-        children: [SelectableText(content, style: const TextStyle(fontSize: 12, color: Colors.white70, height: 1.5))],
+        children: [SelectableText(content, style: const TextStyle(fontSize: 12, color: AppTheme.muted, height: 1.5))],
       ),
       const Divider(height: 1),
       CheckboxListTile(
         value: value,
         onChanged: (next) => onChanged(next ?? false),
         activeColor: AppTheme.lime,
-        checkColor: AppTheme.navy,
+        checkColor: AppTheme.onAccent,
         controlAffinity: ListTileControlAffinity.leading,
         title: Text(checkboxLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ),
@@ -491,9 +491,9 @@ class _MissingDocumentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF6D5630))),
+    decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.warning)),
     child: Row(children: [
-      const Icon(Icons.info_outline, color: Color(0xFFFFC76A)),
+      const Icon(Icons.info_outline, color: AppTheme.warning),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),

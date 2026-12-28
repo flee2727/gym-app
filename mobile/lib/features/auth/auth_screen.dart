@@ -122,7 +122,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF101A2A), AppTheme.navy, Color(0xFF070B12)],
+              colors: [AppTheme.accentSoft, AppTheme.canvas, AppTheme.panelRaised],
             ),
           ),
           child: SafeArea(
@@ -136,79 +136,40 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppTheme.lime,
-                              borderRadius: BorderRadius.circular(18),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.lime.withValues(alpha: 0.16),
-                                  blurRadius: 28,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: SvgPicture.asset('assets/branding/gym_logo.svg', fit: BoxFit.contain),
+                          SvgPicture.asset(
+                            'assets/branding/gym_logo.svg',
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.contain,
                           ),
                           const SizedBox(width: 12),
-                          const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'H2H FITNESS',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.displayFont,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
-                                ),
+                          const Expanded(
+                            child: Text(
+                              'H2H FITNESS',
+                              style: TextStyle(
+                                color: AppTheme.accent,
+                                fontFamily: 'BarlowCondensed',
+                                fontSize: 29,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
                               ),
-                              SizedBox(height: 3),
-                              Text(
-                                'ÜYE GİRİŞİ',
-                                style: TextStyle(
-                                  color: AppTheme.muted,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 2,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 44),
-                      const Text(
-                        'Güçlü\nhisset.',
-                        style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          fontSize: 58,
-                          height: 0.86,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -3.2,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Antrenmanın, beslenmen ve üyeliğin tek yerde. Kaldığın yerden devam et.',
-                        style: TextStyle(color: AppTheme.muted, fontSize: 13, height: 1.65),
-                      ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF182435), Color(0xFF121B29), Color(0xFF0F1723)],
-                          ),
+                          color: AppTheme.panel,
                           borderRadius: BorderRadius.circular(26),
                           border: Border.all(color: AppTheme.line),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black38, blurRadius: 30, offset: Offset(0, 16)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.accent.withValues(alpha: .08),
+                              blurRadius: 26,
+                              offset: const Offset(0, 12),
+                            ),
                           ],
                         ),
                         child: Form(
@@ -217,15 +178,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                _register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
-                                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 24),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                _register
-                                    ? 'Hesabını oluştur ve spor yolculuğuna başla.'
-                                    : 'Hesabına giriş yap ve kaldığın yerden devam et.',
-                                style: const TextStyle(color: AppTheme.muted, height: 1.45, fontSize: 11.5),
+                                _register ? 'Üye kaydı' : 'Üye girişi',
+                                style: const TextStyle(
+                                  color: AppTheme.accent,
+                                  fontFamily: 'BarlowCondensed',
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1,
+                                ),
                               ),
                               const SizedBox(height: 20),
                               if (_register) ...[
@@ -287,7 +247,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     ? const SizedBox(
                                         width: 22,
                                         height: 22,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.navy),
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onAccent),
                                       )
                                     : Text(_register ? 'Hesap oluştur' : 'Giriş yap'),
                               ),
@@ -342,12 +302,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 22),
-                      const Text(
-                        'H2HFİTNESS  ·  ANTRENMANIN YENİ MERKEZİ',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.muted, fontSize: 9, letterSpacing: 1.2),
                       ),
                     ],
                   ),

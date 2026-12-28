@@ -247,7 +247,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
             gradient: RadialGradient(
               center: Alignment.topLeft,
               radius: 1,
-              colors: [Color(0xFF15241D), AppTheme.navy],
+              colors: [AppTheme.panelRaised, AppTheme.canvas],
             ),
           ),
           child: FutureBuilder<List<Map<String, dynamic>>>(

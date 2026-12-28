@@ -2,6 +2,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from xml.etree import ElementTree as ET
 
 BUNDLE_ID = "com.h2hfitness.h2hfitness"
 DISPLAY_NAME = "H2HFİTNESS"
@@ -46,6 +47,20 @@ if "tel" not in query_schemes:
 
 with info_plist.open("wb") as f:
     plistlib.dump(data, f)
+
+launch_screen = root / "ios" / "Runner" / "Base.lproj" / "LaunchScreen.storyboard"
+if launch_screen.exists():
+    storyboard = ET.parse(launch_screen)
+    for view in storyboard.findall(".//viewController/view[@key='view']"):
+        background = view.find("./color[@key='backgroundColor']")
+        if background is None:
+            background = ET.SubElement(view, "color")
+        background.attrib.clear()
+        background.attrib.update(
+            key="backgroundColor", colorSpace="custom", customColorSpace="sRGB",
+            red=str(229 / 255), green=str(196 / 255), blue=str(169 / 255), alpha="1",
+        )
+    storyboard.write(launch_screen, encoding="utf-8", xml_declaration=True)
 
 if podfile.exists():
     text = podfile.read_text(encoding="utf-8")

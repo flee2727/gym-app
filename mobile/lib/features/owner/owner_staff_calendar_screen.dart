@@ -170,7 +170,7 @@ class _OwnerStaffCalendarScreenState extends State<OwnerStaffCalendarScreen> {
   Widget _summary(List<Map<String,dynamic>> rows)=>Wrap(spacing:8,runSpacing:8,children:[
     _stat('Onaylı ders',rows.where((r)=>r['category']=='Randevu'&&r['status']=='confirmed').length,AppTheme.success),
     _stat('Bekleyen',rows.where((r)=>r['status']=='pending').length,AppTheme.warning),
-    _stat('Grup dersi',rows.where((r)=>r['category']=='Grup dersi').length,const Color(0xFF9DC8F5)),
+    _stat('Grup dersi',rows.where((r)=>r['category']=='Grup dersi').length,AppTheme.blue),
   ]);
   Widget _stat(String label,int value,Color color)=>Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:10),decoration:BoxDecoration(color:AppTheme.panel,borderRadius:BorderRadius.circular(10),border:Border.all(color:AppTheme.surfaceBorder)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$value',style:TextStyle(color:color,fontSize:22,fontWeight:FontWeight.w800)),Text(label)]));
   Widget _dayChip(DateTime day,List<Map<String,dynamic>> rows)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(label:Text('${weekDayLabels[day.weekday-1].substring(0,3)} ${day.day} · ${calendarEventsOn(day,rows).length}'),selected:_date(day)==_date(_day),onSelected:(_)=>setState(()=>_day=day)));

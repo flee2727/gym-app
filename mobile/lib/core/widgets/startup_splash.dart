@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontVariation, ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 
@@ -19,8 +20,8 @@ class StartupSplash extends StatefulWidget {
 
 class _StartupSplashState extends State<StartupSplash>
     with SingleTickerProviderStateMixin {
-  static const _green = Color(0xFFA3E635);
-  static const _lightGreen = Color(0xFFBEF264);
+  static const _burgundy = AppTheme.accent;
+  static const _warmBurgundy = Color(0xFF842C36);
   static const _reveal = Cubic(.16, 1, .3, 1);
   late final _clock = AnimationController(
     vsync: this,
@@ -52,8 +53,8 @@ class _StartupSplashState extends State<StartupSplash>
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    return Scaffold(
-      backgroundColor: const Color(0xFF0E141C),
+    final splash = Scaffold(
+      backgroundColor: AppTheme.canvas,
       body: SafeArea(
         child: AnimatedBuilder(
           animation: _clock,
@@ -86,7 +87,7 @@ class _StartupSplashState extends State<StartupSplash>
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
                           colors: [
-                            _green.withValues(alpha: .055 + .045 * breathe),
+                            AppTheme.sage.withValues(alpha: .13 + .09 * breathe),
                             Colors.transparent
                           ],
                           radius: .7,
@@ -153,8 +154,8 @@ class _StartupSplashState extends State<StartupSplash>
                               const SizedBox(width: 12),
                               Text('en iyisinin bir iyisi',
                                   style: TextStyle(
-                                    color: Color.lerp(const Color(0xFFF8FAFC),
-                                        _lightGreen, mottoGlow),
+                                    color: Color.lerp(
+                                        AppTheme.ink, _burgundy, mottoGlow),
                                     fontFamily: 'Outfit',
                                     fontVariations: const [
                                       FontVariation.weight(700)
@@ -163,8 +164,8 @@ class _StartupSplashState extends State<StartupSplash>
                                     letterSpacing: 2.2,
                                     shadows: [
                                       Shadow(
-                                          color: _green.withValues(
-                                              alpha: .3 + .45 * mottoGlow),
+                                          color: _burgundy.withValues(
+                                              alpha: .1 + .15 * mottoGlow),
                                           blurRadius: 14 + 8 * mottoGlow)
                                     ],
                                   )),
@@ -182,6 +183,14 @@ class _StartupSplashState extends State<StartupSplash>
         ),
       ),
     );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: AppTheme.canvas,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: splash,
+    );
   }
 
   Widget _wordmark(double? shine) {
@@ -198,7 +207,7 @@ class _StartupSplashState extends State<StartupSplash>
       shaderCallback: (bounds) => const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [_lightGreen, _green, Color(0xFF65A30D)],
+        colors: [_warmBurgundy, _burgundy, Color(0xFF410B12)],
         stops: [0, .55, 1],
       ).createShader(bounds),
       child: const Text('H2H', style: style),
@@ -213,8 +222,8 @@ class _StartupSplashState extends State<StartupSplash>
                   fontSize: 54,
                   height: .95,
                   letterSpacing: 1.6,
-                  color: _green,
-                  shadows: [Shadow(color: Color(0x59A3E635), blurRadius: 12)],
+                  color: _burgundy,
+                  shadows: [Shadow(color: Color(0x25530506), blurRadius: 12)],
                 ))),
         if (shine == null)
           h2h
@@ -228,7 +237,7 @@ class _StartupSplashState extends State<StartupSplash>
                 end: Alignment(x + .35, 1),
                 colors: const [
                   Colors.transparent,
-                  Colors.white,
+                  AppTheme.onAccent,
                   Colors.transparent
                 ],
               ).createShader(bounds);
@@ -242,7 +251,7 @@ class _StartupSplashState extends State<StartupSplash>
         shaderCallback: (bounds) => const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFCBD5E1)],
+          colors: [AppTheme.ink, Color(0xFF674A3C)],
           stops: [.3, 1],
         ).createShader(bounds),
         child: const Text('FITNESS', style: style),
@@ -260,7 +269,7 @@ class _StartupSplashState extends State<StartupSplash>
             borderRadius: BorderRadius.circular(10),
             boxShadow: [
               BoxShadow(
-                  color: _green.withValues(alpha: .5 + .45 * pulse),
+                  color: _burgundy.withValues(alpha: .22 + .25 * pulse),
                   blurRadius: 10 + 10 * pulse)
             ],
           ),
@@ -271,11 +280,11 @@ class _StartupSplashState extends State<StartupSplash>
                   decoration: BoxDecoration(
                       gradient: LinearGradient(
                 colors: [
-                  Color(0xFF84CC16),
-                  _green,
-                  _lightGreen,
-                  _green,
-                  Color(0xFF84CC16)
+                  Color(0xFF683039),
+                  _burgundy,
+                  _warmBurgundy,
+                  _burgundy,
+                  Color(0xFF683039)
                 ],
               ))),
               if (sweep != null)
@@ -286,7 +295,7 @@ class _StartupSplashState extends State<StartupSplash>
                           gradient: LinearGradient(
                     colors: [
                       Colors.transparent,
-                      Colors.white,
+                      AppTheme.onAccent,
                       Colors.transparent
                     ],
                   ))),
@@ -303,8 +312,8 @@ class _StartupSplashState extends State<StartupSplash>
           borderRadius: BorderRadius.circular(4),
           gradient: LinearGradient(
             colors: right
-                ? [_green.withValues(alpha: .75), Colors.transparent]
-                : [Colors.transparent, _green.withValues(alpha: .75)],
+                ? [_burgundy.withValues(alpha: .75), Colors.transparent]
+                : [Colors.transparent, _burgundy.withValues(alpha: .75)],
           ),
         ),
       );

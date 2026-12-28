@@ -66,7 +66,7 @@ class MemberPanel extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  accent ? const Color(0xFF25352B) : AppTheme.panelRaised,
+                  accent ? const AppTheme.accentSoft : AppTheme.panelRaised,
                   AppTheme.panel,
                 ],
               ),
@@ -101,7 +101,7 @@ class MemberStatusPill extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: filled ? AppTheme.navy : color,
+              color: filled ? AppTheme.onAccent : color,
               fontWeight: FontWeight.w800,
               fontSize: 11,
             ),

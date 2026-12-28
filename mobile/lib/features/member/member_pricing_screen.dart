@@ -119,7 +119,7 @@ class _MemberPricingScreenState extends State<MemberPricingScreen> {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF292929), AppTheme.navy],
+                    colors: [AppTheme.accentSoft, AppTheme.panel],
                   ),
                   borderRadius: BorderRadius.circular(23),
                   border: Border.all(color: AppTheme.lime.withValues(alpha: .22)),

@@ -40,7 +40,7 @@ class _MemberGrowthHubScreenState extends State<MemberGrowthHubScreen> {
       Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [AppTheme.panelRaised, AppTheme.navy]),
+          gradient: const LinearGradient(colors: [AppTheme.panelRaised, AppTheme.canvas]),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: AppTheme.lime.withValues(alpha: .35)),
         ),
@@ -515,7 +515,7 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
   Expanded(child:ListView(controller: _chatScroll, padding:const EdgeInsets.fromLTRB(18,14,18,18),children:[
    if (_conversation.isEmpty) Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:AppTheme.panel,border:Border.all(color:AppTheme.surfaceBorder),borderRadius:BorderRadius.circular(AppTheme.radiusCard)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Icon(Icons.auto_awesome,color:AppTheme.lime,size:28),SizedBox(height:10),Text('Antrenman yolculuğunda akıllı yardımcın.',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),SizedBox(height:6),
-    Text('Programındaki hareketleri anlamana, ısınma ve dinlenme alışkanlıklarına, dengeli beslenme hakkında genel bilgi edinmene yardımcı olur.',style:TextStyle(color:Colors.white70,height:1.4,fontSize:12)),
+    Text('Programındaki hareketleri anlamana, ısınma ve dinlenme alışkanlıklarına, dengeli beslenme hakkında genel bilgi edinmene yardımcı olur.',style:TextStyle(color:AppTheme.muted,height:1.4,fontSize:12)),
    ])),
    if(_conversation.isEmpty)...[
     const SizedBox(height:18),const Text('NEREDEN BAŞLAYALIM?',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,fontSize:11,letterSpacing:1.2)),
@@ -537,7 +537,7 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
              decoration: BoxDecoration(
-               color: mine ? AppTheme.white : AppTheme.panelRaised,
+               color: mine ? AppTheme.accentSoft : AppTheme.panelRaised,
                border: Border.all(color: AppTheme.surfaceBorder),
                borderRadius: BorderRadius.only(
                  topLeft: Radius.circular(mine ? 18 : 5), topRight: Radius.circular(mine ? 5 : 18),
@@ -545,9 +545,9 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
                ),
              ),
              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-               Text(mine ? 'Sen' : 'H2H Asistan', style: TextStyle(color: mine ? const Color(0xFF505256) : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+               Text(mine ? 'Sen' : 'H2H Asistan', style: TextStyle(color: mine ? AppTheme.accent : AppTheme.muted, fontSize: 11, fontWeight: FontWeight.w700)),
                const SizedBox(height: 5),
-               SelectableText(m['text'] ?? '', style: TextStyle(color: mine ? AppTheme.navy : AppTheme.white, height: 1.55, fontSize: 15)),
+               SelectableText(m['text'] ?? '', style: TextStyle(color: mine ? AppTheme.accent : AppTheme.ink, height: 1.55, fontSize: 15)),
              ]),
            )),
          ],
@@ -799,9 +799,9 @@ class DailyTipsScreen extends StatelessWidget {
   ('Beslenme','Öğünlerinde çeşitliliği önemse; özel diyet gerekiyorsa uzman desteği al.','Kısıtlayıcı diyetlere yönelme.'),
  ];
  @override Widget build(BuildContext context){final tip=tips[DateTime.now().difference(DateTime(2024,1,1)).inDays%tips.length];return Scaffold(appBar:AppBar(title:const Text('GÜNLÜK ÖNERİLER')),body:ListView(padding:const EdgeInsets.all(20),children:[
-  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[AppTheme.panelRaised,AppTheme.navy]),borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[AppTheme.panelRaised,AppTheme.canvas]),borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    const Icon(Icons.lightbulb_outline,color:AppTheme.lime,size:32),const SizedBox(height:12),const Text('BUGÜNÜN ÖNERİSİ',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1.3,fontSize:11)),const SizedBox(height:8),
-   Text(tip.$1,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text(tip.$2,style:const TextStyle(color:Colors.white,height:1.5)),const SizedBox(height:12),Text(tip.$3,style:const TextStyle(color:Colors.white70,fontSize:12)),
+   Text(tip.$1,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const SizedBox(height:8),Text(tip.$2,style:const TextStyle(color:AppTheme.ink,height:1.5)),const SizedBox(height:12),Text(tip.$3,style:const TextStyle(color:AppTheme.muted,fontSize:12)),
   ])),
   const SizedBox(height:22),const Text('HER GÜN HATIRLA',style:TextStyle(color:AppTheme.lime,fontWeight:FontWeight.w900,letterSpacing:1)),
   ...tips.map((t)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.check_circle_outline,color:AppTheme.lime),title:Text(t.$1,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(t.$2,style:const TextStyle(color:AppTheme.muted)))),

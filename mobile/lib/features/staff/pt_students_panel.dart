@@ -326,7 +326,7 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: AppTheme.navy,
+          color: AppTheme.panelRaised,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppTheme.line),
         ),

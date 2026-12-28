@@ -119,10 +119,10 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
       final valid = _hasValidMembership(membership);
       final frozen = freeze != null;
       final statusColor = frozen
-          ? const Color(0xFFFFB84D)
+          ? AppTheme.warning
           : valid
               ? AppTheme.lime
-              : const Color(0xFFFF6B6B);
+              : AppTheme.danger;
       final statusTitle = frozen
           ? 'Üyelik şu anda dondurulmuş'
           : valid
@@ -148,7 +148,7 @@ class _ReceptionDashboardScreenState extends State<ReceptionDashboardScreen> {
               color: AppTheme.panel,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: AppTheme.line),
-              boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 36, offset: Offset(0, 18))],
+              boxShadow: const [BoxShadow(color: Color(0x26530506), blurRadius: 36, offset: Offset(0, 18))],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -585,7 +585,7 @@ class _ReceptionBrand extends StatelessWidget {
               'H2H',
               style: TextStyle(
                 fontFamily: AppTheme.displayFont,
-                color: AppTheme.navy,
+                color: AppTheme.onAccent,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,

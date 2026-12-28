@@ -37,7 +37,7 @@ class Mix4Brand extends StatelessWidget {
               color: AppTheme.lime,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, color: AppTheme.navy, size: 18),
+            child: Icon(icon, color: AppTheme.onAccent, size: 18),
           ),
           const SizedBox(width: 10),
           Flexible(child: Column(

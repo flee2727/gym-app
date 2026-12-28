@@ -84,18 +84,27 @@ jobs:
           # Match the Android launch window to the first Flutter frame.
           from xml.etree import ElementTree as ET
           res = gradle.parent / 'src/main/res'
+
+          def set_style_value(style, name, value):
+              element = style.find(f"./item[@name='{name}']")
+              if element is None:
+                  element = ET.SubElement(style, 'item', name=name)
+              element.text = value
+
           for qualifier in ('values', 'values-night'):
               styles = res / qualifier / 'styles.xml'
               tree = ET.parse(styles)
               for name in ('LaunchTheme', 'NormalTheme'):
                   theme = tree.find(f"./style[@name='{name}']")
-                  theme.find("./item[@name='android:windowBackground']").text = '#0E141C'
-                  ET.SubElement(theme, 'item', name='android:windowLightStatusBar').text = 'false'
+                  set_style_value(theme, 'android:windowBackground', '#E5C4A9')
+                  set_style_value(theme, 'android:windowLightStatusBar', 'true')
+                  set_style_value(theme, 'android:navigationBarColor', '#E5C4A9')
+                  set_style_value(theme, 'android:windowLightNavigationBar', 'true')
               ET.indent(tree, space='    ')
               tree.write(styles, encoding='unicode', xml_declaration=True)
               launch = tree.find("./style[@name='LaunchTheme']")
-              ET.SubElement(launch, 'item', name='android:windowSplashScreenBackground').text = '#0E141C'
-              ET.SubElement(launch, 'item', name='android:windowSplashScreenAnimatedIcon').text = '@android:color/transparent'
+              set_style_value(launch, 'android:windowSplashScreenBackground', '#E5C4A9')
+              set_style_value(launch, 'android:windowSplashScreenAnimatedIcon', '@android:color/transparent')
               modern = res / f'{qualifier}-v31' / 'styles.xml'
               modern.parent.mkdir(exist_ok=True)
               ET.indent(tree, space='    ')

@@ -75,7 +75,7 @@ void main() {
         ));
         await tester.pumpAndSettle();
         expect(find.text('AKTİF PROGRAM'), findsOneWidget);
-        expect(find.text('Antrenmanı Görüntüle'), findsOneWidget);
+        expect(find.text('Antrenmana başla'), findsOneWidget);
         expect(find.text('Antrenman').hitTestable(), findsOneWidget);
         final request = find.text('+ Yeni Program Ekle');
         await tester.scrollUntilVisible(request.hitTestable(), 100);

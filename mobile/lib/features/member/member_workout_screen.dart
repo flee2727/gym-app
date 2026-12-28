@@ -64,7 +64,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: memberSectionAppBar('ANTRENMANIM', _refresh),
+        appBar: memberSectionAppBar('H2H FITNESS', _refresh),
         body: FutureBuilder<List<Map<String, dynamic>>>(
           future: _programs,
           builder: (context, snapshot) {
@@ -87,30 +87,39 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                   programPeriodStatus(program, now: now) == 'Arşiv';
               (isArchived ? past : current).add(program);
             }
+            final heroIndex = current.indexWhere(
+              (program) => programPeriodStatus(program, now: now) == 'Aktif',
+            );
+            if (heroIndex > 0) {
+              current.insert(0, current.removeAt(heroIndex));
+            }
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
               children: [
-                const Row(children: [
-                  Icon(Icons.fitness_center, color: AppTheme.lime, size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
-                      child: Text('PROGRAMLARIN',
-                          style: TextStyle(
-                            color: AppTheme.lime,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1,
-                          ))),
-                ]),
-                const SizedBox(height: 14),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Antrenmanım',
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          fontFamily: 'BarlowCondensed',
+                          fontSize: 44,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.accent,
+                        ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (current.isEmpty)
                   const MemberPanel(
                       child: Text('Henüz aktif antrenman programın yok.')),
-                for (final program in current)
+                for (final (index, program) in current.indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _ProgramCard(
                       program: program,
                       now: now,
+                      featured: index == 0 && heroIndex >= 0,
                       onView: () => _view(program,
                           readOnly: programPeriodStatus(program, now: now) !=
                               'Aktif'),
@@ -123,7 +132,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     leading: const Icon(Icons.event_available_outlined,
-                        color: AppTheme.lime),
+                        color: AppTheme.accent),
                     title: const Text('+ Yeni Program Ekle',
                         style: TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: const Text('Antrenöründen yeni program talep et'),
@@ -167,12 +176,123 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
       );
 }
 
+class MemberTrainingHero extends StatelessWidget {
+  const MemberTrainingHero({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.image = 'assets/branding/workout_editorial.webp',
+  });
+
+  final String title;
+  final String? subtitle;
+  final String image;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final split = MediaQuery.textScalerOf(context).scale(16) > 20
+              ? .68
+              : .56;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                  child: ColoredBox(color: AppTheme.sage),
+                ),
+                Positioned.fill(
+                  left: constraints.maxWidth * (split - .05),
+                  child: Image.asset(
+                    image,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.centerRight,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+                Positioned.fill(
+                  child: CustomPaint(painter: _TrainingHeroStripe(split)),
+                ),
+                Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(minHeight: 134),
+                  padding: EdgeInsets.fromLTRB(
+                    16, 20, constraints.maxWidth * (1 - split), 20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                              color: AppTheme.ink,
+                              fontWeight: FontWeight.w800,
+                              height: 1.05,
+                            ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          subtitle!,
+                          style: const TextStyle(
+                            color: AppTheme.muted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+}
+
+class _TrainingHeroStripe extends CustomPainter {
+  const _TrainingHeroStripe(this.split);
+
+  final double split;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final left = size.width * (split + .03);
+    final right = size.width * (split + .16);
+    final paint = Paint()..color = AppTheme.accent;
+    canvas.drawPath(
+      Path()
+        ..lineTo(right + size.width * .07, 0)
+        ..lineTo(left + size.width * .07, size.height)
+        ..lineTo(0, size.height)
+        ..close(),
+      paint,
+    );
+    canvas.drawPath(
+      Path()
+        ..lineTo(right, 0)
+        ..lineTo(left, size.height)
+        ..lineTo(0, size.height)
+        ..close(),
+      paint..color = AppTheme.panel,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TrainingHeroStripe oldDelegate) =>
+      oldDelegate.split != split;
+}
+
 class _ProgramCard extends StatelessWidget {
   const _ProgramCard(
-      {required this.program, required this.now, required this.onView});
+      {required this.program, required this.now, required this.featured,
+      required this.onView});
 
   final Map<String, dynamic> program;
   final DateTime now;
+  final bool featured;
   final VoidCallback onView;
 
   @override
@@ -190,25 +310,39 @@ class _ProgramCard extends StatelessWidget {
             .inDays
             .clamp(0, duration)
         : 0;
+    final days = (program['days'] as List?) ?? const [];
+    final movementCount = days.fold<int>(0, (count, day) {
+      final items = (day as Map)['workout_items'] as List?;
+      return count + (items?.length ?? 0);
+    });
     return MemberPanel(
-      accent: active,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (featured) ...[
+            MemberTrainingHero(
+              title: program['name'] as String,
+              subtitle: movementCount > 0
+                  ? '${days.length} gün · $movementCount hareket'
+                  : null,
+            ),
+            const SizedBox(height: 14),
+          ],
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             runSpacing: 8,
             children: [
-              Text.rich(
+              if (!featured)
+                Text.rich(
                   TextSpan(children: [
                     const WidgetSpan(
                       alignment: PlaceholderAlignment.middle,
                       child: Padding(
                           padding: EdgeInsets.only(right: 8),
                           child:
-                              Icon(Icons.fitness_center, color: AppTheme.lime)),
+                              Icon(Icons.fitness_center, color: AppTheme.accent)),
                     ),
                     TextSpan(text: program['name'] as String),
                   ]),
@@ -252,13 +386,18 @@ class _ProgramCard extends StatelessWidget {
                 style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
           ],
           const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: onView,
-            child: const Row(children: [
-              Expanded(child: Text('Antrenmanı Görüntüle')),
-              Icon(Icons.chevron_right_rounded),
-            ]),
-          ),
+          if (active)
+            FilledButton.icon(
+              onPressed: onView,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Antrenmana başla'),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: onView,
+              icon: const Icon(Icons.chevron_right_rounded),
+              label: const Text('Antrenmanı Görüntüle'),
+            ),
         ],
       ),
     );
@@ -435,7 +574,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
             const SizedBox(height: 8),
             for (final item in List<Map<String, dynamic>>.from(
                 day['workout_items'] as List))
-              _exercise(item, snapshot.data?[item['id']] ?? 0),
+              _exercise(item, snapshot.hasData ? snapshot.data![item['id']] ?? 0 : null),
           ],
         ],
       ),
@@ -443,26 +582,53 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
     );
   }
 
-  Widget _exercise(Map<String, dynamic> item, int count) {
+  Widget _exercise(Map<String, dynamic> item, int? count) {
     final exercise = item['exercises'] as Map? ?? {};
     final notes = item['notes'] as String? ?? '';
     final weight = item['target_weight'];
+    final target = (item['target_sets'] as num?)?.toInt() ?? 0;
+    final progress = !widget.readOnly && count != null && target > 0
+        ? (count / target).clamp(0.0, 1.0).toDouble()
+        : null;
     return Card(
       child: ListTile(
-        leading: Icon(count > 0 ? Icons.check_circle : Icons.sports_gymnastics,
-            color: count > 0 ? Colors.green : AppTheme.lime),
-        title: Text(exercise['name'] as String? ?? 'Egzersiz'),
-        subtitle: Text([
-          '${item['target_sets']} set × ${item['target_reps']} tekrar',
-          if (weight != null) '$weight kg',
-          if (notes.isNotEmpty) notes,
-          if (count > 0) 'Bugün $count set',
-        ].join(' · ')),
-        trailing: widget.readOnly ? null : IconButton(
-          onPressed: _saving ? null : () => _logSet(item),
-          tooltip: 'Set kaydet',
-          icon: const Icon(Icons.add_task, color: AppTheme.lime),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        leading: Icon(
+          (count ?? 0) > 0 ? Icons.check_circle : Icons.sports_gymnastics,
+          color: (count ?? 0) > 0 ? AppTheme.success : AppTheme.accent,
         ),
+        title: Text(exercise['name'] as String? ?? 'Egzersiz'),
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text([
+              '${item['target_sets']} set × ${item['target_reps']} tekrar',
+              if (weight != null) '$weight kg',
+              if (notes.isNotEmpty) notes,
+            ].join(' · ')),
+            if (progress != null) ...[
+              const SizedBox(height: 7),
+              Text('Bugün $count set · Hedef $target'),
+              const SizedBox(height: 5),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(4),
+                color: AppTheme.accent,
+                backgroundColor: AppTheme.line,
+                semanticsLabel: 'Kaydedilen setler',
+              ),
+            ],
+          ],
+        ),
+        trailing: widget.readOnly
+            ? null
+            : IconButton(
+                onPressed: _saving ? null : () => _logSet(item),
+                tooltip: 'Set kaydet',
+                icon: const Icon(Icons.add_task, color: AppTheme.accent),
+              ),
       ),
     );
   }

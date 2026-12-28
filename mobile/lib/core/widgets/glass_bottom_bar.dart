@@ -29,7 +29,7 @@ class GlassBottomBar extends StatelessWidget {
           borderRadius: radius,
           boxShadow: const [
             BoxShadow(
-                color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 7)),
+                color: Color(0x26530506), blurRadius: 22, offset: Offset(0, 7)),
           ],
         ),
         child: ClipRRect(
@@ -39,14 +39,14 @@ class GlassBottomBar extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: radius,
-                border: Border.all(color: const Color(0x335F789C)),
+                border: Border.all(color: const Color(0x80969588)),
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xE6293848),
-                    Color(0xDE122034),
-                    Color(0xEB101A27)
+                    Color(0xF6F7E8D9),
+                    Color(0xECE5D6C4),
+                    Color(0xE3C5C1B1)
                   ],
                 ),
               ),
@@ -70,7 +70,7 @@ class GlassBottomBar extends StatelessWidget {
   Widget _tab(int index) {
     final tab = tabs[index];
     final selected = index == selectedIndex;
-    final tone = selected ? AppTheme.lime : AppTheme.muted;
+    final tone = selected ? AppTheme.accent : AppTheme.sageInk;
     final radius = BorderRadius.circular(16);
     final label = Text(tab.label,
         textAlign: TextAlign.center,
@@ -93,9 +93,9 @@ class GlassBottomBar extends StatelessWidget {
           decoration: selected && !topIndicator
               ? BoxDecoration(
                   borderRadius: radius,
-                  color: AppTheme.lime.withValues(alpha: .10),
+                  color: AppTheme.accent.withValues(alpha: .10),
                   border:
-                      Border.all(color: AppTheme.lime.withValues(alpha: .25)),
+                      Border.all(color: AppTheme.accent.withValues(alpha: .25)),
                 )
               : null,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -105,11 +105,11 @@ class GlassBottomBar extends StatelessWidget {
                 height: 2,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(2),
-                  color: selected ? AppTheme.lime : Colors.transparent,
+                  color: selected ? AppTheme.accent : Colors.transparent,
                   boxShadow: [
                     if (selected)
                       BoxShadow(
-                        color: AppTheme.lime.withValues(alpha: .7),
+                        color: AppTheme.accent.withValues(alpha: .24),
                         blurRadius: 8,
                       ),
                   ],

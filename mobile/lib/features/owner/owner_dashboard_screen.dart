@@ -230,7 +230,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                             label: 'Süresi yaklaşan',
                             value: '$expiring',
                             hint: '7 gün içinde',
-                            accent: expiring > 0 ? const Color(0xFFFFB84D) : null,
+                            accent: expiring > 0 ? AppTheme.warning : null,
                           ),
                         ],
                       );
@@ -244,7 +244,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF1A2A3A), Color(0xFF121B29)],
+                        colors: [AppTheme.panelRaised, AppTheme.panel],
                       ),
                       border: Border.all(color: AppTheme.blue.withValues(alpha: 0.22)),
                     ),
@@ -286,7 +286,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                               child: LinearProgressIndicator(
                                 minHeight: 7,
                                 value: percent / 100,
-                                backgroundColor: const Color(0x1AFFFFFF),
+                                backgroundColor: AppTheme.panelRaised,
                                 valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.blue),
                               ),
                             ),
@@ -378,7 +378,7 @@ class _OwnerBrand extends StatelessWidget {
               'H2H',
               style: TextStyle(
                 fontFamily: AppTheme.displayFont,
-                color: AppTheme.navy,
+                color: AppTheme.onAccent,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
@@ -574,9 +574,9 @@ class _MemberCard extends StatelessWidget {
     final end = DateTime.tryParse(membership['ends_at'] as String? ?? '');
     if (status != 'active') return const _Status('PASİF', AppTheme.muted);
     if (start != null && start.isAfter(now)) return const _Status('BAŞLANGIÇ BEKLİYOR', AppTheme.blue);
-    if (end == null || end.isBefore(now)) return const _Status('SÜRESİ DOLMUŞ', Color(0xFFFF6B6B));
+    if (end == null || end.isBefore(now)) return const _Status('SÜRESİ DOLMUŞ', AppTheme.danger);
     final remaining = end.difference(now).inDays;
-    if (remaining <= 7) return _Status('$remaining GÜN', const Color(0xFFFFB84D));
+    if (remaining <= 7) return _Status('$remaining GÜN', AppTheme.warning);
     return _Status('$remaining GÜN', AppTheme.lime);
   }
 

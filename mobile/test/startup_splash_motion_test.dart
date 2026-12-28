@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_app/core/theme/app_theme.dart';
 import 'package:gym_app/core/widgets/startup_splash.dart';
 
 void main() {
@@ -11,6 +12,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MaterialApp(home: StartupSplash()));
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppTheme.canvas);
     expect(find.byType(ShaderMask), findsNWidgets(2));
 
     await tester.pump(const Duration(milliseconds: 1300));

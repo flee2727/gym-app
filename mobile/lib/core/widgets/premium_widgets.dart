@@ -22,16 +22,16 @@ class GymEditorialBanner extends StatelessWidget {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min, children: [
           Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: AppTheme.white, fontWeight: FontWeight.w800, height: 1.12)),
+            color: AppTheme.onAccent, fontWeight: FontWeight.w800, height: 1.12)),
           if (subtitle != null) ...[
             const SizedBox(height: 6),
-            Text(subtitle!, style: const TextStyle(color: AppTheme.white, height: 1.35, fontSize: 13)),
+            Text(subtitle!, style: const TextStyle(color: AppTheme.onAccent, height: 1.35, fontSize: 13)),
           ],
         ])),
         if (onTap != null) ...[
           const SizedBox(width: 10),
-          const CircleAvatar(radius: 20, backgroundColor: AppTheme.white,
-            child: Icon(Icons.arrow_outward_rounded, color: AppTheme.navy, size: 19)),
+          const CircleAvatar(radius: 20, backgroundColor: AppTheme.onAccent,
+            child: Icon(Icons.arrow_outward_rounded, color: AppTheme.accent, size: 19)),
         ],
       ]),
     );
@@ -46,7 +46,7 @@ class GymEditorialBanner extends StatelessWidget {
         )),
         const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
           gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0x100D0E10), Color(0x300D0E10), Color(0xED0D0E10)],
+            colors: [Color(0x14530506), Color(0x48530506), Color(0xF52C1512)],
             stops: [0, .3, 1]),
         ))),
         Material(color: Colors.transparent, child: onTap == null
@@ -88,7 +88,7 @@ class ExerciseCatalogueTile extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Container(width: 48, height: 48,
             decoration: BoxDecoration(color: AppTheme.panelRaised, borderRadius: BorderRadius.circular(AppTheme.radiusControl), border: Border.all(color: AppTheme.surfaceBorder)),
-            child: Icon(icon, color: AppTheme.white, size: 23)),
+            child: Icon(icon, color: AppTheme.accent, size: 23)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: Theme.of(context).textTheme.titleMedium),

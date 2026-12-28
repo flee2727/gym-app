@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/auth_providers.dart';
 import 'member_calendar_screen.dart';
 import 'member_dashboard_provider.dart';
+import 'member_dashboard_repository.dart';
 import 'member_nutrition_screen.dart';
 import 'member_notifications_screen.dart';
 import 'member_workout_screen.dart';
@@ -82,18 +83,24 @@ class MemberHomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Günaydın, ${_firstName(data.name)}.',
+                'Merhaba, ${_firstName(data.name)}.',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: AppTheme.ink,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 5),
-              const Text(
-                'Bugünkü ritmini yakala.',
-                style: TextStyle(color: AppTheme.muted, fontSize: 13),
+              const SizedBox(height: 16),
+              const MemberTrainingHero(
+                title: 'Antrenmanım',
+                image: 'assets/branding/gym_editorial_v2.webp',
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () => _open(context, const MemberWorkoutScreen()),
+                icon: const Icon(Icons.fitness_center_rounded),
+                label: const Text('Programını görüntüle'),
+              ),
+              const SizedBox(height: 18),
               _MembershipCard(data: data),
               const SizedBox(height: 12),
               if (data.error != null) ...[
@@ -104,34 +111,29 @@ class MemberHomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               Text('Hızlı erişim', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.fitness_center_rounded,
-                      label: 'Antrenman',
-                      onTap: () => _open(context, const MemberWorkoutScreen()),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (hasPt) ...[
+                      Expanded(
+                        child: _QuickAction(
+                          icon: Icons.restaurant_outlined,
+                          label: 'Beslenme',
+                          onTap: () => _open(context, const MemberNutritionScreen()),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: _QuickAction(
+                        icon: Icons.calendar_month_outlined,
+                        label: 'Takvim',
+                        onTap: () => _open(context, const MemberCalendarScreen()),
+                      ),
                     ),
-                  ),
-                  if (hasPt) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.restaurant_outlined,
-                      label: 'Beslenme',
-                      onTap: () => _open(context, const MemberNutritionScreen()),
-                    ),
-                  ),
                   ],
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.calendar_month_outlined,
-                      label: 'Takvim',
-                      onTap: () => _open(context, const MemberCalendarScreen()),
-                    ),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 24),
               Text('Diğer özellikler', style: Theme.of(context).textTheme.titleLarge),
@@ -152,7 +154,7 @@ class MemberHomeScreen extends ConsumerWidget {
                     leading: title == 'Kuvvet ligi'
                         ? ClipRRect(borderRadius: BorderRadius.circular(10),
                             child: Image.asset('assets/branding/catalogue_v2.webp', width: 48, height: 48, fit: BoxFit.cover))
-                        : Icon(icon, color: AppTheme.lime),
+                        : Icon(icon, color: AppTheme.accent),
                     title: Text(title),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => _open(context, screen),
@@ -194,11 +196,11 @@ class _Brand extends StatelessWidget {
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: AppTheme.lime,
+          color: AppTheme.accent,
           borderRadius: BorderRadius.circular(11),
           boxShadow: [
             BoxShadow(
-              color: AppTheme.lime.withValues(alpha: 0.18),
+              color: AppTheme.accent.withValues(alpha: 0.18),
               blurRadius: 20,
               offset: const Offset(0, 6),
             ),
@@ -209,7 +211,7 @@ class _Brand extends StatelessWidget {
           'H2H',
           style: TextStyle(
             fontFamily: AppTheme.displayFont,
-            color: AppTheme.navy,
+            color: AppTheme.onAccent,
             fontSize: 11,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.8,
@@ -248,119 +250,57 @@ class _Brand extends StatelessWidget {
 
 class _MembershipCard extends StatelessWidget {
   const _MembershipCard({required this.data});
-  final dynamic data;
+  final MemberDashboard data;
 
   @override
   Widget build(BuildContext context) {
-    final days = data.remainingDays as int?;
+    final days = data.remainingDays;
     final active = days != null && days > 0;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1E2D25), Color(0xFF121B29), Color(0xFF0F1723)],
-        ),
-        border: Border.all(color: AppTheme.lime.withValues(alpha: 0.30)),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.lime.withValues(alpha: 0.06),
-            blurRadius: 30,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'KALAN ÜYELİK',
-                  style: TextStyle(
-                    color: AppTheme.lime,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.6,
-                  ),
-                ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppTheme.accentSoft,
+                borderRadius: BorderRadius.circular(12),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: active ? AppTheme.lime : AppTheme.panelRaised,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: active ? AppTheme.lime : AppTheme.line),
-                ),
-                child: Text(
-                  active ? 'AKTİF' : 'PASİF',
-                  style: TextStyle(
-                    color: active ? AppTheme.navy : AppTheme.muted,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
-                  ),
-                ),
+              child: const Icon(
+                Icons.card_membership_outlined,
+                color: AppTheme.accent,
               ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            children: [
-              Text(
-                days == null ? '—' : '$days',
-                style: const TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  color: AppTheme.lime,
-                  fontSize: 54,
-                  height: 0.8,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -3,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  days == null ? 'üyelik bulunamadı' : 'gün kaldı',
-                  style: const TextStyle(color: AppTheme.ink, fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              minHeight: 5,
-              value: days == null ? 0.0 : (days / 30).clamp(0.0, 1.0),
-              backgroundColor: const Color(0x1AFFFFFF),
-              valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.lime),
             ),
-          ),
-          const SizedBox(height: 9),
-          Wrap(
-            spacing: 12, runSpacing: 4,
-            children: [
-              const Text(
-                'Üyeliğini aktif tut',
-                style: TextStyle(color: AppTheme.muted, fontSize: 9.5),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Üyelik',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    days == null
+                        ? 'Üyelik bilgisi yok'
+                        : active
+                            ? '$days gün kaldı'
+                            : 'Yenileme gerekli',
+                    style: const TextStyle(color: AppTheme.muted),
+                  ),
+                ],
               ),
-              Text(
-                active ? 'Devam ediyor' : 'Yenileme gerekli',
-                style: TextStyle(
-                  color: active ? AppTheme.lime : const Color(0xFFFFB84D),
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                ),
+            ),
+            const SizedBox(width: 8),
+            if (active)
+              const Icon(
+                Icons.check_circle_outline,
+                color: AppTheme.success,
+                semanticLabel: 'Aktif',
               ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -384,12 +324,14 @@ class _QuickAction extends StatelessWidget {
         border: Border.all(color: AppTheme.line),
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: AppTheme.lime, size: 22),
+          Icon(icon, color: AppTheme.accent, size: 22),
           const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
           ),
         ],
       ),

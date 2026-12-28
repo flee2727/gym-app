@@ -1,31 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 abstract final class AppTheme {
-  static const navy = Color(0xFF0B1220);
-  static const panel = Color(0xFF121B29);
-  static const panelRaised = Color(0xFF162235);
-  static const line = Color(0xFF223147);
-  static const lime = Color(0xFFC8FF3D);
-  static const blue = Color(0xFF5B8CFF);
-  static const mint = Color(0xFF7CFFB2);
-  static const muted = Color(0xFF8D9AAB);
-  static const ink = Color(0xFFF4F7F2);
+  static const canvas = Color(0xFFE5C4A9);
+  static const accent = Color(0xFF530506);
+  static const sage = Color(0xFF969588);
+  static const sageInk = Color(0xFF4D4E42);
+  static const panel = Color(0xFFF8E8D8);
+  static const panelRaised = Color(0xFFEBD7C2);
+  static const line = Color(0xFFAB8D7B);
+  static const controlBorder = Color(0xFF927562);
+  static const onAccent = Color(0xFFFFF1E4);
+  static const ink = Color(0xFF281A16);
+  static const muted = Color(0xFF624B41);
+  static const accentSoft = Color(0xFFEBD0C4);
+  static const blue = Color(0xFF405C69);
+  static const orange = Color(0xFF87441F);
+  static const danger = Color(0xFF972F2B);
+  static const warning = Color(0xFF7A4A12);
+  static const success = Color(0xFF306142);
 
-  static const white = ink;
+  // Existing accent uses follow the brand; success retains its own tone.
+  static const lime = accent;
+  static const mint = success;
   static const surfaceBorder = line;
-  static const accentSoft = Color(0xFF304222);
-  static const orange = Color(0xFFFF7518);
-  static const danger = Color(0xFFFF626C);
-  static const warning = Color(0xFFFFBC67);
-  static const success = mint;
   static const radiusCard = 18.0;
   static const radiusControl = 12.0;
 
   static const displayFont = 'BricolageGrotesque';
   static const bodyFont = 'Manrope';
 
-  static ThemeData get dark {
-    final baseText = ThemeData.dark().textTheme.apply(
+  static ThemeData get dark => warm;
+
+  static ThemeData get warm {
+    final baseText = ThemeData.light().textTheme.apply(
       fontFamily: bodyFont,
       bodyColor: ink,
       displayColor: ink,
@@ -43,25 +51,33 @@ abstract final class AppTheme {
     );
 
     final scheme = ColorScheme.fromSeed(
-      seedColor: lime,
-      brightness: Brightness.dark,
-      primary: lime,
-      onPrimary: navy,
-      secondary: blue,
-      onSecondary: Colors.white,
+      seedColor: accent,
+      brightness: Brightness.light,
+      primary: accent,
+      onPrimary: onAccent,
+      primaryContainer: accentSoft,
+      onPrimaryContainer: accent,
+      secondary: sageInk,
+      onSecondary: onAccent,
+      secondaryContainer: Color(0xFFDFDCCE),
+      onSecondaryContainer: sageInk,
       surface: panel,
       onSurface: ink,
-      error: const Color(0xFFFF6B75),
+      onSurfaceVariant: muted,
+      outline: controlBorder,
+      outlineVariant: line,
+      error: danger,
+      onError: onAccent,
     );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       colorScheme: scheme,
       fontFamily: bodyFont,
       textTheme: textTheme,
-      scaffoldBackgroundColor: navy,
-      canvasColor: navy,
+      scaffoldBackgroundColor: canvas,
+      canvasColor: canvas,
       cardColor: panel,
       dividerColor: line,
       cardTheme: CardThemeData(
@@ -74,8 +90,9 @@ abstract final class AppTheme {
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: navy,
+        backgroundColor: canvas,
         foregroundColor: ink,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -107,15 +124,15 @@ abstract final class AppTheme {
         filled: true,
         fillColor: panelRaised,
         labelStyle: const TextStyle(color: muted, fontSize: 13),
-        hintStyle: TextStyle(color: muted.withValues(alpha: 0.75), fontSize: 13),
+        hintStyle: const TextStyle(color: muted, fontSize: 13),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF2A3A52)),
+          borderSide: const BorderSide(color: controlBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF2A3A52)),
+          borderSide: const BorderSide(color: controlBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -125,7 +142,7 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: lime,
-          foregroundColor: navy,
+          foregroundColor: onAccent,
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           textStyle: const TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w800, fontSize: 14),

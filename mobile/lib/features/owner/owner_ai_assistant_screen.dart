@@ -119,7 +119,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
                 SizedBox(height: 6),
                 Text(
                   'Yönetim asistanı, salon operasyon verilerini yurt dışındaki Groq hizmetine gönderebilir. Üye adı, telefonu ve sağlık verisi gönderilmez. İzin vermemeniz temel hizmetleri etkilemez.',
-                  style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 12),
+                  style: TextStyle(color: AppTheme.muted, height: 1.4, fontSize: 12),
                 ),
               ]),
             ),
@@ -230,7 +230,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF29445A), Color(0xFF111D2C)],
+                  colors: [AppTheme.accentSoft, AppTheme.panel],
                 ),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: AppTheme.lime.withValues(alpha: .3)),
@@ -247,7 +247,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
                   SizedBox(height: 6),
                   Text(
                     'Bugünkü dersler, kapasite, katılım, PT randevuları, personel vardiyaları ve aktif üyelikler hakkında soru sor.',
-                    style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 12),
+                    style: TextStyle(color: AppTheme.muted, height: 1.4, fontSize: 12),
                   ),
                 ],
               ),

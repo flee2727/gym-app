@@ -335,7 +335,7 @@ class _WaterCard extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF1B2B3A), Color(0xFF121B29)],
+            colors: [AppTheme.panelRaised, AppTheme.panel],
           ),
           border: Border.all(color: AppTheme.blue.withValues(alpha: 0.25)),
         ),
@@ -408,7 +408,7 @@ class _WaterCard extends StatelessWidget {
                         child: Icon(
                           Icons.water_drop_outlined,
                           size: 15,
-                          color: filled ? const Color(0xFFB9CCFF) : AppTheme.muted,
+                          color: filled ? AppTheme.blue : AppTheme.muted,
                         ),
                       ),
                     );

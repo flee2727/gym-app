@@ -278,7 +278,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.fitness_center_rounded,
-                    color: AppTheme.navy),
+                    color: AppTheme.onAccent),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -493,7 +493,7 @@ class _PtProgramEditorScreenState extends State<PtProgramEditorScreen> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.lime,
-                        foregroundColor: AppTheme.navy,
+                        foregroundColor: AppTheme.onAccent,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 15),
                         minimumSize: const Size.fromHeight(54),

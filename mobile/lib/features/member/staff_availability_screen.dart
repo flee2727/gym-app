@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StaffAvailabilityScreen extends StatefulWidget {
@@ -91,7 +92,7 @@ class _StaffAvailabilityScreenState extends State<StaffAvailabilityScreen> {
 
               return Card(
                 child: ListTile(
-                  leading: const CircleAvatar(backgroundColor:const Color(0x22A6FF00),child:const Icon(Icons.fitness_center,color:Color(0xFFA6FF00))),
+                  leading: const CircleAvatar(backgroundColor: AppTheme.accentSoft, child: Icon(Icons.fitness_center, color: AppTheme.accent)),
                   title: Text(profile['full_name']?.toString() ?? 'Eğitmen'),
                   subtitle: Text(
                     '$dayLabel • $timeRange${note.isEmpty ? '' : ' • $note'}',

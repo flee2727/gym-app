@@ -302,7 +302,7 @@ class _WeekStrip extends StatelessWidget {
                 Text(
                   dayNames[index],
                   style: TextStyle(
-                    color: selected ? AppTheme.navy.withValues(alpha: 0.65) : AppTheme.muted,
+                    color: selected ? AppTheme.onAccent.withValues(alpha: 0.88) : AppTheme.muted,
                     fontSize: 8,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.4,
@@ -313,7 +313,7 @@ class _WeekStrip extends StatelessWidget {
                   '${day.day}',
                   style: TextStyle(
                     fontFamily: AppTheme.displayFont,
-                    color: selected ? AppTheme.navy : AppTheme.ink,
+                    color: selected ? AppTheme.onAccent : AppTheme.ink,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),

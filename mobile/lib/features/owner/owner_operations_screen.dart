@@ -125,7 +125,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
                 final p = r['profiles'] as Map? ?? {};
                 return Card(
                   child: ListTile(
-                    leading: const Mix4IconBadge(icon: Icons.pause_circle_outline_rounded, color: Color(0xFFFFB84D)),
+                    leading: const Mix4IconBadge(icon: Icons.pause_circle_outline_rounded, color: AppTheme.warning),
                     title: Text(p['full_name'] as String? ?? 'Üye'),
                     subtitle: Text('${r['starts_on']} – ${r['ends_on']}\n${r['reason'] ?? ''}'),
                     isThreeLine: true,

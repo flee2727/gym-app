@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/mix4_ui.dart';
 
@@ -67,7 +68,7 @@ class _PtAppointmentsScreenState extends State<PtAppointmentsScreen> {
             if ((row['member_note'] as String? ?? '').isNotEmpty) Text('Not: ${row['member_note']}'),
             const SizedBox(height: 8),
             Row(children: [
-              Chip(backgroundColor:const Color(0x22A6FF00),label: Text({'pending':'Onay bekliyor','confirmed':'Onaylandı','cancelled':'İptal edildi','completed':'Tamamlandı'}[status] ?? status)),
+              Chip(backgroundColor:AppTheme.accentSoft,label: Text({'pending':'Onay bekliyor','confirmed':'Onaylandı','cancelled':'İptal edildi','completed':'Tamamlandı'}[status] ?? status)),
               const Spacer(),
               if (status == 'pending') ...[
                 TextButton(onPressed: _busy ? null : () => _setStatus(row['id'] as String, 'cancelled'), child: const Text('Reddet')),

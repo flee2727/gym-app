@@ -94,7 +94,7 @@ void main() {
         }
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.dark,
+          theme: AppTheme.warm,
           home: StartupSplash(
             message: snapshot.hasError ? 'Uygulama başlatılamadı.' : null,
           ),

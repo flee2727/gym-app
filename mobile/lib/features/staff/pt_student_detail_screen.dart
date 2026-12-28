@@ -143,7 +143,7 @@ class _PtStudentDetailScreenState extends State<PtStudentDetailScreen> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.navy,
+                    color: AppTheme.panelRaised,
                     border: Border.all(color: AppTheme.lime, width: 2),
                   ),
                   child: FittedBox(
@@ -354,7 +354,7 @@ class _DetailTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = highlighted ? AppTheme.navy : AppTheme.ink;
+    final foreground = highlighted ? AppTheme.onAccent : AppTheme.ink;
     return Material(
       color: highlighted ? AppTheme.lime : AppTheme.panel,
       shape: RoundedRectangleBorder(
@@ -367,7 +367,7 @@ class _DetailTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            Icon(icon, color: highlighted ? AppTheme.navy : AppTheme.lime),
+            Icon(icon, color: highlighted ? AppTheme.onAccent : AppTheme.lime),
             const SizedBox(width: 9),
             Expanded(
                 child: Column(
@@ -388,13 +388,13 @@ class _DetailTile extends StatelessWidget {
                         maxLines: paired ? 2 : null,
                         overflow: paired ? TextOverflow.ellipsis : null,
                         style: TextStyle(
-                            color: highlighted ? AppTheme.navy : AppTheme.muted,
+                            color: highlighted ? AppTheme.onAccent : AppTheme.muted,
                             fontSize: 12,
                             height: paired ? 1.2 : null)),
                   ],
                 ])),
             if (highlighted)
-              const Icon(Icons.chevron_right_rounded, color: AppTheme.navy),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.onAccent),
           ]),
         ),
       ),

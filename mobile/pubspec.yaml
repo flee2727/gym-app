@@ -34,6 +34,7 @@ flutter:
   assets:
     - assets/branding/catalogue_v2.webp
     - assets/branding/gym_editorial_v2.webp
+    - assets/branding/workout_editorial.webp
     - assets/branding/gym_logo.svg
     - assets/fonts/BarlowCondensed-OFL.txt
     - assets/fonts/Outfit-OFL.txt
