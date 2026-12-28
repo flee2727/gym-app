@@ -6,6 +6,7 @@ import '../../core/services/push_device_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/dated_activity_list.dart';
 import '../../core/widgets/mix4_ui.dart';
 
 class NotificationInboxScreen extends StatefulWidget {
@@ -184,174 +185,114 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
             ));
   }
 
-  Widget _section(String label, List<Map<String, dynamic>> rows) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Flexible(
-              child: Text(label,
-                  style: const TextStyle(
-                    color: AppTheme.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .6,
-                  )),
-            ),
-            const SizedBox(width: 8),
-            const Expanded(child: Divider(color: AppTheme.line)),
-            const SizedBox(width: 8),
-            Text('${rows.length} kayıt',
-                style: const TextStyle(
-                  color: AppTheme.muted,
-                  fontSize: 11,
-                )),
-          ]),
-          const SizedBox(height: 8),
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _NotificationCard(
-                row: row,
-                onOpen: _busy || row['event_type'] != 'pt_message'
-                    ? null
-                    : () => _openMessage(
-                        row['id'] as String, row['read_at'] != null),
-                onRead: _busy || row['read_at'] != null
-                    ? null
-                    : () => _markRead([row['id'] as String]),
-              ),
-            ),
-        ],
-      );
-
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: mix4AppBar(
-          title: 'Bildirimler',
-          eyebrow: 'H2H FITNESS',
-          icon: Icons.notifications_none_rounded,
+        appBar: AppBar(
+          titleSpacing: 12,
+          title: Text(
+            'Bildirimler',
+            style: Theme.of(context).textTheme.headlineMedium,
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [
-            IconButton.filledTonal(
-                tooltip: 'Bildirim ayarları',
-                onPressed: _permissions,
-                icon: const Icon(Icons.settings_outlined)),
-            IconButton.filledTonal(
-                tooltip: 'Yenile',
-                onPressed: _busy ? null : _refresh,
-                icon: const Icon(Icons.refresh_rounded)),
-            const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'Bildirim ayarları',
+              onPressed: _permissions,
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            IconButton(
+              tooltip: 'Yenile',
+              onPressed: _busy ? null : _refresh,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            const SizedBox(width: 4),
           ],
         ),
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.topLeft,
-              radius: 1,
-              colors: [AppTheme.panelRaised, AppTheme.canvas],
-            ),
-          ),
-          child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: _notifications,
-            builder: (context, snapshot) {
-              if (!snapshot.hasData &&
-                  snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return Center(
-                    child: TextButton.icon(
+        body: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _notifications,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData &&
+                snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: TextButton.icon(
                   onPressed: _refresh,
                   icon: const Icon(Icons.refresh),
                   label: const Text('Bildirimler yüklenemedi. Tekrar dene.'),
-                ));
-              }
-              final rows = snapshot.data ?? [];
-              final unread = [
-                for (final row in rows)
-                  if (row['read_at'] == null) row['id'] as String,
-              ];
-              final now = DateTime.now();
-              final today = <Map<String, dynamic>>[];
-              final earlier = <Map<String, dynamic>>[];
-              for (final row in rows.where(_filter.matches)) {
-                final date = _notificationDate(row['created_at']);
-                (DateUtils.isSameDay(date, now) ? today : earlier).add(row);
-              }
-              return RefreshIndicator(
-                onRefresh: () async {
-                  if (!_busy) await _refresh();
-                },
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                  children: [
-                    Row(children: [
-                      const Icon(Icons.circle, size: 7, color: AppTheme.lime),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                          child: Text('SON 100 KAYIT',
-                              style: TextStyle(
-                                color: AppTheme.muted,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.15,
-                              ))),
+                ),
+              );
+            }
+            final rows = snapshot.data ?? [];
+            final unread = [
+              for (final row in rows)
+                if (row['read_at'] == null) row['id'] as String,
+            ];
+            final groups = activityByDay(rows.where(_filter.matches));
+            final now = DateTime.now();
+            return RefreshIndicator(
+              onRefresh: () async {
+                if (!_busy) await _refresh();
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                    16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Son 100 bildirim'),
                       Mix4Badge(label: '${unread.length} YENİ'),
-                    ]),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text('Bildirimler',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
-                                ?.copyWith(fontWeight: FontWeight.w800)),
-                        OutlinedButton.icon(
-                          onPressed: _busy || unread.isEmpty
-                              ? null
-                              : () => _markRead(unread),
-                          icon: const Icon(Icons.done_all, size: 16),
-                          label: const Text('Tümünü Okundu Say'),
-                        ),
-                      ],
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _busy || unread.isEmpty
+                          ? null
+                          : () => _markRead(unread),
+                      icon: const Icon(Icons.done_all, size: 16),
+                      label: const Text('Tümünü Okundu Say'),
                     ),
-                    const SizedBox(height: 5),
-                    const Text(
-                        'Okunmamış bildirimleri takip et ve tek dokunuşla okundu işaretle.',
-                        style: TextStyle(color: AppTheme.muted, height: 1.4)),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final filter in _NotificationFilter.values)
-                          ChoiceChip(
-                            label: Text(filter.label),
-                            selected: filter == _filter,
-                            showCheckmark: false,
-                            selectedColor: AppTheme.lime.withValues(alpha: .14),
-                            backgroundColor: AppTheme.panel,
-                            side: BorderSide(
-                                color: filter == _filter
-                                    ? AppTheme.lime.withValues(alpha: .45)
-                                    : AppTheme.line),
-                            labelStyle: TextStyle(
-                                color: filter == _filter
-                                    ? AppTheme.lime
-                                    : AppTheme.muted),
-                            onSelected: (_) => setState(() => _filter = filter),
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    children: [
+                      for (final filter in _NotificationFilter.values)
+                        ActivityFilterChip(
+                          label: filter.label,
+                          selected: filter == _filter,
+                          onSelected: () => setState(() => _filter = filter),
+                        ),
+                    ],
+                  ),
+                  for (final group in groups.entries)
+                    ActivityDayCard(
+                      label: activityDayLabel(group.key, now),
+                      rows: [
+                        for (final row in group.value)
+                          _NotificationRow(
+                            row: row,
+                            onOpen: _busy || row['event_type'] != 'pt_message'
+                                ? null
+                                : () => _openMessage(row['id'] as String,
+                                    row['read_at'] != null),
+                            onRead: _busy || row['read_at'] != null
+                                ? null
+                                : () => _markRead([row['id'] as String]),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    if (today.isNotEmpty) _section('BUGÜN', today),
-                    if (earlier.isNotEmpty)
-                      _section('ÖNCEKİ BİLDİRİMLER', earlier),
-                    if (today.isEmpty && earlier.isEmpty)
-                      Mix4EmptyState(
+                  if (groups.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Mix4EmptyState(
                         icon: Icons.notifications_none_rounded,
                         title: rows.isEmpty
                             ? 'Henüz bildirim yok'
@@ -360,20 +301,17 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
                             ? 'Yeni bildirimler geldiğinde burada görünecek.'
                             : 'Diğer bildirimleri görmek için filtreyi değiştir.',
                       ),
-                  ],
-                ),
-              );
-            },
-          ),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       );
 }
 
-DateTime? _notificationDate(Object? value) =>
-    DateTime.tryParse(value?.toString() ?? '')?.toLocal();
-
-class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.row, this.onOpen, this.onRead});
+class _NotificationRow extends StatelessWidget {
+  const _NotificationRow({required this.row, this.onOpen, this.onRead});
 
   final Map<String, dynamic> row;
   final VoidCallback? onOpen;
@@ -382,101 +320,82 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final read = row['read_at'] != null;
-    final type = row['event_type'];
-    final category = _isMessage(type)
-        ? 'MESAJ'
-        : _isAppointment(type)
-            ? 'RANDEVU'
-            : 'BİLDİRİM';
-    final date = _notificationDate(row['created_at']);
-    final local = MaterialLocalizations.of(context);
-    final tone = read ? AppTheme.muted : AppTheme.lime;
+    final event = row['event_type'];
+    final icon = _isMessage(event)
+        ? Icons.chat_bubble_outline_rounded
+        : _isAppointment(event)
+            ? Icons.event_outlined
+            : Icons.notifications_none_rounded;
+    final time = activityTime(row['created_at']);
     final body = row['body']?.toString();
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppTheme.panel,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-            color: read ? AppTheme.line : AppTheme.lime.withValues(alpha: .38)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen ?? onRead,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Mix4IconBadge(
-              icon: read
-                  ? Icons.notifications_none_rounded
-                  : Icons.notifications_active_rounded,
-              color: tone,
-              size: 42,
+
+    return InkWell(
+      onTap: onOpen ?? onRead,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(13, 13, 13, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppTheme.panelRaised,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: AppTheme.accent, size: 21),
             ),
             const SizedBox(width: 10),
             Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                        child: Wrap(
-                      spacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Mix4Badge(label: category, color: tone),
-                        if (!read)
-                          const Text('Yeni',
-                              style: TextStyle(
-                                  color: AppTheme.muted, fontSize: 11)),
-                      ],
-                    )),
-                    if (read)
-                      const Icon(Icons.check_rounded,
-                          color: AppTheme.lime,
-                          size: 16,
-                          semanticLabel: 'Okundu')
-                    else
-                      const Padding(
-                        padding: EdgeInsets.only(top: 5, left: 4),
-                        child: Icon(Icons.circle,
-                            size: 10,
-                            color: AppTheme.lime,
-                            semanticLabel: 'Okunmamış'),
-                      ),
-                  ]),
-                  const SizedBox(height: 7),
-                  Text(row['title']?.toString() ?? 'Bildirim',
-                      style: TextStyle(
-                        fontWeight: read ? FontWeight.w600 : FontWeight.w800,
-                        fontSize: 15,
-                      )),
-                  if (body != null && body.isNotEmpty)
-                    Text(body,
-                        style: const TextStyle(
-                            color: AppTheme.muted, height: 1.4)),
-                  if (!read) const Divider(height: 16, color: AppTheme.line),
-                  if (read) const SizedBox(height: 7),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    children: [
-                      if (date != null)
-                        Text(
-                            '${local.formatCompactDate(date)} ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date), alwaysUse24HourFormat: true)}',
-                            style: const TextStyle(
-                                color: AppTheme.muted, fontSize: 11)),
-                      if (!read)
-                        TextButton(
-                          onPressed: onRead,
-                          child: const Text('Okundu işaretle →'),
-                        ),
-                    ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    row['title']?.toString() ?? 'Bildirim',
+                    style: TextStyle(
+                      fontWeight: read ? FontWeight.w700 : FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
-                ])),
-          ]),
+                  if (body != null && body.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      body,
+                      style:
+                          const TextStyle(color: AppTheme.muted, fontSize: 12),
+                    ),
+                  ],
+                  if (!read)
+                    TextButton(
+                      onPressed: onRead,
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      child: const Text('Okundu işaretle →'),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (time != null)
+                  Text(
+                    MaterialLocalizations.of(context).formatTimeOfDay(
+                      TimeOfDay.fromDateTime(time),
+                      alwaysUse24HourFormat: true,
+                    ),
+                    style: const TextStyle(color: AppTheme.muted, fontSize: 11),
+                  ),
+                const SizedBox(height: 4),
+                Icon(
+                  read ? Icons.check_rounded : Icons.circle,
+                  color: AppTheme.accent,
+                  size: read ? 16 : 8,
+                  semanticLabel: read ? 'Okundu' : 'Okunmamış',
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
