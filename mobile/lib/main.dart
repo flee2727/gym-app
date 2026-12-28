@@ -29,7 +29,9 @@ Future<bool> _initialize() async {
       if (uri == null ||
           uri.scheme != 'h2hfitness' ||
           uri.host != 'login-callback' ||
-          !handled.add(uri)) return;
+          !handled.add(uri)) {
+        return;
+      }
       if (isGoogleSignInLink(uri)) {
         if (passwordRecovery.phase != RecoveryPhase.idle) return;
         if (!hasGoogleSignInCode(uri)) {
