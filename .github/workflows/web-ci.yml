@@ -1,0 +1,70 @@
+name: H2H FITNESS web packages
+
+on:
+  push:
+    branches: [design/mix4]
+    paths:
+      - 'admin-web/**'
+      - 'mobile/**'
+      - '.github/workflows/web-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  admin-web:
+    name: Validate admin web and package static files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check admin scripts
+        run: |
+          node --check server.js
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const html = readFileSync('admin-web/index.html', 'utf8');
+          for (const [index, match] of [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].entries()) {
+            const path = `${process.env.RUNNER_TEMP}/admin-script-${index}.mjs`;
+            writeFileSync(path, match[1]);
+            execFileSync(process.execPath, ['--check', path], { stdio: 'inherit' });
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-admin-web-${{ github.sha }}
+          path: admin-web/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  member-web:
+    name: Build Flutter member web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build with public Supabase configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY"
+          flutter build web --release --no-pub \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h2hfitness-member-web-${{ github.sha }}
+          path: mobile/build/web/
+          if-no-files-found: error

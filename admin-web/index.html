@@ -1,56 +1,257 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>H2H FITNESS | Yönetim</title><meta name="description" content="H2H FITNESS salon yönetim paneli — üyeler, personel, vardiyalar, yoklama, randevular, paketler, bildirimler ve raporlar."><meta property="og:title" content="H2H FITNESS | Yönetim"><meta property="og:description" content="H2H FITNESS salon yönetim paneli — üyeler, personel, vardiyalar, yoklama, randevular, paketler, bildirimler ve raporlar."><style>
-*{box-sizing:border-box}body{margin:0;background:#111;color:#fafafa;font:16px system-ui}aside{background:#191919;padding:24px;min-height:100vh}body{display:grid;grid-template-columns:260px 1fr}h1{font-size:28px}h2{font-size:18px}small{color:#aaa}button{font:inherit;cursor:pointer}nav button{display:block;width:100%;text-align:left;background:transparent;color:#ccc;border:0;padding:13px;border-radius:8px}nav button:hover,nav button[aria-current=true]{background:#333;color:#ff8a40}main{padding:32px;min-width:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}.card,section{background:#202020;border:1px solid #383838;border-radius:14px;padding:20px;margin-bottom:16px}.metric{font-size:32px;color:#ff8a40;margin:12px 0}header{display:flex;justify-content:space-between;align-items:center;gap:12px}.tag{color:#ffb98b;border:1px solid #76543e;padding:8px;border-radius:8px}input{background:#111;color:white;border:1px solid #555;border-radius:8px;padding:12px;width:100%;font:inherit}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:14px;border-bottom:1px solid #444}a{color:#ff8a40}@media(max-width:800px){body{grid-template-columns:1fr}aside{min-height:0}main{padding:16px}nav{display:flex;overflow:auto}nav button{width:auto;white-space:nowrap}}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #f97316;outline-offset:3px}td button{margin:3px;white-space:normal}form textarea{min-height:100px}table{overflow-wrap:anywhere} [hidden]{display:none!important}main button{background:#292929;color:#fafafa;border:1px solid #555;border-radius:8px;padding:9px 13px;margin:4px}main button:hover{border-color:#ff8a40}main button:disabled{opacity:.45;cursor:not-allowed}select,textarea{background:#111;color:#fafafa;border:1px solid #555;border-radius:8px;padding:10px;font:inherit;max-width:100%}form.card label{display:block;margin:10px 0}.table-scroll{overflow:auto;max-width:100%}th{background:#242424}tr:hover td{background:#252525}aside{position:sticky;top:0;height:100vh;overflow:auto}@media(max-width:800px){aside{position:static;height:auto}th,td{padding:9px}} 
-:root{--navy:#0B1220;--panel:#121B29;--panelRaised:#162235;--line:#223147;--lime:#C8FF3D;--blue:#5B8CFF;--mint:#7CFFB2;--muted:#8D9AAB;--ink:#F4F7F2}
-html{background:var(--navy)}
-body{background:radial-gradient(1100px 600px at 85% -10%,rgba(91,140,255,.13),transparent 60%),radial-gradient(800px 500px at 0% 100%,rgba(200,255,61,.05),transparent 55%),var(--navy);color:var(--ink);font-family:"Manrope","Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.5}
-aside{background:linear-gradient(180deg,#121B29 0%,#0B1220 100%);border-right:1px solid var(--line);padding:26px 18px}
-aside h2{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;font-size:21px;letter-spacing:-.6px;margin:0 0 4px}
-aside h2 span{color:var(--lime)!important}
-aside small{color:var(--muted);font-size:11px}
-nav{margin-top:24px;display:flex;flex-direction:column;gap:4px}
-nav button{background:transparent;color:var(--muted);border:1px solid transparent;border-radius:12px;padding:11px 12px;font-size:12.5px;font-weight:600;transition:background .16s,border-color .16s,color .16s}
-nav button:hover{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--ink)}
-nav button[aria-current=true]{background:rgba(200,255,61,.10);color:var(--lime);border-color:rgba(200,255,61,.20);box-shadow:inset 3px 0 0 var(--lime)}
-main{padding:30px 34px;background:transparent}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:22px}
-header h1{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;font-size:32px;letter-spacing:-1.2px;margin:0}
-h1{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;letter-spacing:-.8px}
-h2{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;font-size:18px;letter-spacing:-.3px;margin:0 0 12px}
-p{color:#b9c4d3}
-small{color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.card,section{background:linear-gradient(160deg,rgba(22,34,53,.96),rgba(18,27,41,.96));border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:0 18px 40px rgba(0,0,0,.16)}
-.card small{display:block;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
-.metric{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;font-size:38px;line-height:1;color:var(--lime);margin:14px 0 5px;letter-spacing:-1.4px}
-.tag{display:inline-flex;align-items:center;border:1px solid rgba(200,255,61,.22);background:rgba(200,255,61,.08);color:var(--lime);padding:7px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.5px}
-input,select,textarea{background:#0C1420;color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:11px 12px;font:inherit;max-width:100%;transition:border-color .16s,box-shadow .16s}
-input:focus,select:focus,textarea:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(200,255,61,.10);outline:none}
-button{font:inherit;cursor:pointer}
-main button,#logout{background:var(--panelRaised);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 13px;margin:4px;font-weight:600;transition:border-color .16s,color .16s,background .16s}
-main button:hover,#logout:hover{border-color:var(--lime);color:var(--lime);background:rgba(200,255,61,.06)}
-main button:disabled{opacity:.4;cursor:not-allowed}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
-th{background:#162235;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase}
-tr:hover td{background:rgba(91,140,255,.05)}
-a{color:var(--lime)}
-.table-scroll{border:1px solid var(--line);border-radius:14px;overflow:auto}
-form.card label{display:block;margin:10px 0;color:var(--muted);font-size:12px;font-weight:600}
-form.card label input,form.card label select,form.card label textarea{margin-top:6px;color:var(--ink)}
-#login{background:radial-gradient(800px 500px at 70% 10%,rgba(91,140,255,.20),transparent 60%),radial-gradient(600px 400px at 10% 90%,rgba(200,255,61,.08),transparent 55%),var(--navy)!important;color:var(--ink)!important}
-#login h1{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;font-size:34px;letter-spacing:-1.2px;text-align:center;margin:0 0 6px}
-#login label{display:grid;gap:7px;color:var(--muted);font-size:11px;font-weight:700;min-width:320px}
-#login input{background:#0C1420!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:11px!important}
-#login button[type=submit]{background:var(--lime)!important;color:var(--navy)!important;border:1px solid var(--lime)!important;border-radius:12px!important;padding:12px 16px!important;font-weight:900!important;margin-top:6px}
-#login p{color:#FF8792!important;margin:0;min-height:20px;text-align:center}
-#error{color:#FF8792}
-dialog{background:var(--panel)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:20px!important;box-shadow:0 30px 80px rgba(0,0,0,.55)!important}
-dialog button{background:var(--panelRaised)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:10px!important;padding:9px 13px!important;margin:4px!important;font:inherit!important;cursor:pointer!important}
-dialog button:first-child{background:var(--lime)!important;color:var(--navy)!important;border-color:var(--lime)!important;font-weight:800!important}
-@media(max-width:800px){body{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:18px}nav{flex-direction:row;overflow:auto;margin-top:14px}nav button{width:auto;white-space:nowrap}main{padding:18px}header h1{font-size:25px}#login label{min-width:0;width:min(360px,calc(100vw - 48px))}}
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>H2H FITNESS | Yönetim</title><meta name="description" content="H2H FITNESS salon yönetim paneli — üyeler, personel, vardiyalar, yoklama, randevular, paketler, bildirimler ve raporlar."><meta property="og:title" content="H2H FITNESS | Yönetim"><meta property="og:description" content="H2H FITNESS salon yönetim paneli — üyeler, personel, vardiyalar, yoklama, randevular, paketler, bildirimler ve raporlar."><meta name="theme-color" content="#E5C4A9"><style>
+:root {
+  color-scheme: light;
+  --canvas: #e5c4a9;
+  --panel: #f8e8d8;
+  --raised: #ebd7c2;
+  --line: #ab8d7b;
+  --control-border: #927562;
+  --accent: #530506;
+  --on-accent: #fff1e4;
+  --accent-soft: #ebd0c4;
+  --sage: #969588;
+  --sage-ink: #4d4e42;
+  --ink: #281a16;
+  --muted: #624b41;
+  --danger: #972f2b;
+  --shadow: 0 12px 32px rgb(83 5 6 / 9%);
+}
 
-</style></head><body><form id="login" style="position:fixed;inset:0;z-index:10;background:#111;display:grid;place-content:center;gap:16px;padding:24px"><h1>H2H FITNESS | Yönetici girişi</h1><label>E-posta<input id="email" type="email" autocomplete="username" required></label><label>Şifre<input id="password" type="password" autocomplete="current-password" required></label><button type="submit">Giriş yap</button><p id="error" role="alert"></p></form><aside inert><h2>H2H<span style="color:#ff8a40">FITNESS</span></h2><small>Yönetim merkezi</small><nav id="nav" aria-label="Yönetim menüsü"></nav></aside><main inert><header><h1 id="title">Genel bakış</h1><button id="logout">Çıkış yap</button></header><p>Veriler Supabase üzerinden sorgulanır. Bazı modüller geliştirme aşamasındadır.</p><div id="view"></div></main><script>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--canvas); }
+body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: clamp(190px, 20vw, 248px) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 0.9375rem/1.5 system-ui, sans-serif;
+}
+
+aside {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: auto;
+  padding: 26px 18px;
+  background: linear-gradient(160deg, var(--panel), #d6cebd);
+  border-right: 1px solid var(--line);
+}
+aside h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.4rem;
+  font-weight: 850;
+  letter-spacing: -.035em;
+}
+aside h2 span { color: var(--accent); }
+aside small { color: var(--sage-ink); font-size: .8rem; }
+
+nav { margin-top: 22px; display: flex; flex-direction: column; gap: 5px; }
+button { font: inherit; cursor: pointer; }
+nav button {
+  width: 100%;
+  text-align: left;
+  min-height: 42px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+nav button:hover { background: var(--panel); border-color: var(--line); }
+nav button[aria-current=true] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+main {
+  width: 100%;
+  max-width: 1500px;
+  min-width: 0;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 38px);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  margin: 0;
+  color: var(--accent);
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.12;
+  font-weight: 850;
+  letter-spacing: -.035em;
+}
+h2 { font-size: 1.15rem; letter-spacing: -.02em; }
+p, small { color: var(--muted); }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.card, section {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(14px, 2vw, 20px);
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.cards > .card { margin-bottom: 0; }
+.card small { display: block; font-weight: 750; }
+.metric {
+  margin: 10px 0 4px;
+  color: var(--accent);
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  line-height: 1;
+  font-weight: 850;
+  letter-spacing: -.04em;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: #dedbce;
+  color: var(--sage-ink);
+  padding: 5px 9px;
+  border-radius: 99px;
+  font-size: .8rem;
+  font-weight: 750;
+}
+input, select, textarea {
+  max-width: 100%;
+  background: var(--on-accent);
+  color: var(--ink);
+  border: 1px solid var(--control-border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  font: inherit;
+}
+input:not([type=checkbox], [type=radio]) { width: 100%; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+main button, dialog button, #logout {
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  padding: 9px 13px;
+  margin: 4px;
+  font-weight: 650;
+}
+main button:hover, dialog button:hover { background: var(--accent-soft); }
+main button:disabled { opacity: .55; cursor: not-allowed; }
+#login button[type=submit], .button-primary, main button[type=submit] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+  font-weight: 800;
+}
+main button[type=submit]:hover, dialog .button-primary:hover { background: #6b1e1a; }
+td button { margin: 3px; white-space: normal; }
+form textarea { min-height: 100px; }
+form.card label {
+  display: block;
+  margin: 10px 0;
+  color: var(--muted);
+  font-weight: 650;
+}
+form.card label input, form.card label select, form.card label textarea {
+  margin-top: 6px;
+}
+table { width: 100%; border-collapse: collapse; overflow-wrap: anywhere; }
+th, td {
+  text-align: left;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th { background: var(--raised); color: var(--ink); font-size: .8125rem; }
+tr:hover td { background: rgb(150 149 136 / 15%); }
+.table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+a { color: var(--accent); text-underline-offset: 3px; }
+
+#login {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  padding: clamp(16px, 5vw, 42px);
+  background:
+    radial-gradient(ellipse at top right, rgb(150 149 136 / 44%), transparent 62%),
+    var(--canvas);
+}
+.login-panel {
+  width: min(100%, 430px);
+  display: grid;
+  gap: 14px;
+  padding: clamp(20px, 5vw, 34px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.login-wordmark { margin: 0; font-size: .875rem; font-weight: 850; color: var(--accent); }
+#login h1 { font-size: clamp(1.65rem, 5vw, 2.25rem); }
+#login label { display: grid; gap: 6px; color: var(--ink); font-weight: 650; }
+#login button { min-height: 46px; border-radius: 12px; font: inherit; }
+#error { margin: 0; color: var(--danger); }
+#error:empty { display: none; }
+
+dialog {
+  width: min(440px, calc(100% - 32px));
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+dialog::backdrop { background: rgb(40 26 22 / 53%); }
+
+@media (max-width: 800px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  aside {
+    position: static;
+    height: auto;
+    padding: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  nav { flex-direction: row; overflow-x: auto; margin-top: 12px; padding: 3px; }
+  nav button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+  main { padding: 16px; }
+  th, td { padding: 9px; }
+}
+</style></head><body><form id="login"><div class="login-panel"><p class="login-wordmark">H2H FITNESS</p><h1>Yönetici girişi</h1><label>E-posta<input id="email" type="email" autocomplete="username" required></label><label>Şifre<input id="password" type="password" autocomplete="current-password" required></label><button type="submit">Giriş yap</button><p id="error" role="alert"></p></div></form><aside inert><h2>H2H <span>FITNESS</span></h2><small>Yönetim merkezi</small><nav id="nav" aria-label="Yönetim menüsü"></nav></aside><main inert><header><h1 id="title">Genel bakış</h1><button id="logout">Çıkış yap</button></header><p>Veriler Supabase üzerinden sorgulanır. Bazı modüller geliştirme aşamasındadır.</p><div id="view"></div></main><script>
 const pages=[['Genel bakış',[]],['Üyeler',['Ad soyad','Üyelik','Durum']],['Personel',['Ad soyad','Rol','Durum']],['Dersler ve randevular',['Ders','Eğitmen','Tarih']],['Vardiya ve izinler',['Personel','Vardiya','Durum']],['Salon yoklaması',['Üye','Giriş','Çıkış']],['Fiyatlandırma',['Paket','Süre','Fiyat']],['Başvurular ve talepler',['Talep','Tarih','Durum']],['Bildirimler',['Başlık','Tarih','Durum']],['Raporlar',['Rapor','Dönem','Durum']],['Ayarlar',['Ayar','Değer']]];
 const nav=document.getElementById('nav'),view=document.getElementById('view');
 function show(i){document.getElementById('title').textContent=pages[i][0];Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));view.replaceChildren();if(i===0){const cards=document.createElement('div');cards.className='cards';for(const label of ['Aktif üyeler','Şu an salonda','Aktif personel','Bekleyen talepler']){const c=document.createElement('div');c.className='card';const s=document.createElement('small');s.textContent=label;const m=document.createElement('div');m.className='metric';m.textContent='—';c.append(s,m);cards.append(c)}view.append(cards);const section=document.createElement('section');section.textContent='Salon yoğunluğu ve yaklaşan dersler: canlı veri bağlantısı bekleniyor.';view.append(section);return}const section=document.createElement('section');const search=document.createElement('input');search.placeholder='Ara (veri bağlantısı bekleniyor)';search.disabled=true;section.append(search);const table=document.createElement('table');const head=table.createTHead().insertRow();for(const col of pages[i][1]){const th=document.createElement('th');th.textContent=col;head.append(th)}const cell=table.createTBody().insertRow().insertCell();cell.colSpan=pages[i][1].length;cell.textContent='Henüz canlı veri bağlanmadı.';section.append(table);view.append(section)}
@@ -62,8 +263,8 @@ const login=document.getElementById('login'),error=document.getElementById('erro
 let generation=0,filters={};function lock(){generation++;searchTerm='';filters={};offset=0;hideNotice();view.replaceChildren();login.style.display='grid';document.querySelectorAll('aside,main').forEach(e=>e.inert=true)}
 let noticeTimer=null;const noticeEl=document.createElement('div');noticeEl.hidden=true;noticeEl.className='card';noticeEl.setAttribute('role','status');noticeEl.setAttribute('aria-live','polite');const noticeText=document.createElement('span');const noticeClose=document.createElement('button');noticeClose.type='button';noticeClose.textContent='Kapat';noticeClose.onclick=hideNotice;noticeEl.append(noticeText,noticeClose);document.querySelector('main').insertBefore(noticeEl,view);
 function hideNotice(){clearTimeout(noticeTimer);noticeEl.hidden=true;noticeText.textContent=''}
-function showNotice(msg,isError=false){clearTimeout(noticeTimer);noticeEl.setAttribute('role',isError?'alert':'status');noticeEl.style.borderColor=isError?'#dc2626':'#ff8a40';noticeText.textContent=String(msg||'');noticeEl.hidden=false;if(!isError)noticeTimer=setTimeout(hideNotice,6000)}
-const confirmDlg=document.createElement('dialog');confirmDlg.style.cssText='background:#202020;color:#fafafa;border:1px solid #383838;border-radius:14px;padding:20px;max-width:440px;width:calc(100% - 32px)';const confirmMsg=document.createElement('p');const confirmBtns=document.createElement('div');const confirmOk=document.createElement('button');confirmOk.type='button';confirmOk.textContent='Onayla';confirmOk.style.cssText='background:#ff8a40;color:#111;border:1px solid #ff8a40;border-radius:8px;padding:9px 13px;margin:4px;font:inherit;cursor:pointer';const confirmCancel=document.createElement('button');confirmCancel.type='button';confirmCancel.textContent='Vazgeç';confirmCancel.style.cssText='background:#292929;color:#fafafa;border:1px solid #555;border-radius:8px;padding:9px 13px;margin:4px;font:inherit;cursor:pointer';confirmBtns.append(confirmOk,confirmCancel);confirmDlg.append(confirmMsg,confirmBtns);document.body.append(confirmDlg);
+function showNotice(msg,isError=false){clearTimeout(noticeTimer);noticeEl.setAttribute('role',isError?'alert':'status');noticeEl.style.borderColor=isError?'var(--danger)':'var(--accent)';noticeText.textContent=String(msg||'');noticeEl.hidden=false;if(!isError)noticeTimer=setTimeout(hideNotice,6000)}
+const confirmDlg=document.createElement('dialog');const confirmMsg=document.createElement('p');const confirmBtns=document.createElement('div');const confirmOk=document.createElement('button');confirmOk.type='button';confirmOk.textContent='Onayla';confirmOk.className='button-primary';const confirmCancel=document.createElement('button');confirmCancel.type='button';confirmCancel.textContent='Vazgeç';confirmBtns.append(confirmOk,confirmCancel);confirmDlg.append(confirmMsg,confirmBtns);document.body.append(confirmDlg);
 function askConfirm(message){return new Promise(resolve=>{if(confirmDlg.open)confirmDlg.close();confirmMsg.textContent=message;let done=false;const finish=val=>{if(done)return;done=true;confirmOk.onclick=confirmCancel.onclick=null;confirmDlg.oncancel=null;if(confirmDlg.open)confirmDlg.close();resolve(val)};confirmOk.onclick=()=>finish(true);confirmCancel.onclick=()=>finish(false);confirmDlg.oncancel=e=>{e.preventDefault();finish(false)};confirmDlg.showModal();confirmOk.focus()})}
 async function findProfileIds(term){const r=await client.from('profiles').select('id').ilike('full_name','%'+escapeLike(term)+'%').limit(100);if(r.error)throw r.error;const uuidRx=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;return (r.data||[]).map(x=>x.id).filter(id=>typeof id==='string'&&uuidRx.test(id))}
 function escapeLike(s){return String(s||'').replace(/[\\%_]/g,'\\$&').trim()}
@@ -92,7 +293,7 @@ async function refresh(i){currentPage=i;const g=++generation;view.replaceChildre
   }
 }
 let actorNames=new Map();if(i===11&&data.length){const ids=[...new Set(data.map(x=>x.actor_id).filter(Boolean))];if(ids.length){const ar=await client.from('profiles').select('id,full_name').in('id',ids);if(g!==generation)return;if(!ar.error&&ar.data)actorNames=new Map(ar.data.map(x=>[x.id,x.full_name]))}}view.replaceChildren();if([1,2].includes(i)){const search=document.createElement('input');search.type='search';search.placeholder='Ad soyad ile ara';search.setAttribute('aria-label','Ad soyad ile ara');search.value=searchTerm;const go=document.createElement('button');go.textContent='Ara';const run=()=>{searchTerm=search.value.trim();offset=0;refresh(i)};go.onclick=run;search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};view.append(search,go);if(i===2)buildFilterBar(2,[{key:'role',label:'Rol',type:'select',options:[['pt','PT'],['dietitian','Diyetisyen'],['reception','Resepsiyon'],['owner','Yönetici']]}])}if(i===3)buildFilterBar(3,[{key:'person',label:'Üye veya PT adı',placeholder:'Ad soyad'},{key:'status',label:'Durum',type:'select',options:[['pending','Bekliyor'],['confirmed','Onaylandı'],['cancelled','İptal edildi'],['completed','Tamamlandı']]},{key:'from',label:'Başlangıç',type:'date'},{key:'to',label:'Bitiş',type:'date'}]);if(i===4)buildFilterBar(4,[{key:'person',label:'Personel adı',placeholder:'Ad soyad'},{key:'from',label:'Başlangıç',type:'date'},{key:'to',label:'Bitiş',type:'date'}]);if(i===7)buildFilterBar(7,[{key:'person',label:'Personel adı',placeholder:'Ad soyad'},{key:'status',label:'Durum',type:'select',options:[['pending','Bekliyor'],['approved','Onaylandı'],['rejected','Reddedildi']]},{key:'from',label:'Başlangıç',type:'date'},{key:'to',label:'Bitiş',type:'date'}]);if(i===8)buildFilterBar(8,[{key:'person',label:'Üye adı',placeholder:'Ad soyad'},{key:'status',label:'Durum',type:'select',options:[['active','Aktif'],['frozen','Donduruldu'],['ended','Sonlandı']]}]);if(i===10)buildFilterBar(10,[{key:'q',label:'Başlık / içerik',placeholder:'Ara…'},{key:'event_type',label:'Tür',type:'select',options:Object.entries(trEvents)},{key:'from',label:'Başlangıç',type:'date'},{key:'to',label:'Bitiş',type:'date'}]);if(i===11)buildFilterBar(11,[{key:'q',label:'İşlem / kaynak',placeholder:'Ara…'},{key:'from',label:'Başlangıç',type:'date'},{key:'to',label:'Bitiş',type:'date'}]);const table=document.createElement('table');const cols=cfg[1].split(',');const header=table.createTHead().insertRow();cols.forEach(c=>{const th=document.createElement('th');th.textContent=trHeaders[c]||c;header.append(th)});const body=table.createTBody();for(const item of data){const row=body.insertRow();cols.forEach(c=>{let text;if(c==='dedupe_key')text='Grup kaydı';else if(c==='role')text=trRoles[item[c]]||item[c]||'—';else if(c==='status')text=trStatuses[item[c]]||item[c]||'—';else if(c==='priority')text=trPriorities[item[c]]||item[c]||'—';else if(c==='event_type')text=trEvents[item[c]]||item[c]||'—';else if(c==='member_id')text=item.member?.full_name||item[c]||'—';else if(c==='pt_id')text=item.pt?.full_name||item[c]||'—';else if(c==='staff_id')text=item.staff?.full_name||item[c]||'—';else if(c==='package_id')text=item.pkg?.name||item[c]||'—';else if(c==='actor_id')text=actorNames.get(item[c])||item[c]||'—';else if(['starts_at','ends_at','scheduled_at','read_at','created_at'].includes(c))text=trDate(item[c]);else text=String(item[c]??'—');row.insertCell().textContent=text})}if([1,2].includes(i)){header.insertCell().textContent='İşlem';Array.from(body.rows).forEach((row,j)=>{const cell=row.insertCell();const editBtn=document.createElement('button');editBtn.textContent='Düzenle';editBtn.onclick=()=>profileForm(data[j],i,user.id);cell.append(editBtn)})}if([3,4,6,8].includes(i)){header.insertCell().textContent='İşlem';Array.from(body.rows).forEach((row,j)=>{const cell=row.insertCell();if(i===8){if(data[j].status==='active'){const endBtn=document.createElement('button');endBtn.textContent='Üyeliği sonlandır';endBtn.onclick=async()=>{if(!await askConfirm('Bu aktif üyelik sonlandırılsın mı?'))return;endBtn.disabled=true;try{const {error}=await client.rpc('owner_end_membership',{target_membership:data[j].id});if(error)throw error;showNotice('Üyelik sonlandırıldı.');await refresh(i)}catch(e){showNotice('Sonlandırılamadı: '+(e.message||'Bilinmeyen hata'),true);endBtn.disabled=false}};cell.append(endBtn)}else{cell.textContent='—'}return}const b=document.createElement('button');b.textContent=i===4?'Vardiya düzenle':i===6?'Fiyat düzenle':'Durumu güncelle';b.onclick=()=>editRecord(i,data[j]);cell.append(b);if(i===4){const del=document.createElement('button');del.textContent='Sil';del.onclick=async()=>{if(!await askConfirm('Vardiya silinsin mi?'))return;del.disabled=true;try{const {error}=await client.from('staff_shifts').delete().eq('id',data[j].id).select('id').single();if(error)throw error;showNotice('Vardiya silindi.');await refresh(i)}catch(e){showNotice('Silinemedi: '+e.message,true);del.disabled=false}};cell.append(del)}});if(i!==6){const add=document.createElement('button');add.textContent='Yeni kayıt';add.onclick=()=>editRecord(i,null);view.append(add)}}if(i===10){header.insertCell().textContent='Gönderim durumu';const r=data.length?await client.rpc('owner_notification_status',{ids:data.map(x=>x.id)}):{data:[],error:null};if(g!==generation)return;const states=new Map((r.data||[]).map(x=>[x.notification_id,x]));Array.from(body.rows).forEach((row,j)=>{const x=data[j],s=states.get(x.id);const expired=Date.now()>new Date(x.scheduled_at).getTime()+(x.priority==='normal'?7:1)*86400000;row.insertCell().textContent=r.error?'Durum alınamadı':x.read_at?'Okundu':new Date(x.scheduled_at)>new Date()?'Planlandı':s?.sent?'Gönderildi':s?.accepted?'FCM kabul: '+s.accepted+' / başarısız: '+s.exhausted+' / bekleyen: '+s.pending:expired?'Süresi doldu':s?.exhausted&&!s?.pending?'Denemeler tükendi':s?.pending?'Gönderim bekliyor':'Kuyrukta / uygun cihaz bekleniyor'});header.insertCell().textContent='Plan işlemleri';Array.from(body.rows).forEach((row,j)=>{const x=data[j],cell=row.insertCell();if(x.event_type==='manual_admin'&&states.get(x.id)?.exhausted&&!x.read_at){const retry=document.createElement('button');retry.textContent='Başarısızları yeniden gönder';retry.onclick=async()=>{if(!await askConfirm('Başarısız cihazlar yeniden kuyruğa alınsın mı?'))return;retry.disabled=true;const r=await client.rpc('owner_retry_notice',{p_id:x.id});if(r.error)showNotice(r.error.message,true);else showNotice(r.data+' cihaz yeniden kuyruğa alındı.');refresh(10)};cell.append(retry)}if(x.event_type!=='manual_admin'||x.read_at||new Date(x.scheduled_at)<=new Date())return;for(const [label,remove] of [['Düzenle',false],['İptal et',true]]){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{if(!remove){notificationForm(x);return}if(!await askConfirm('Bu alıcının planlanan duyurusu iptal edilsin mi?'))return;const {error}=await client.from('notification_outbox').delete().eq('id',x.id).gt('scheduled_at',new Date().toISOString()).select('id').single();if(error)showNotice(error.message,true);else{showNotice('Planlanan duyuru iptal edildi.');refresh(10)}};cell.append(b)}if(/^manual_admin:[0-9a-f-]{36}:[0-9a-f-]{36}$/i.test(x.dedupe_key||'')){const group=x.dedupe_key.split(':')[1];const edit=document.createElement('button');edit.textContent='Grubu düzenle';edit.onclick=()=>notificationForm({...x,group});const cancel=document.createElement('button');cancel.textContent='Grubu iptal et';cancel.onclick=async()=>{if(!await askConfirm('Grubun henüz gönderilmemiş planları iptal edilsin mi?'))return;const r=await client.from('notification_outbox').delete({count:'exact'}).like('dedupe_key','manual_admin:'+group+':%').gt('scheduled_at',new Date().toISOString());if(r.error)showNotice(r.error.message,true);else showNotice(r.count+' kayıt iptal edildi.');refresh(10)};cell.append(edit,cancel)}});const add=document.createElement('button');add.textContent='Yeni bildirim oluştur';add.onclick=()=>notificationForm();view.append(add)}if(i===7){header.insertCell().textContent='Karar';Array.from(body.rows).forEach((row,j)=>{const cell=row.insertCell();if(data[j].status!=='pending')return;for(const [label,status] of [['Onayla','approved'],['Reddet','rejected']]){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{if(!await askConfirm(label+' işlemini onaylıyor musunuz?'))return;b.disabled=true;try{const {data:{user}}=await client.auth.getUser();if(!user)throw Error('Oturum yok');const {error}=await client.from('staff_leave_requests').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',data[j].id).eq('status','pending').select('id').single();if(error)throw error;showNotice('İzin talebi güncellendi.');await refresh(i)}catch(e){showNotice('İşlem başarısız: '+e.message,true);b.disabled=false}};cell.append(b)}})}const wrap=document.createElement('div');wrap.className='table-scroll';wrap.append(table);view.append(wrap);const paging=document.createElement('p');paging.textContent=(data.length?offset+1:0)+'–'+(offset+data.length)+' / '+count+' ';for(const [label,delta] of [['Önceki',-size],['Sonraki',size]]){const b=document.createElement('button');b.textContent=label;b.disabled=delta<0?offset===0:offset+size>=count;b.onclick=()=>{offset+=delta;refresh(i)};paging.append(b)}view.append(paging);if(!data.length)view.append('Kayıt bulunamadı.');const reload=document.createElement('button');reload.textContent='Yenile';reload.onclick=()=>refresh(i);view.append(reload)}catch{if(g===generation){status.textContent='Veriler alınamadı. Oturum ve erişim izinlerini kontrol edin.';if(!status.isConnected)view.append(status)}}}
-let historyPeriod='week';async function historyCharts(g){const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent='Geçmiş istatistikler';section.append(heading);const controls=document.createElement('div');const chart=document.createElement('div');section.append(controls,chart);view.append(section);let seq=0;async function draw(period){historyPeriod=period;const n=++seq;chart.textContent='Grafikler yükleniyor…';const now=new Date();const start=new Date(now);start.setHours(0,0,0,0);let bins=[];if(period==='day'){for(let k=0;k<24;k++){const a=new Date(start);a.setHours(k);const b=new Date(start);b.setHours(k+1);bins.push([a,b,String(k).padStart(2,'0')+':00'])}}else{const days=period==='week'?7:30;for(let k=days-1;k>=0;k--){const a=new Date(start);a.setDate(a.getDate()-k);const b=new Date(a);b.setDate(b.getDate()+1);bins.push([a,b,a.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})])}}const series=[['Salon girişleri','checkins','checked_in_at'],['Yeni üyelikler','memberships','created_at'],['PT randevuları','pt_appointments','starts_at']];try{const values=await Promise.all(series.map(async ([label,table,field])=>{const counts=await Promise.all(bins.map(async ([a,b])=>{const end=new Date(Math.min(b.getTime(),now.getTime()));if(end<=a)return 0;let q=client.from(table).select('id',{count:'exact',head:true}).gte(field,a.toISOString()).lt(field,end.toISOString());if(table==='pt_appointments')q=q.neq('status','cancelled');const r=await q;if(r.error)throw r.error;return r.count??0}));return [label,counts]}));if(g!==generation||n!==seq)return;chart.replaceChildren();for(const [label,counts] of values){const title=document.createElement('h3');title.textContent=label+' — Toplam: '+counts.reduce((a,b)=>a+b,0);chart.append(title);const graph=document.createElement('div');graph.style.cssText='display:flex;gap:5px;align-items:end;overflow-x:auto;padding:12px 0';const max=Math.max(1,...counts);counts.forEach((v,j)=>{const col=document.createElement('div');col.style.cssText='min-width:38px;flex:1;text-align:center;font-size:11px';const num=document.createElement('div');num.textContent=v;const bar=document.createElement('div');bar.style.cssText='background:#ff8a40;border-radius:4px 4px 0 0;margin:4px auto;width:75%;height:'+Math.max(2,140*v/max)+'px';const date=document.createElement('div');date.textContent=bins[j][2];col.append(num,bar,date);graph.append(col)});chart.append(graph)}}catch{if(g===generation&&n===seq)chart.textContent='Geçmiş istatistikler alınamadı.'}}for(const [p,label] of [['day','Günlük'],['week','Haftalık'],['month','Aylık']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>draw(p);controls.append(b)}draw(historyPeriod)}
+let historyPeriod='week';async function historyCharts(g){const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent='Geçmiş istatistikler';section.append(heading);const controls=document.createElement('div');const chart=document.createElement('div');section.append(controls,chart);view.append(section);let seq=0;async function draw(period){historyPeriod=period;const n=++seq;chart.textContent='Grafikler yükleniyor…';const now=new Date();const start=new Date(now);start.setHours(0,0,0,0);let bins=[];if(period==='day'){for(let k=0;k<24;k++){const a=new Date(start);a.setHours(k);const b=new Date(start);b.setHours(k+1);bins.push([a,b,String(k).padStart(2,'0')+':00'])}}else{const days=period==='week'?7:30;for(let k=days-1;k>=0;k--){const a=new Date(start);a.setDate(a.getDate()-k);const b=new Date(a);b.setDate(b.getDate()+1);bins.push([a,b,a.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})])}}const series=[['Salon girişleri','checkins','checked_in_at'],['Yeni üyelikler','memberships','created_at'],['PT randevuları','pt_appointments','starts_at']];try{const values=await Promise.all(series.map(async ([label,table,field])=>{const counts=await Promise.all(bins.map(async ([a,b])=>{const end=new Date(Math.min(b.getTime(),now.getTime()));if(end<=a)return 0;let q=client.from(table).select('id',{count:'exact',head:true}).gte(field,a.toISOString()).lt(field,end.toISOString());if(table==='pt_appointments')q=q.neq('status','cancelled');const r=await q;if(r.error)throw r.error;return r.count??0}));return [label,counts]}));if(g!==generation||n!==seq)return;chart.replaceChildren();for(const [label,counts] of values){const title=document.createElement('h3');title.textContent=label+' — Toplam: '+counts.reduce((a,b)=>a+b,0);chart.append(title);const graph=document.createElement('div');graph.style.cssText='display:flex;gap:5px;align-items:end;overflow-x:auto;padding:12px 0';const max=Math.max(1,...counts);counts.forEach((v,j)=>{const col=document.createElement('div');col.style.cssText='min-width:38px;flex:1;text-align:center;font-size:11px';const num=document.createElement('div');num.textContent=v;const bar=document.createElement('div');bar.style.cssText='background:var(--accent);border-radius:4px 4px 0 0;margin:4px auto;width:75%;height:'+Math.max(2,140*v/max)+'px';const date=document.createElement('div');date.textContent=bins[j][2];col.append(num,bar,date);graph.append(col)});chart.append(graph)}}catch{if(g===generation&&n===seq)chart.textContent='Geçmiş istatistikler alınamadı.'}}for(const [p,label] of [['day','Günlük'],['week','Haftalık'],['month','Aylık']]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>draw(p);controls.append(b)}draw(historyPeriod)}
 async function financialSummary(g){const section=document.createElement('section');section.textContent='Paket değerleri hesaplanıyor…';view.append(section);try{let total=0,count=0;const now=new Date();const start=new Date(now.getFullYear(),now.getMonth(),1).toISOString();for(let off=0;;off+=500){const r=await client.from('memberships').select('id,membership_packages(price)').gte('created_at',start).order('id').range(off,off+499);if(r.error)throw r.error;for(const m of r.data){total+=Number(m.membership_packages?.price||0);count++}if(r.data.length<500)break}if(g!==generation)return;section.textContent='Bu ay oluşturulan '+count+' üyeliğin güncel paket fiyatları toplamı: '+total.toLocaleString('tr-TR',{style:'currency',currency:'TRY'})+' — Tahsilat değildir; geçmiş fiyat değişikliklerini yansıtmaz.'}catch{if(g===generation)section.textContent='Paket değerleri hesaplanamadı.'}}
 function notificationForm(existing){if(view.querySelector('[data-notification-form]'))return;const form=document.createElement('form');form.dataset.notificationForm='true';form.className='card';const heading=document.createElement('h2');heading.textContent='Yeni bildirim';form.append(heading);const search=document.createElement('input');search.type='search';search.placeholder='Alıcı ad soyad ile ara';search.setAttribute('aria-label','Alıcı ara');const recipient=document.createElement('select');recipient.required=true;recipient.setAttribute('aria-label','Alıcı seç');const info=document.createElement('p');const audience=document.createElement('select');for(const [v,l] of [['single','Tek kişi'],['member','Tüm üyeler'],['staff','Tüm personel'],['all','Herkese gönder (üye ve personel)']])audience.add(new Option(l,v));form.append(audience,search,recipient,info);audience.onchange=()=>{search.hidden=recipient.hidden=audience.value!=='single';recipient.required=audience.value==='single';info.textContent=audience.value==='single'?'Alıcıyı seçin.':'Seçilen gruptaki tüm hesaplar hedeflenir.'};let seq=0,timer;async function lookup(){const n=++seq;recipient.disabled=true;recipient.replaceChildren(new Option('Alıcı seçin',''));info.textContent='Aranıyor…';try{let q=client.from('profiles').select('id,full_name,role').order('full_name').limit(50);if(search.value.trim())q=q.ilike('full_name','%'+escapeLike(search.value.trim())+'%');const {data,error}=await q;if(n!==seq)return;if(error)throw error;for(const p of data)recipient.add(new Option((p.full_name||'İsimsiz')+' — '+(trRoles[p.role]||p.role),p.id));recipient.disabled=false;info.textContent=data.length?'Alıcıyı seçin. En fazla 50 sonuç.':'Alıcı bulunamadı.'}catch{if(n===seq)info.textContent='Alıcılar yüklenemedi.'}}search.oninput=()=>{seq++;recipient.disabled=true;clearTimeout(timer);timer=setTimeout(lookup,300)};lookup();const title=document.createElement('input');title.placeholder='Bildirim başlığı';title.required=true;title.maxLength=120;const body=document.createElement('textarea');body.placeholder='Bildirim mesajı';body.required=true;body.maxLength=1000;const submit=document.createElement('button');submit.textContent='Gönderim kuyruğuna ekle';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Vazgeç';cancel.onclick=()=>form.remove();const result=document.createElement('p');result.setAttribute('role','status');const mode=document.createElement('select');mode.add(new Option('Hemen gönder','now'));mode.add(new Option('İleri tarihli planla','later'));const when=document.createElement('input');when.type='datetime-local';when.hidden=true;when.setAttribute('aria-label','Gönderim tarihi ve saati (cihazın yerel saati)');mode.onchange=()=>{when.hidden=mode.value==='now';when.required=mode.value==='later'};const priority=document.createElement('select');priority.add(new Option('Normal duyuru — 7 gün','normal'));priority.add(new Option('Acil bildirim — 24 saat','urgent'));form.append(title,body,priority,mode,when,submit,cancel,result);if(existing){audience.hidden=search.hidden=recipient.hidden=true;recipient.required=false;title.value=existing.title;body.value=existing.body;priority.value=existing.priority;mode.value='later';mode.disabled=true;when.hidden=false;when.required=true;const d=new Date(existing.scheduled_at);when.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}let key=crypto.randomUUID();form.onsubmit=async e=>{e.preventDefault();if((!existing&&audience.value==='single'&&(recipient.disabled||!recipient.value))||!title.value.trim()||!body.value.trim()){result.textContent='Alıcı, başlık ve mesaj gerekli.';return}submit.disabled=true;try{const scheduled=mode.value==='later'?new Date(when.value):new Date();if(!Number.isFinite(scheduled.getTime())||(mode.value==='later'&&scheduled<=new Date()))throw Error('Gelecekte geçerli bir tarih ve saat seçin.');if(existing){if(!await askConfirm('Planlanan duyuru güncellensin mi?')){submit.disabled=false;return}let q=client.from('notification_outbox').update({title:title.value.trim(),body:body.value.trim(),priority:priority.value,scheduled_at:scheduled.toISOString()},{count:'exact'}).gt('scheduled_at',new Date().toISOString());q=existing.group?q.like('dedupe_key','manual_admin:'+existing.group+':%'):q.eq('id',existing.id);const {error,count}=await q;if(error)throw error;if(!count)throw Error('Güncellenebilir kayıt kalmadı.');showNotice('Planlanan duyuru güncellendi.');await refresh(10);return}let ids=[recipient.value];if(audience.value!=='single'){ids=[];for(let offset=0;;offset+=500){let q=client.from('profiles').select('id').order('id').range(offset,offset+499);q=q.in('role',audience.value==='member'?['member']:audience.value==='staff'?['pt','dietitian','reception']:['member','pt','dietitian','reception','owner']);const {data,error}=await q;if(error)throw error;ids.push(...data.map(p=>p.id));if(data.length<500)break}}if(!ids.length)throw Error('Alıcı bulunamadı.');if(!await askConfirm(ids.length+' kişiye '+scheduled.toLocaleString('tr-TR')+' tarihinde bildirim planlansın mı?')){submit.disabled=false;return}const {error}=await client.from('notification_outbox').insert(ids.map(id=>({recipient_id:id,event_type:'manual_admin',priority:priority.value,title:title.value.trim(),body:body.value.trim(),dedupe_key:'manual_admin:'+key+':'+id,scheduled_at:scheduled.toISOString()})));if(error)throw error;result.textContent='Kuyruğa eklendi. Cihaz teslimatı henüz doğrulanmadı.';title.disabled=body.disabled=recipient.disabled=search.disabled=audience.disabled=mode.disabled=when.disabled=priority.disabled=true;cancel.textContent='Kapat'}catch(e){result.textContent='Kuyruğa eklenemedi: '+e.message;submit.disabled=false}};view.prepend(form)}
 function personPicker(key,initial){const wrap=document.createElement('div'),search=document.createElement('input'),select=document.createElement('select'),message=document.createElement('small');search.type='search';search.placeholder='Ad soyad ile ara';search.setAttribute('aria-label',key==='member_id'?'Üye adı':'Antrenör adı');select.name=key;select.required=true;wrap.append(search,select,message);let seq=0,timer;async function load(term,selected){const n=++seq;select.replaceChildren(new Option('Kişi seçin',''));select.disabled=true;message.textContent='Aranıyor…';let q=client.from('profiles').select('id,full_name').in('role',key==='staff_id'?['pt','dietitian','reception']:key==='member_id'?['member']:['pt']).order('full_name').limit(50);if(term)q=q.ilike('full_name','%'+escapeLike(term)+'%');const {data,error}=await q;if(n!==seq)return;if(error){message.textContent='Arama başarısız.';return}if(selected&&!data.some(p=>p.id===selected)){const r=await client.from('profiles').select('id,full_name').eq('id',selected).in('role',key==='staff_id'?['pt','dietitian','reception']:key==='member_id'?['member']:['pt']).maybeSingle();if(n!==seq)return;if(r.data)data.unshift(r.data)}for(const p of data)select.add(new Option(p.full_name||'İsimsiz kayıt',p.id));if(selected)select.value=selected;select.disabled=false;message.textContent=data.length?'En fazla 50 sonuç; ismi yazarak daraltın.':'Kişi bulunamadı.'}search.oninput=()=>{clearTimeout(timer);seq++;select.disabled=true;timer=setTimeout(()=>load(search.value.trim()),300)};load('',initial);return wrap}
