@@ -96,14 +96,17 @@ jobs:
               tree = ET.parse(styles)
               for name in ('LaunchTheme', 'NormalTheme'):
                   theme = tree.find(f"./style[@name='{name}']")
-                  set_style_value(theme, 'android:windowBackground', '#E5C4A9')
-                  set_style_value(theme, 'android:windowLightStatusBar', 'true')
-                  set_style_value(theme, 'android:navigationBarColor', '#E5C4A9')
-                  set_style_value(theme, 'android:windowLightNavigationBar', 'true')
+                  launching = name == 'LaunchTheme'
+                  background = '#530506' if launching else '#E5C4A9'
+                  light_background = 'false' if launching else 'true'
+                  set_style_value(theme, 'android:windowBackground', background)
+                  set_style_value(theme, 'android:windowLightStatusBar', light_background)
+                  set_style_value(theme, 'android:navigationBarColor', background)
+                  set_style_value(theme, 'android:windowLightNavigationBar', light_background)
               ET.indent(tree, space='    ')
               tree.write(styles, encoding='unicode', xml_declaration=True)
               launch = tree.find("./style[@name='LaunchTheme']")
-              set_style_value(launch, 'android:windowSplashScreenBackground', '#E5C4A9')
+              set_style_value(launch, 'android:windowSplashScreenBackground', '#530506')
               set_style_value(launch, 'android:windowSplashScreenAnimatedIcon', '@android:color/transparent')
               modern = res / f'{qualifier}-v31' / 'styles.xml'
               modern.parent.mkdir(exist_ok=True)

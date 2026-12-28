@@ -6,14 +6,17 @@ import 'startup_splash.dart';
 class _StartupStatus extends InheritedWidget {
   const _StartupStatus({
     required this.onReadyChanged,
+    required this.canInteract,
     required super.child,
   });
 
   final ValueChanged<bool> onReadyChanged;
+  final bool canInteract;
 
   @override
   bool updateShouldNotify(_StartupStatus oldWidget) =>
-      onReadyChanged != oldWidget.onReadyChanged;
+      onReadyChanged != oldWidget.onReadyChanged ||
+      canInteract != oldWidget.canInteract;
 }
 
 class StartupDestination extends StatefulWidget {
@@ -22,6 +25,12 @@ class StartupDestination extends StatefulWidget {
   const StartupDestination.loading({super.key})
       : ready = false,
         child = const StartupSplash(animate: false);
+
+  static bool canInteractOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_StartupStatus>()
+          ?.canInteract ??
+      true;
 
   final bool ready;
   final Widget child;
@@ -80,19 +89,29 @@ class StartupPresentation extends StatefulWidget {
 class _StartupPresentationState extends State<StartupPresentation> {
   var _introComplete = false;
   var _routeReady = false;
+  var _keepSplash = true;
+  var _introCycle = 0;
 
   void _onRouteReadyChanged(bool ready) {
     if (_routeReady == ready) return;
     setState(() {
       _routeReady = ready;
-      if (!ready) _introComplete = false;
+      if (!ready) {
+        if (_introComplete) _introCycle++;
+        _introComplete = false;
+        _keepSplash = true;
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final showSplash = widget.app == null || !_routeReady || !_introComplete;
-    if (!showSplash && widget.onShown != null) {
+    final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ??
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+            .disableAnimations;
+    final renderSplash = showSplash || (_keepSplash && !reducedMotion);
+    if (!renderSplash && widget.onShown != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _routeReady && _introComplete) widget.onShown?.call();
       });
@@ -105,27 +124,39 @@ class _StartupPresentationState extends State<StartupPresentation> {
           KeyedSubtree(
             key: const ValueKey('app'),
             child: ExcludeSemantics(
-              excluding: showSplash,
+              excluding: renderSplash,
               child: ExcludeFocus(
-                excluding: showSplash,
+                excluding: renderSplash,
                 child: IgnorePointer(
-                  ignoring: showSplash,
+                  ignoring: renderSplash,
                   child: _StartupStatus(
                     onReadyChanged: _onRouteReadyChanged,
+                    canInteract: !renderSplash,
                     child: app,
                   ),
                 ),
               ),
             ),
           ),
-        if (showSplash)
-          MaterialApp(
+        if (renderSplash)
+          AnimatedOpacity(
             key: const ValueKey('startup'),
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.warm,
-            home: StartupSplash(
-              message: widget.error,
-              onIntroComplete: () => setState(() => _introComplete = true),
+            opacity: showSplash ? 1 : 0,
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeInOut,
+            onEnd: () {
+              if (_routeReady && _introComplete && widget.app != null) {
+                setState(() => _keepSplash = false);
+              }
+            },
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.warm,
+              home: StartupSplash(
+                key: ValueKey(_introCycle),
+                message: widget.error,
+                onIntroComplete: () => setState(() => _introComplete = true),
+              ),
             ),
           ),
       ],

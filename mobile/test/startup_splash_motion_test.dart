@@ -5,7 +5,7 @@ import 'package:gym_app/core/widgets/startup_splash.dart';
 import 'package:gym_app/core/widgets/startup_destination.dart';
 
 void main() {
-  testWidgets('shine crosses H2H once while the loading animation continues',
+  testWidgets('burgundy intro reveals the wordmark once and then holds it',
       (tester) async {
     tester.view.physicalSize = const Size(320, 600);
     tester.view.devicePixelRatio = 1;
@@ -16,26 +16,25 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: StartupSplash(onIntroComplete: () => completions++),
     ));
+    final wordmark = find.text('H2H FITNESS');
+    final opacity = find.ancestor(of: wordmark, matching: find.byType(Opacity));
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        AppTheme.canvas);
-    expect(find.byType(ShaderMask), findsNWidgets(2));
+        AppTheme.accent);
+    expect(tester.widget<Text>(wordmark).style!.color, AppTheme.onAccent);
+    expect(tester.widget<Opacity>(opacity).opacity, 0);
 
-    await tester.pump(const Duration(milliseconds: 1300));
-    expect(find.byType(ShaderMask), findsNWidgets(3));
-    expect(find.text('en iyisinin bir iyisi'), findsOneWidget);
-
-    expect(completions, 0);
-    await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.byType(ShaderMask), findsNWidgets(2));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.widget<Opacity>(opacity).opacity, greaterThan(0.0));
     expect(completions, 0);
 
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 950));
+    expect(tester.widget<Opacity>(opacity).opacity, 1);
     expect(completions, 1);
+
     await tester.pump(const Duration(seconds: 3));
-    expect(find.byType(ShaderMask), findsNWidgets(2));
+    expect(tester.widget<Opacity>(opacity).opacity, 1);
     expect(completions, 1);
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('reduced motion displays the finished wordmark without a ticker',
@@ -51,9 +50,9 @@ void main() {
     ));
     expect(completions, 1);
     await tester.pumpAndSettle();
-    expect(find.text('FITNESS'), findsOneWidget);
-    expect(find.text('en iyisinin bir iyisi'), findsOneWidget);
-    expect(find.byType(ShaderMask), findsNWidgets(2));
+    expect(find.text('H2H FITNESS'), findsOneWidget);
+    expect(find.text('En iyisinin bir iyisi'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('one splash survives initialization and subsequent route loading',
@@ -89,6 +88,12 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     destination.value = 2;
+    await tester.pump();
+    await tester.pump();
+    final fade = find.byKey(const ValueKey('startup'));
+    expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(StartupSplash), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(StartupSplash), findsNothing);
     expect(find.text('Sayfa hazır').hitTestable(), findsOneWidget);

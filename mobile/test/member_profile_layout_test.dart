@@ -1,8 +1,14 @@
 import 'dart:convert';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
+// ignore: depend_on_referenced_packages
+import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_app/core/services/push_navigation.dart';
 import 'package:gym_app/core/theme/app_theme.dart';
+import 'package:gym_app/core/widgets/startup_destination.dart';
+import 'package:gym_app/features/member/announcement_prompt.dart';
 import 'package:gym_app/features/member/member_profile_screen.dart';
 // Supabase's test transport uses its existing HTTP dependency.
 // ignore: depend_on_referenced_packages
@@ -14,6 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  var acknowledged = false;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -31,6 +38,11 @@ void main() {
         detectSessionInUri: false,
       ),
       httpClient: MockClient((request) async {
+        if (request.url.pathSegments.last == 'announcement_reads' &&
+            request.method == 'POST') {
+          acknowledged = true;
+          return http.Response('', 201, request: request);
+        }
         final Object? body = switch (request.url.pathSegments.last) {
           'token' => {
               'access_token': 'eyJhbGciOiJIUzI1NiJ9.$claims.fixture',
@@ -65,7 +77,24 @@ void main() {
               },
             ],
           'announcements' => [
-              {'title': 'Salon duyurusu', 'body': 'Haftalık çalışma saatleri'},
+              {
+                'id': 'fixture-announcement',
+                'title': 'Salon duyurusu',
+                'body': 'Haftalık çalışma saatleri',
+              },
+            ],
+          'announcement_reads' => [
+              if (acknowledged) {'announcement_id': 'fixture-announcement'},
+            ],
+          'notification_outbox' => [
+              if (request.url.queryParameters['id'] ==
+                      'eq.fixture-notification' &&
+                  request.url.queryParameters['recipient_id'] ==
+                      'eq.fixture-member')
+                {
+                  'title': 'Salon saatleri',
+                  'body': 'Pazar günü saat 10.00’da açılıyoruz.'
+                },
             ],
           'gym_settings' => [
               {'gym_name': 'Deneme Salonu', 'contact_phone': null},
@@ -123,4 +152,50 @@ void main() {
       });
     }
   }
+  testWidgets('unread announcement opens after startup and is remembered',
+      (tester) async {
+    const memberHome = MaterialApp(
+      home: StartupDestination(child: Scaffold(body: AnnouncementPrompt())),
+    );
+    await tester.pumpWidget(const StartupPresentation(app: memberHome));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Salon duyurusu'), findsOneWidget);
+    expect(find.text('Haftalık çalışma saatleri'), findsOneWidget);
+    expect(acknowledged, isFalse);
+    await tester.tap(find.text('Tamam'));
+    await tester.pumpAndSettle();
+    expect(acknowledged, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(memberHome);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+  testWidgets('foreground notification shows its authorized title and body',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      scaffoldMessengerKey: PushNavigation.messenger,
+      home: const Scaffold(body: Text('Üye ana ekranı')),
+    ));
+    PushNavigation.start(Supabase.instance.client);
+    FirebaseMessagingPlatform.onMessage.add(const RemoteMessage(
+      messageId: 'test-push',
+      data: {'notification_id': 'fixture-notification'},
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Salon saatleri\nPazar günü saat 10.00’da açılıyoruz.'),
+        findsOneWidget);
+    expect(find.text('Yeni bildirimin var.'), findsNothing);
+
+    FirebaseMessagingPlatform.onMessage.add(const RemoteMessage(
+      messageId: 'test-other-push',
+      data: {'notification_id': 'unavailable-notification'},
+      notification: RemoteNotification(title: 'Görüntülenmemesi gereken metin'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Görüntülenmemesi gereken metin'), findsNothing);
+  });
 }

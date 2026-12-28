@@ -15,25 +15,52 @@ class PushNavigation {
   static void start(SupabaseClient client) {
     if (_started) return;
     _started = true;
-    FirebaseMessaging.onMessage.listen((message) {
-      final uid = client.auth.currentUser?.id;
-      if (uid == null) return;
-      final id = message.messageId;
-      if (id != null && !_seen.add(id)) return;
-      if (_seen.length > 200) _seen.remove(_seen.first);
-      messenger.currentState?.showSnackBar(SnackBar(
-        content: const Text('Yeni bildirimin var.'),
-        action: SnackBarAction(
-            label: 'Aç',
-            onPressed: () {
-              if (client.auth.currentUser?.id == uid)
-                unawaited(_open(client, message));
-            }),
-      ));
-    });
+    FirebaseMessaging.onMessage
+        .listen((message) => unawaited(_showInApp(client, message)));
     FirebaseMessaging.onMessageOpenedApp
         .listen((message) => unawaited(_open(client, message)));
     unawaited(_initial(client));
+  }
+
+  static Future<void> _showInApp(
+      SupabaseClient client, RemoteMessage message) async {
+    final uid = client.auth.currentUser?.id;
+    final notificationId = message.data['notification_id'];
+    if (uid == null || notificationId is! String || notificationId.isEmpty)
+      return;
+    final id = message.messageId ?? notificationId;
+    if (!_seen.add('$uid:$id')) return;
+    if (_seen.length > 200) _seen.remove(_seen.first);
+
+    try {
+      final row = await client
+          .from('notification_outbox')
+          .select('title,body')
+          .eq('recipient_id', uid)
+          .eq('id', notificationId)
+          .maybeSingle();
+      if (row == null || client.auth.currentUser?.id != uid) return;
+      final title = row['title']?.toString().trim() ?? '';
+      final body = row['body']?.toString().trim() ?? '';
+      if (title.isEmpty && body.isEmpty) return;
+      messenger.currentState?.showSnackBar(SnackBar(
+        content: Text(
+          [if (title.isNotEmpty) title, if (body.isNotEmpty) body].join('\n'),
+          maxLines: 5,
+          overflow: TextOverflow.ellipsis,
+        ),
+        action: SnackBarAction(
+          label: 'Aç',
+          onPressed: () {
+            if (client.auth.currentUser?.id == uid) {
+              unawaited(_open(client, message));
+            }
+          },
+        ),
+      ));
+    } catch (_) {
+      // The device notification is still listed in the inbox.
+    }
   }
 
   static Future<void> _initial(SupabaseClient client) async {
