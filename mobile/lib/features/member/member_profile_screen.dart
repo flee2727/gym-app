@@ -194,12 +194,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
     if(ok==true&&end.isBefore(start)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bitiş tarihi başlangıçtan önce olamaz.')));}else if(ok==true){try{await Supabase.instance.client.from('freeze_requests').insert({'member_id':_uid,'starts_on':start.toIso8601String().substring(0,10),'ends_on':end.toIso8601String().substring(0,10),'reason':reason.text.trim()});if(mounted){setState(_load);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Dondurma talebin işletmeye iletildi.')));}}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep gönderilemedi.')));}}
     reason.dispose();
   }
-  Future<void> _complaint() async{
-    final subject=TextEditingController();final message=TextEditingController();
-    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Öneri veya şikâyet'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:subject,decoration:const InputDecoration(labelText:'Konu')),TextField(controller:message,maxLines:4,decoration:const InputDecoration(labelText:'Mesaj'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Gönder'))]));
-    if(ok==true&&subject.text.trim().isNotEmpty&&message.text.trim().isNotEmpty){try{await Supabase.instance.client.from('complaints').insert({'member_id':_uid,'subject':subject.text.trim(),'message':message.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesajın işletmeye iletildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesaj gönderilemedi.')));}}
-    subject.dispose();message.dispose();
-  }
   void _refresh() => setState(_load);
 
   void _open(String title, Widget page) => Navigator.of(context).push<void>(
@@ -479,10 +473,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
             _actions([
               _action(Icons.pause_circle_outline,
                   'Üyeliğimi dondurmak istiyorum', _freeze)
-            ]),
-            const SizedBox(height: 8),
-            _actions([
-              _action(Icons.support_agent, 'Öneri / şikâyet gönder', _complaint)
             ]),
             const SizedBox(height: 22),
             _heading(Icons.shield_outlined, 'Gizlilik ve Açık Rıza'),

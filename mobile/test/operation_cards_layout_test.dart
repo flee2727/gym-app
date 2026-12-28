@@ -13,7 +13,7 @@ void main() {
         Future<List<Map<String, dynamic>>> empty() async => [];
         await tester.pumpWidget(MaterialApp(
           builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
-          home: OwnerOperationsScreen(loadFreezes: empty, loadComplaints: empty, loadClasses: empty),
+          home: OwnerOperationsScreen(loadFreezes: empty, loadClasses: empty),
         ));
         await tester.pumpAndSettle();
         final first = find.ancestor(of: find.text('Grup dersleri').first, matching: find.byType(Card)).first;
