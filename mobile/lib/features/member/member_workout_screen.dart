@@ -191,9 +191,55 @@ class MemberTrainingHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
-          final split = MediaQuery.textScalerOf(context).scale(16) > 20
-              ? .68
-              : .56;
+          final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
+          final split = largeText ? .68 : .56;
+          final artwork = Image.asset(
+            image,
+            fit: BoxFit.cover,
+            alignment: Alignment.centerRight,
+            excludeFromSemantics: true,
+            errorBuilder: (_, __, ___) =>
+                const ColoredBox(color: AppTheme.sage),
+          );
+          final copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      color: AppTheme.ink,
+                      fontWeight: FontWeight.w800,
+                      height: 1.05,
+                    ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  subtitle!,
+                  style: const TextStyle(
+                    color: AppTheme.muted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          );
+          if (largeText && constraints.maxWidth < 340) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: ColoredBox(
+                color: AppTheme.panel,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: 74, child: artwork),
+                    Padding(padding: const EdgeInsets.all(16), child: copy),
+                  ],
+                ),
+              ),
+            );
+          }
           return ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: Stack(
@@ -203,13 +249,7 @@ class MemberTrainingHero extends StatelessWidget {
                 ),
                 Positioned.fill(
                   left: constraints.maxWidth * (split - .05),
-                  child: Image.asset(
-                    image,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.centerRight,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
+                  child: artwork,
                 ),
                 Positioned.fill(
                   child: CustomPaint(painter: _TrainingHeroStripe(split)),
@@ -220,30 +260,8 @@ class MemberTrainingHero extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(
                     16, 20, constraints.maxWidth * (1 - split), 20,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              color: AppTheme.ink,
-                              fontWeight: FontWeight.w800,
-                              height: 1.05,
-                            ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          subtitle!,
-                          style: const TextStyle(
-                            color: AppTheme.muted,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  alignment: Alignment.centerLeft,
+                  child: copy,
                 ),
               ],
             ),
