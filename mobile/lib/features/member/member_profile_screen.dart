@@ -1,4 +1,3 @@
-import '../staff/staff_application_screen.dart';
 import 'member_profile_insights.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
@@ -190,13 +189,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
           builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: screen),
         )),
       ),
-    ListTile(
-      leading: const Icon(Icons.person_add_alt),
-      title: const Text('Personel başvurusu'),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const StaffApplicationScreen(),
-      )),
-    ),
     const Divider(height:32),Text('Salon iletişim bilgileri',style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),
     FutureBuilder<Map<String,dynamic>?>(future:_gym,builder:(c,s){
       if(s.connectionState!=ConnectionState.done)return const LinearProgressIndicator();

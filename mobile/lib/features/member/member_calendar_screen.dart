@@ -227,7 +227,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
           _ActionTile(
             icon: Icons.schedule_rounded,
             title: 'Eğitmen çalışma saatleri',
-            subtitle: 'Aktif eğitmenleri ve yayınladıkları saatleri gör.',
+            subtitle: 'Eğitmenlerin yayımladığı haftalık çalışma saatlerini gör.',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const StaffAvailabilityScreen()),
             ),
