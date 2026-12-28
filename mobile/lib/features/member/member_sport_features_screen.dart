@@ -425,6 +425,17 @@ class _MemberAchievementsScreenState extends State<MemberAchievementsScreen> {
               ),
               title: Text(row['title'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(row['description'] as String),
+              onTap: earned ? () => showSettledDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  icon: Icon(Icons.emoji_events_outlined, color: Theme.of(dialogContext).colorScheme.primary, size: 36),
+                  title: Text(row['title'] as String),
+                  content: SingleChildScrollView(child: Text(row['description'] as String)),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Kapat')),
+                  ],
+                ),
+              ) : null,
               trailing: Icon(earned ? Icons.check_circle : Icons.lock_outline, color: earned ? AppTheme.success : AppTheme.muted),
             ));
           }),

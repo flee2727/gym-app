@@ -3,6 +3,7 @@ import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'staff_availability_screen.dart';
 import '../../core/widgets/settled_dialog.dart';
+import '../../core/widgets/success_feedback.dart';
 
 class MemberCalendarScreen extends StatefulWidget {
   const MemberCalendarScreen({super.key});
@@ -85,7 +86,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
           'member_message': note.text.trim(),
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Randevu talebin PT eğitmenine gönderildi. Onaylandığında kesinleşecek.')));
+          showSuccessFeedback(context, 'Randevu talebin PT eğitmenine gönderildi. Onaylandığında kesinleşecek.');
           setState(_refresh);
         }
       }
@@ -98,7 +99,7 @@ class _MemberCalendarScreenState extends State<MemberCalendarScreen>{
     setState(()=>_busy=true);
     try{
       await Supabase.instance.client.from('class_bookings').insert({'class_id':classId,'member_id':Supabase.instance.client.auth.currentUser!.id});
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ders rezervasyonun oluşturuldu.')));
+      if(mounted)showSuccessFeedback(context, 'Ders rezervasyonun oluşturuldu.');
       if(mounted)setState(_refresh);
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Rezervasyon yapılamadı. Kontenjan dolmuş veya zaten kayıtlı olabilirsin.')));}
     finally{if(mounted)setState(()=>_busy=false);}

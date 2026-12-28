@@ -1,5 +1,6 @@
 import '../../core/widgets/mix4_ui.dart';
 import '../../core/widgets/settled_dialog.dart';
+import '../../core/widgets/success_feedback.dart';
 import 'program_period.dart';
 import 'member_screen_ui.dart';
 import 'package:flutter/material.dart';
@@ -542,8 +543,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
         }
         if (mounted) {
           setState(() => _todaySets = _loadTodaySets());
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Set kaydedildi.')));
+          showSuccessFeedback(context, 'Set kaydedildi.');
         }
       } catch (_) {
         if (mounted)

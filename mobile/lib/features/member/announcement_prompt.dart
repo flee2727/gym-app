@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/settled_dialog.dart';
 
 /// The acknowledgement is stored for the authenticated member, not the device.
 class AnnouncementPrompt extends StatefulWidget {
@@ -33,11 +34,14 @@ class _AnnouncementPromptState extends State<AnnouncementPrompt> {
       final unread = announcements.where((a) => !seen.contains(a['id']));
       if (unread.isEmpty || !mounted || client.auth.currentUser?.id != uid || ModalRoute.of(context)?.isCurrent != true) return;
       final announcement = unread.first;
-      final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-        icon: Icon(Icons.campaign_outlined, color: Theme.of(dialogContext).colorScheme.secondary),
+      final confirmed = await showSettledDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+        icon: Icon(Icons.campaign_outlined, color: Theme.of(dialogContext).colorScheme.primary),
         title: Text(announcement['title'] as String? ?? 'Salon duyurusu'),
         content: SingleChildScrollView(child: Text(announcement['body'] as String? ?? '')),
-        actions: [FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Tamam'))],
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Sonra')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Tamam')),
+        ],
       ));
       if (confirmed != true || client.auth.currentUser?.id != uid) return;
       // The database derives member_id and read_at, and the primary key protects against duplicate acknowledgements.
