@@ -93,31 +93,77 @@ class _MemberAttendanceActionState extends State<MemberAttendanceAction> with Wi
   Widget build(BuildContext context) {
     final inside = _inside;
     final retry = inside == null;
-    return Card(child: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(inside == true ? Icons.check_circle_outline : Icons.location_on_outlined),
-          const SizedBox(width: 10),
-          Expanded(child: Text(_loading ? 'Salon durumu kontrol ediliyor…' :
-            inside == true ? 'Salondasın' : retry ? 'Durum doğrulanamadı' : 'Salon dışındasın',
-            style: const TextStyle(fontWeight: FontWeight.w800))),
-          IconButton(tooltip: 'Durumu yenile', onPressed: _busy || _loading ? null : () => _refresh(), icon: const Icon(Icons.refresh)),
-        ]),
-        const SizedBox(height: 4),
-        FilledButton.icon(
-          key: const ValueKey('member-attendance-action'),
-          onPressed: _busy || _loading ? null : retry ? () => _refresh() : _toggle,
-          icon: _busy || _loading
-            ? const Icon(Icons.hourglass_empty_rounded, size: 17)
-            : Icon(retry ? Icons.refresh : inside == true ? Icons.logout : Icons.login),
-          label: Text(_busy ? 'Kaydediliyor…' : _loading ? 'Kontrol ediliyor…' : retry ? 'Tekrar dene' : inside == true ? 'Salondan Ayrıldım' : 'Salona Geldim'),
+    final checking = _busy || _loading;
+    final status = _loading
+        ? 'Salon durumu kontrol ediliyor…'
+        : switch (inside) {
+            true => 'Salondasın',
+            false => 'Salon dışındasın',
+            null => 'Durum doğrulanamadı',
+          };
+    final label = _busy
+        ? 'Kaydediliyor…'
+        : _loading
+            ? 'Kontrol ediliyor…'
+            : switch (inside) {
+                true => 'Salondan Ayrıldım',
+                false => 'Salona Geldim',
+                null => 'Tekrar dene',
+              };
+    final actionIcon = checking
+        ? Icons.hourglass_empty_rounded
+        : switch (inside) {
+            true => Icons.logout,
+            false => Icons.login,
+            null => Icons.refresh,
+          };
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppTheme.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(inside == true
+                    ? Icons.check_circle_outline
+                    : Icons.location_on_outlined),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(status,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                IconButton(
+                  tooltip: 'Durumu yenile',
+                  onPressed: checking ? null : () => _refresh(),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            FilledButton.icon(
+              key: const ValueKey('member-attendance-action'),
+              onPressed: checking
+                  ? null
+                  : retry
+                      ? () => _refresh()
+                      : _toggle,
+              icon: Icon(actionIcon, size: 18),
+              label: Text(label),
+            ),
+            if (_message case final message?) ...[
+              const SizedBox(height: 8),
+              Text(message,
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+            ],
+          ],
         ),
-        if (_message != null) ...[
-          const SizedBox(height: 8),
-          Text(_message!, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-        ],
-      ]),
-    ));
+      ),
+    );
   }
 }

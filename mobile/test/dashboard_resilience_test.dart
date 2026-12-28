@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/features/staff/staff_dashboard_screen.dart';
 import 'package:gym_app/features/member/member_dashboard_provider.dart';
+import 'package:gym_app/features/member/member_attendance_action.dart';
 import 'package:gym_app/features/member/member_dashboard_repository.dart';
 import 'package:gym_app/features/member/member_home_screen.dart';
 import 'package:gym_app/features/member/member_workout_screen.dart';
@@ -118,6 +119,32 @@ void main() {
       });
     }
   }
+
+  testWidgets('member attendance card shows the recorded visit and both actions',
+      (tester) async {
+    final actions = <bool>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MemberAttendanceAction(
+          loader: () async => false,
+          action: (inside) async => actions.add(inside),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Salon dışındasın'), findsOneWidget);
+
+    await tester.tap(find.text('Salona Geldim'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salondasın'), findsOneWidget);
+    expect(find.text('Salona girişin kaydedildi.'), findsOneWidget);
+
+    await tester.tap(find.text('Salondan Ayrıldım'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salon dışındasın'), findsOneWidget);
+    expect(actions, [false, true]);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('member training card opens from its Programım label',
       (tester) async {

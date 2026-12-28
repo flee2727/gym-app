@@ -133,29 +133,48 @@ class MemberHomeScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Text('Diğer özellikler', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               for (final (icon, title, screen) in [
                 (Icons.groups_outlined, 'Topluluk ve PT talebi', const CommunityHubScreen()),
-                (Icons.directions_run, 'Spor ve aktivite', const MemberGrowthHubScreen()),
-                (Icons.fitness_center_outlined, 'Egzersiz kaydı', const MemberExerciseLogScreen()),
-                (Icons.history, 'Antrenman geçmişi', Scaffold(
+                (Icons.directions_run_rounded, 'Spor ve aktivite', const MemberGrowthHubScreen()),
+                (Icons.fitness_center_rounded, 'Egzersiz kaydı', const MemberExerciseLogScreen()),
+                (Icons.history_rounded, 'Antrenman geçmişi', Scaffold(
                   appBar: AppBar(title: const Text('Antrenman geçmişi')),
                   body: const MemberWorkoutHistoryTab(),
                 )),
                 (Icons.emoji_events_outlined, 'Kuvvet ligi', const MemberStrengthLeagueScreen()),
-                (Icons.sell_outlined, 'Salon fiyatları', const MemberPricingScreen()),
+                (Icons.local_offer_outlined, 'Salon fiyatları', const MemberPricingScreen()),
               ])
-                Card(
-                  child: ListTile(
-                    leading: title == 'Kuvvet ligi'
-                        ? ClipRRect(borderRadius: BorderRadius.circular(10),
-                            child: Image.asset('assets/branding/catalogue_v2.webp', width: 48, height: 48, fit: BoxFit.cover))
-                        : Icon(icon, color: AppTheme.accent),
-                    title: Text(title),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _open(context, screen),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      side: const BorderSide(color: AppTheme.line),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 13),
+                      horizontalTitleGap: 10,
+                      minLeadingWidth: 32,
+                      minTileHeight: 48,
+                      leading: Icon(icon, size: 21, color: AppTheme.accent),
+                      title: Text(
+                        title,
+                        style: const TextStyle(
+                          color: AppTheme.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppTheme.accent,
+                      ),
+                      onTap: () => _open(context, screen),
+                    ),
                   ),
                 ),
             ],
@@ -316,7 +335,7 @@ class _QuickAction extends StatelessWidget {
     borderRadius: BorderRadius.circular(18),
     onTap: onTap,
     child: Ink(
-      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
         color: AppTheme.panel,
         borderRadius: BorderRadius.circular(18),
