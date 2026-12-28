@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/member/member_notifications_screen.dart';
+import '../widgets/app_motion.dart';
 import '../../features/member/pt_messaging_screen.dart';
 
 class PushNavigation {
@@ -43,21 +44,29 @@ class PushNavigation {
       final title = row['title']?.toString().trim() ?? '';
       final body = row['body']?.toString().trim() ?? '';
       if (title.isEmpty && body.isEmpty) return;
-      messenger.currentState?.showSnackBar(SnackBar(
-        content: Text(
-          [if (title.isNotEmpty) title, if (body.isNotEmpty) body].join('\n'),
-          maxLines: 5,
-          overflow: TextOverflow.ellipsis,
-        ),
-        action: SnackBarAction(
-          label: 'Aç',
-          onPressed: () {
-            if (client.auth.currentUser?.id == uid) {
-              unawaited(_open(client, message));
-            }
-          },
-        ),
-      ));
+      final banner = messenger.currentState;
+      if (banner == null) return;
+      banner.showSnackBar(
+          SnackBar(
+            content: Text(
+              [if (title.isNotEmpty) title, if (body.isNotEmpty) body]
+                  .join('\n'),
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+            ),
+            action: SnackBarAction(
+              label: 'Aç',
+              onPressed: () {
+                if (client.auth.currentUser?.id == uid) {
+                  unawaited(_open(client, message));
+                }
+              },
+            ),
+          ),
+          snackBarAnimationStyle: AnimationStyle(
+            duration: motionDuration(banner.context, 220),
+            reverseDuration: motionDuration(banner.context, 160),
+          ));
     } catch (_) {
       // The device notification is still listed in the inbox.
     }

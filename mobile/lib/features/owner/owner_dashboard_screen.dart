@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/glass_bottom_bar.dart';
 import '../../core/widgets/startup_destination.dart';
 import 'owner_staff_calendar_screen.dart';
@@ -474,7 +475,7 @@ class _KpiCard extends StatelessWidget {
                 child: Icon(icon, size: 26, color: accent ?? AppTheme.blue),
               )),
             ),
-            Text(
+            MotionValue(
               value,
               style: TextStyle(
                 fontFamily: AppTheme.displayFont,

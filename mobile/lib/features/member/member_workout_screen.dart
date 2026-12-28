@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import '../../core/widgets/mix4_ui.dart';
 import '../../core/widgets/settled_dialog.dart';
 import '../../core/widgets/success_feedback.dart';
@@ -70,7 +71,8 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
           future: _programs,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const MotionSkeleton(
+                  label: 'Antrenman programları yükleniyor', rows: 3);
             }
             if (snapshot.hasError) {
               return Center(
@@ -100,7 +102,8 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  child: MotionReveal(
+                      child: Text(
                     'Antrenmanım',
                     style: Theme.of(context).textTheme.displaySmall?.copyWith(
                           fontFamily: 'BarlowCondensed',
@@ -108,7 +111,7 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                           fontWeight: FontWeight.w800,
                           color: AppTheme.accent,
                         ),
-                  ),
+                  )),
                 ),
                 const SizedBox(height: 12),
                 if (current.isEmpty)
@@ -117,13 +120,17 @@ class _MemberWorkoutScreenState extends State<MemberWorkoutScreen> {
                 for (final (index, program) in current.indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _ProgramCard(
-                      program: program,
-                      now: now,
-                      featured: index == 0 && heroIndex >= 0,
-                      onView: () => _view(program,
-                          readOnly: programPeriodStatus(program, now: now) !=
-                              'Aktif'),
+                    child: MotionReveal(
+                      key: ValueKey(program['id'] ?? program),
+                      order: index,
+                      child: _ProgramCard(
+                        program: program,
+                        now: now,
+                        featured: index == 0 && heroIndex >= 0,
+                        onView: () => _view(program,
+                            readOnly: programPeriodStatus(program, now: now) !=
+                                'Aktif'),
+                      ),
                     ),
                   ),
                 const SizedBox(height: 8),
@@ -197,7 +204,8 @@ class MemberTrainingHero extends StatelessWidget {
     final open = onTap;
     if (open == null) return artwork;
     const radius = BorderRadius.all(Radius.circular(20));
-    return MergeSemantics(
+    return MotionPress(
+        child: MergeSemantics(
       child: Container(
         foregroundDecoration: BoxDecoration(
           borderRadius: radius,
@@ -215,7 +223,7 @@ class MemberTrainingHero extends StatelessWidget {
           ),
         ]),
       ),
-    );
+    ));
   }
 
   Widget _layout(BuildContext context) => LayoutBuilder(
@@ -299,9 +307,13 @@ class MemberTrainingHero extends StatelessWidget {
                 ),
                 Container(
                   width: double.infinity,
-                  constraints: BoxConstraints(minHeight: onTap == null ? 134 : 148),
+                  constraints:
+                      BoxConstraints(minHeight: onTap == null ? 134 : 148),
                   padding: EdgeInsets.fromLTRB(
-                    16, 20, constraints.maxWidth * (1 - split), 20,
+                    16,
+                    20,
+                    constraints.maxWidth * (1 - split),
+                    20,
                   ),
                   alignment: Alignment.centerLeft,
                   child: copy,
@@ -348,7 +360,9 @@ class _TrainingHeroStripe extends CustomPainter {
 
 class _ProgramCard extends StatelessWidget {
   const _ProgramCard(
-      {required this.program, required this.now, required this.featured,
+      {required this.program,
+      required this.now,
+      required this.featured,
       required this.onView});
 
   final Map<String, dynamic> program;
@@ -397,22 +411,23 @@ class _ProgramCard extends StatelessWidget {
             children: [
               if (!featured)
                 Text.rich(
-                  TextSpan(children: [
-                    const WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                          padding: EdgeInsets.only(right: 8),
-                          child:
-                              Icon(Icons.fitness_center, color: AppTheme.accent)),
-                    ),
-                    TextSpan(text: program['name'] as String),
-                  ]),
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800)),
-              MemberStatusPill(active ? 'AKTİF PROGRAM' : 'YAKLAŞAN',
-                  filled: active),
+                    TextSpan(children: [
+                      const WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                            padding: EdgeInsets.only(right: 8),
+                            child: Icon(Icons.fitness_center,
+                                color: AppTheme.accent)),
+                      ),
+                      TextSpan(text: program['name'] as String),
+                    ]),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+              MotionShine(
+                  child: MemberStatusPill(active ? 'AKTİF PROGRAM' : 'YAKLAŞAN',
+                      filled: active)),
             ],
           ),
           const Divider(height: 28, color: AppTheme.line),
@@ -475,7 +490,8 @@ class WorkoutProgramScreen extends StatefulWidget {
   });
 
   final Future<Map<String, int>> Function()? loadSets;
-  final Future<void> Function(Map<String, dynamic> item, int reps, double weight)? saveSet;
+  final Future<void> Function(
+      Map<String, dynamic> item, int reps, double weight)? saveSet;
 
   final Map<String, dynamic> program;
   final bool readOnly;
@@ -501,7 +517,8 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
     final end = DateTime(now.year, now.month, now.day + 1);
-    final rows = await client.from('workout_logs')
+    final rows = await client
+        .from('workout_logs')
         .select('workout_item_id')
         .eq('member_id', client.auth.currentUser!.id)
         .gte('performed_at', start.toUtc().toIso8601String())
@@ -514,7 +531,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
     return counts;
   }
 
-  Future<void> _logSet(Map<String, dynamic> item) async {
+  Future<void> _logSet(Map<String, dynamic> item, int? previousCount) async {
     final reps = TextEditingController(text: '10');
     final weight = TextEditingController(text: '0');
     final form = GlobalKey<FormState>();
@@ -561,7 +578,8 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
       setState(() => _saving = true);
       try {
         if (widget.saveSet != null) {
-          await widget.saveSet!(item, int.parse(reps.text), double.parse(weight.text.replaceAll(',', '.')));
+          await widget.saveSet!(item, int.parse(reps.text),
+              double.parse(weight.text.replaceAll(',', '.')));
         } else {
           final client = Supabase.instance.client;
           final uid = client.auth.currentUser!.id;
@@ -585,7 +603,12 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
         }
         if (mounted) {
           setState(() => _todaySets = _loadTodaySets());
-          showSuccessFeedback(context, 'Set kaydedildi.');
+          final target = (item['target_sets'] as num?)?.toInt();
+          showSuccessFeedback(
+            context,
+            'Set kaydedildi.',
+            celebrate: previousCount != null && previousCount + 1 == target,
+          );
         }
       } catch (_) {
         if (mounted)
@@ -613,31 +636,37 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
       body: FutureBuilder<Map<String, int>>(
         future: _todaySets,
         builder: (context, snapshot) => ListView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-        children: [
-          Mix4PageHeader(
-            eyebrow: programPeriodStatus(program).toUpperCase(),
-            title: program['name'] as String,
-            subtitle: programPeriodLabel(program) ?? 'Antrenman programı',
-          ),
-          if (snapshot.hasError)
-            ListTile(title: const Text('Bugünkü setler yüklenemedi.'), trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: () => setState(() => _todaySets = _loadTodaySets()))),
-          if (days.isEmpty)
-            const ListTile(
-                title: Text('Bu programa henüz egzersiz eklenmedi.')),
-          for (final day in days) ...[
-            const SizedBox(height: 20),
-            Text(
-              '${day['day_number']}. gün · ${day['title']}',
-              style: Theme.of(context).textTheme.titleLarge,
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          children: [
+            Mix4PageHeader(
+              eyebrow: programPeriodStatus(program).toUpperCase(),
+              title: program['name'] as String,
+              subtitle: programPeriodLabel(program) ?? 'Antrenman programı',
             ),
-            const SizedBox(height: 8),
-            for (final item in List<Map<String, dynamic>>.from(
-                day['workout_items'] as List))
-              _exercise(item, snapshot.hasData ? snapshot.data![item['id']] ?? 0 : null),
+            if (snapshot.hasError)
+              ListTile(
+                  title: const Text('Bugünkü setler yüklenemedi.'),
+                  trailing: IconButton(
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () =>
+                          setState(() => _todaySets = _loadTodaySets()))),
+            if (days.isEmpty)
+              const ListTile(
+                  title: Text('Bu programa henüz egzersiz eklenmedi.')),
+            for (final day in days) ...[
+              const SizedBox(height: 20),
+              Text(
+                '${day['day_number']}. gün · ${day['title']}',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              for (final item in List<Map<String, dynamic>>.from(
+                  day['workout_items'] as List))
+                _exercise(item,
+                    snapshot.hasData ? snapshot.data![item['id']] ?? 0 : null),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -653,7 +682,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        leading: Icon(
+        leading: MotionIcon(
           (count ?? 0) > 0 ? Icons.check_circle : Icons.sports_gymnastics,
           color: (count ?? 0) > 0 ? AppTheme.success : AppTheme.accent,
         ),
@@ -685,7 +714,7 @@ class _WorkoutProgramScreenState extends State<WorkoutProgramScreen> {
         trailing: widget.readOnly
             ? null
             : IconButton(
-                onPressed: _saving ? null : () => _logSet(item),
+                onPressed: _saving ? null : () => _logSet(item, count),
                 tooltip: 'Set kaydet',
                 icon: const Icon(Icons.add_task, color: AppTheme.accent),
               ),

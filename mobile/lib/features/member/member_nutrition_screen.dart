@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -471,6 +472,11 @@ class _PlansList extends StatelessWidget {
                     border: Border.all(color: AppTheme.line),
                   ),
                   child: ExpansionTile(
+                    expansionAnimationStyle: AnimationStyle(
+                      duration: motionDuration(context, 230),
+                      reverseDuration: motionDuration(context, 170),
+                      curve: Curves.easeOutCubic,
+                    ),
                     shape: const RoundedRectangleBorder(),
                     collapsedShape: const RoundedRectangleBorder(),
                     iconColor: AppTheme.lime,

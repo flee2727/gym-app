@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import 'member_profile_insights.dart';
 import 'member_screen_ui.dart';
 import 'membership_countdown.dart';
@@ -208,7 +209,10 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
         future: future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const LinearProgressIndicator();
+            return const SizedBox(
+              height: 254,
+              child: MotionSkeleton(label: 'Profil yükleniyor', rows: 2),
+            );
           }
           if (snapshot.hasError) {
             return TextButton.icon(
@@ -329,7 +333,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
             accent: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
             child: Column(children: [
-              Container(
+              MotionPulse(child: Container(
                 width: 76,
                 height: 76,
                 decoration: BoxDecoration(
@@ -344,7 +348,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                 ),
                 child: const Icon(Icons.person_rounded,
                     size: 44, color: AppTheme.lime),
-              ),
+              )),
               const SizedBox(height: 12),
               Text(
                   _savedName ??

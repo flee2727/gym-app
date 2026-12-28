@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import 'package:flutter/material.dart';
 import 'pt_messaging_screen.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -213,7 +214,7 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
           builder: (context, snapshot) {
             if (!snapshot.hasData &&
                 snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const MotionSkeleton(label: 'Bildirimler yükleniyor', rows: 4);
             }
             if (snapshot.hasError) {
               return Center(

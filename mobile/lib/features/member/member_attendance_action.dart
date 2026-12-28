@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_motion.dart';
 
 class MemberAttendanceAction extends StatefulWidget {
   const MemberAttendanceAction({super.key, this.loader, this.action, this.requestTimeout = const Duration(seconds: 12)});
@@ -135,8 +136,20 @@ class _MemberAttendanceActionState extends State<MemberAttendanceAction> with Wi
                     : Icons.location_on_outlined),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(status,
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: AnimatedSwitcher(
+                    duration: motionDuration(context, 180),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        ...previous
+                            .map((widget) => ExcludeSemantics(child: widget)),
+                        if (current != null) current
+                      ],
+                    ),
+                    child: Text(status,
+                        key: ValueKey(status),
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Durumu yenile',
@@ -153,7 +166,7 @@ class _MemberAttendanceActionState extends State<MemberAttendanceAction> with Wi
                   : retry
                       ? () => _refresh()
                       : _toggle,
-              icon: Icon(actionIcon, size: 18),
+              icon: MotionIcon(actionIcon, size: 18),
               label: Text(label),
             ),
             if (_message case final message?) ...[

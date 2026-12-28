@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'app_motion.dart';
 
 class GlassBottomBar extends StatelessWidget {
   const GlassBottomBar({
@@ -20,7 +21,11 @@ class GlassBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tabs.isEmpty) return const SizedBox.shrink();
     final radius = BorderRadius.circular(24);
+    final alignment = tabs.length == 1
+        ? 0.0
+        : 2.0 * selectedIndex.clamp(0, tabs.length - 1) / (tabs.length - 1) - 1;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(10, 4, 10, 8),
@@ -54,10 +59,55 @@ class GlassBottomBar extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: Row(children: [
-                    for (var index = 0; index < tabs.length; index++)
-                      Expanded(child: _tab(index)),
-                  ]),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedAlign(
+                            duration: motionDuration(context, 270),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment(
+                              alignment,
+                              topIndicator ? -1 : 0,
+                            ),
+                            child: FractionallySizedBox(
+                              widthFactor: 1 / tabs.length,
+                              heightFactor: topIndicator ? null : 1,
+                              child: topIndicator
+                                  ? Center(
+                                      heightFactor: 1,
+                                      child: Container(
+                                        margin: const EdgeInsets.only(top: 6),
+                                        width: 26,
+                                        height: 2,
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.accent,
+                                          borderRadius:
+                                              BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                    )
+                                  : DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(16),
+                                        color: AppTheme.accent
+                                            .withValues(alpha: .10),
+                                        border: Border.all(
+                                          color: AppTheme.accent
+                                              .withValues(alpha: .25),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(children: [
+                        for (var index = 0; index < tabs.length; index++)
+                          Expanded(child: _tab(context, index)),
+                      ]),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -67,7 +117,7 @@ class GlassBottomBar extends StatelessWidget {
     );
   }
 
-  Widget _tab(int index) {
+  Widget _tab(BuildContext context, int index) {
     final tab = tabs[index];
     final selected = index == selectedIndex;
     final tone = selected ? AppTheme.accent : AppTheme.sageInk;
@@ -90,34 +140,14 @@ class GlassBottomBar extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-          decoration: selected && !topIndicator
-              ? BoxDecoration(
-                  borderRadius: radius,
-                  color: AppTheme.accent.withValues(alpha: .10),
-                  border:
-                      Border.all(color: AppTheme.accent.withValues(alpha: .25)),
-                )
-              : null,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (topIndicator) ...[
-              Container(
-                width: 27,
-                height: 2,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(2),
-                  color: selected ? AppTheme.accent : Colors.transparent,
-                  boxShadow: [
-                    if (selected)
-                      BoxShadow(
-                        color: AppTheme.accent.withValues(alpha: .24),
-                        blurRadius: 8,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 5),
-            ],
-            Icon(tab.icon, color: tone, size: 21),
+            if (topIndicator) const SizedBox(height: 7),
+            AnimatedScale(
+              scale: selected ? 1.06 : 1,
+              duration: motionDuration(context, 210),
+              curve: Curves.easeOut,
+              child: Icon(tab.icon, color: tone, size: 21),
+            ),
             const SizedBox(height: 3),
             if (topIndicator)
               FittedBox(fit: BoxFit.scaleDown, child: label)

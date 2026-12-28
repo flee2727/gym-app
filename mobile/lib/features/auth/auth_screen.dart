@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -288,7 +289,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       tooltip: _showPassword
                                           ? 'Şifreyi gizle'
                                           : 'Şifreyi göster',
-                                      icon: Icon(_showPassword
+                                      icon: MotionIcon(_showPassword
                                           ? Icons.visibility_off_outlined
                                           : Icons.visibility_outlined),
                                       onPressed: () => setState(() {
@@ -319,14 +320,21 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   Padding(
                                     padding:
                                         const EdgeInsets.symmetric(vertical: 8),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        error,
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .error,
+                                    child: MotionError(
+                                      key: ValueKey(error),
+                                      enabled: !error
+                                              .startsWith('Kayıt alındı') &&
+                                          !error.startsWith(
+                                              'Şifre sıfırlama isteği alındı'),
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(
+                                          error,
+                                          style: TextStyle(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .error,
+                                          ),
                                         ),
                                       ),
                                     ),

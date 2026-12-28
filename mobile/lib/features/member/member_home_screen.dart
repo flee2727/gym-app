@@ -1,3 +1,4 @@
+import '../../core/widgets/app_motion.dart';
 import 'member_attendance_action.dart';
 import 'member_profile_insights.dart';
 import '../community/community_hub_screen.dart';
@@ -39,6 +40,11 @@ class MemberHomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.notifications_none_rounded),
           ),
           PopupMenuButton<String>(
+            popUpAnimationStyle: AnimationStyle(
+              duration: motionDuration(context, 210),
+              reverseDuration: motionDuration(context, 140),
+              curve: Curves.easeOutCubic,
+            ),
             tooltip: 'Diğer',
             icon: const Icon(Icons.more_horiz_rounded),
             onSelected: (value) {
@@ -56,7 +62,7 @@ class MemberHomeScreen extends ConsumerWidget {
         ],
       ),
       body: dashboard.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const MotionSkeleton(label: 'Üye ana ekranı yükleniyor', rows: 3),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -83,13 +89,15 @@ class MemberHomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
+              MotionReveal(
+                child: Text(
                 'Merhaba, ${_firstName(data.name)}.',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: AppTheme.ink,
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
                 ),
+              ),
               ),
               const SizedBox(height: 13),
               MemberTrainingHero(
@@ -299,7 +307,7 @@ class _MembershipCard extends StatelessWidget {
                     'Üyelik',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  Text(
+                  MotionValue(
                     days == null
                         ? 'Üyelik bilgisi yok'
                         : active
