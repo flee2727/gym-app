@@ -109,7 +109,7 @@ class _MemberAttendanceActionState extends State<MemberAttendanceAction> with Wi
           key: const ValueKey('member-attendance-action'),
           onPressed: _busy || _loading ? null : retry ? () => _refresh() : _toggle,
           icon: _busy || _loading
-            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+            ? const Icon(Icons.hourglass_empty_rounded, size: 17)
             : Icon(retry ? Icons.refresh : inside == true ? Icons.logout : Icons.login),
           label: Text(_busy ? 'Kaydediliyor…' : _loading ? 'Kontrol ediliyor…' : retry ? 'Tekrar dene' : inside == true ? 'Salondan Ayrıldım' : 'Salona Geldim'),
         ),

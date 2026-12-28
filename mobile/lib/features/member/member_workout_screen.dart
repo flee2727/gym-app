@@ -182,18 +182,47 @@ class MemberTrainingHero extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.onTap,
     this.image = 'assets/branding/workout_editorial.webp',
   });
 
   final String title;
   final String? subtitle;
   final String image;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) {
+    final artwork = _layout(context);
+    final open = onTap;
+    if (open == null) return artwork;
+    const radius = BorderRadius.all(Radius.circular(20));
+    return MergeSemantics(
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: AppTheme.line),
+        ),
+        child: Stack(children: [
+          artwork,
+          Positioned.fill(
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: radius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(onTap: open),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _layout(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
           final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
-          final split = largeText ? .68 : .56;
+          final normalSplit = onTap == null ? .56 : .61;
+          final split = largeText ? .68 : normalSplit;
           final artwork = Image.asset(
             image,
             fit: BoxFit.cover,
@@ -210,18 +239,31 @@ class MemberTrainingHero extends StatelessWidget {
                 title,
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       color: AppTheme.ink,
+                      fontSize: onTap == null ? null : 22,
                       fontWeight: FontWeight.w800,
                       height: 1.05,
                     ),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  subtitle!,
-                  style: const TextStyle(
-                    color: AppTheme.muted,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Wrap(
+                  spacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        color: onTap == null ? AppTheme.muted : AppTheme.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (onTap != null)
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 17,
+                        color: AppTheme.accent,
+                      ),
+                  ],
                 ),
               ],
             ],
@@ -257,7 +299,7 @@ class MemberTrainingHero extends StatelessWidget {
                 ),
                 Container(
                   width: double.infinity,
-                  constraints: const BoxConstraints(minHeight: 134),
+                  constraints: BoxConstraints(minHeight: onTap == null ? 134 : 148),
                   padding: EdgeInsets.fromLTRB(
                     16, 20, constraints.maxWidth * (1 - split), 20,
                   ),

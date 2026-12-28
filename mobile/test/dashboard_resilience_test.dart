@@ -54,6 +54,7 @@ void main() {
         )));
         await tester.pumpAndSettle();
         expect(find.text('Salon doluluğu'), findsNothing);
+        expect(find.text('Programım'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
       testWidgets('owner overview at $width and scale $scale', (tester) async {
@@ -117,6 +118,27 @@ void main() {
       });
     }
   }
+
+  testWidgets('member training card opens from its Programım label',
+      (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MemberTrainingHero(
+          title: 'Antrenmanım',
+          subtitle: 'Programım',
+          onTap: () => opened++,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Programım'), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byType(MemberTrainingHero),
+      matching: find.byType(InkWell),
+    ));
+    expect(opened, 1);
+  });
 
   testWidgets('owner assistant sends the selected quick question once',
       (tester) async {

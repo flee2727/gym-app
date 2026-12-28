@@ -27,7 +27,8 @@ class MemberHomeScreen extends ConsumerWidget {
     final hasPt = ref.watch(memberPtAccessProvider).asData?.value == true;
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 18,
+        toolbarHeight: 50,
+        titleSpacing: 16,
         title: const _Brand(),
         actions: [
           IconButton(
@@ -70,7 +71,7 @@ class MemberHomeScreen extends ConsumerWidget {
           onRefresh: () async => ref.invalidate(memberDashboardProvider),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+            padding: EdgeInsets.fromLTRB(16, 7, 16, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               Text(
                 _todayLabel(),
@@ -81,26 +82,23 @@ class MemberHomeScreen extends ConsumerWidget {
                   letterSpacing: 1.5,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 'Merhaba, ${_firstName(data.name)}.',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: AppTheme.ink,
+                  fontSize: 25,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 16),
-              const MemberTrainingHero(
+              const SizedBox(height: 13),
+              MemberTrainingHero(
                 title: 'Antrenmanım',
+                subtitle: 'Programım',
                 image: 'assets/branding/gym_editorial_v2.webp',
+                onTap: () => _open(context, const MemberWorkoutScreen()),
               ),
-              const SizedBox(height: 10),
-              FilledButton.icon(
-                onPressed: () => _open(context, const MemberWorkoutScreen()),
-                icon: const Icon(Icons.fitness_center_rounded),
-                label: const Text('Programını görüntüle'),
-              ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               _MembershipCard(data: data),
               const SizedBox(height: 12),
               if (data.error != null) ...[
@@ -181,7 +179,8 @@ class MemberHomeScreen extends ConsumerWidget {
     const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
     const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
     final now = DateTime.now();
-    return '${days[now.weekday - 1].toUpperCase()} · ${now.day} ${months[now.month - 1].toUpperCase()}';
+    String upperTr(String text) => text.replaceAll('i', 'İ').toUpperCase();
+    return '${upperTr(days[now.weekday - 1])} · ${now.day} ${upperTr(months[now.month - 1])}';
   }
 }
 
@@ -193,8 +192,8 @@ class _Brand extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 34,
-        height: 34,
+        width: 32,
+        height: 32,
         decoration: BoxDecoration(
           color: AppTheme.accent,
           borderRadius: BorderRadius.circular(11),
@@ -258,7 +257,7 @@ class _MembershipCard extends StatelessWidget {
     final active = days != null && days > 0;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             Container(
