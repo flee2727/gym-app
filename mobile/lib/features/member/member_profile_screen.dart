@@ -169,12 +169,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
     if(ok==true&&end.isBefore(start)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Bitiş tarihi başlangıçtan önce olamaz.')));}else if(ok==true){try{await Supabase.instance.client.from('freeze_requests').insert({'member_id':_uid,'starts_on':start.toIso8601String().substring(0,10),'ends_on':end.toIso8601String().substring(0,10),'reason':reason.text.trim()});if(mounted){setState(_load);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Dondurma talebin işletmeye iletildi.')));}}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep gönderilemedi.')));}}
     reason.dispose();
   }
-  Future<void> _complaint() async{
-    final subject=TextEditingController();final message=TextEditingController();
-    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Öneri veya şikâyet'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:subject,decoration:const InputDecoration(labelText:'Konu')),TextField(controller:message,maxLines:4,decoration:const InputDecoration(labelText:'Mesaj'))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Gönder'))]));
-    if(ok==true&&subject.text.trim().isNotEmpty&&message.text.trim().isNotEmpty){try{await Supabase.instance.client.from('complaints').insert({'member_id':_uid,'subject':subject.text.trim(),'message':message.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesajın işletmeye iletildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mesaj gönderilemedi.')));}}
-    subject.dispose();message.dispose();
-  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.bolt,color:AppTheme.lime),SizedBox(width:8),Text('PROFİLİM',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:.6))]),actions:[IconButton(onPressed:()=>setState(_load),icon:const Icon(Icons.refresh))]),body:ListView(padding:const EdgeInsets.all(16),children:[
     FutureBuilder<Map<String,dynamic>>(future:_profile,builder:(c,s)=>s.connectionState!=ConnectionState.done?const LinearProgressIndicator():Column(children:[
       Container(width:double.infinity,padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF263B50),Color(0xFF142236)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:AppTheme.lime.withValues(alpha:.25))),child:Column(children:[CircleAvatar(radius:36,backgroundColor:AppTheme.lime.withValues(alpha:.14),child:const Icon(Icons.person,size:38,color:AppTheme.lime)),const SizedBox(height:12),Text(_name.text.isEmpty?'Üye profili':_name.text,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),const SizedBox(height:4),const Text('H2H FITNESS ÜYESİ',style:TextStyle(color:AppTheme.lime,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.4))])),const SizedBox(height:16),
@@ -233,7 +227,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>{
       }).toList());
     }),
     OutlinedButton.icon(onPressed:_freeze,icon:const Icon(Icons.pause_circle_outline),label:const Text('Üyeliğimi dondurmak istiyorum')),
-    OutlinedButton.icon(onPressed:_complaint,icon:const Icon(Icons.support_agent),label:const Text('Öneri / şikâyet gönder')),
     const Divider(height:32),const Text('Gizlilik ve açık rıza'),
     ListTile(leading:const Icon(Icons.policy_outlined),title:const Text('Gizlilik politikası'),subtitle:const Text('Açık web sayfasında görüntüle'),onTap:()=>_openUrl(privacyPolicyUrl,'Gizlilik politikası')),
     ListTile(leading:const Icon(Icons.description_outlined),title:const Text('Kullanım koşulları'),subtitle:const Text('Üyelik ve hizmet koşulları'),onTap:()=>_openUrl(termsOfServiceUrl,'Kullanım koşulları')),

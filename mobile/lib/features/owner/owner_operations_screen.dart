@@ -13,33 +13,24 @@ import '../../core/widgets/mix4_ui.dart';
 import '../../core/widgets/settled_dialog.dart';
 
 class OwnerOperationsScreen extends StatefulWidget {
-  const OwnerOperationsScreen({super.key, this.loadFreezes, this.loadComplaints, this.loadClasses});
+  const OwnerOperationsScreen({super.key, this.loadFreezes, this.loadClasses});
   final Future<List<Map<String, dynamic>>> Function()? loadFreezes;
-  final Future<List<Map<String, dynamic>>> Function()? loadComplaints;
   final Future<List<Map<String, dynamic>>> Function()? loadClasses;
   @override State<OwnerOperationsScreen> createState()=>_OwnerOperationsScreenState();
 }
 class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
   late Future<List<Map<String,dynamic>>> _freezes;
-  late Future<List<Map<String,dynamic>>> _complaints;
   late Future<List<Map<String,dynamic>>> _classes;
   bool _busy=false;
   @override void initState(){super.initState();_refresh();}
   void _refresh(){
     _freezes=widget.loadFreezes?.call() ?? Supabase.instance.client.from('freeze_requests').select('id,member_id,starts_on,ends_on,reason,status,profiles(full_name)').eq('status','pending').order('created_at').then((r)=>List<Map<String,dynamic>>.from(r));
-    _complaints=widget.loadComplaints?.call() ?? Supabase.instance.client.from('complaints').select('id,member_id,subject,message,status,profiles(full_name)').neq('status','resolved').order('created_at',ascending:false).then((r)=>List<Map<String,dynamic>>.from(r));
     _classes=widget.loadClasses?.call() ?? Supabase.instance.client.from('group_classes').select('id,title,starts_at,capacity,active').order('starts_at',ascending:false).limit(30).then((r)=>List<Map<String,dynamic>>.from(r));
   }
   Future<void> _freeze(String id,String status)async{
     setState(()=>_busy=true);
     try{await Supabase.instance.client.rpc('owner_review_freeze_request',params:{'target_request':id,'approve_request':status=='approved'});if(mounted)setState(_refresh);}
     catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep güncellenemedi.')));}
-    finally{if(mounted)setState(()=>_busy=false);}
-  }
-  Future<void> _complaint(String id,String status)async{
-    setState(()=>_busy=true);
-    try{await Supabase.instance.client.from('complaints').update({'status':status}).eq('id',id);if(mounted)setState(_refresh);}
-    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Kayıt güncellenemedi.')));}
     finally{if(mounted)setState(()=>_busy=false);}
   }
   Future<void> _createAnnouncement()async{
@@ -135,39 +126,6 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
                       itemBuilder: (_) => const [
                         PopupMenuItem(value: 'approved', child: Text('Onayla')),
                         PopupMenuItem(value: 'rejected', child: Text('Reddet')),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-        const SizedBox(height: 22),
-        const Mix4SectionTitle(title: 'Öneri ve şikâyetler'),
-        const SizedBox(height: 9),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: _complaints,
-          builder: (c, s) {
-            if (s.connectionState != ConnectionState.done) return const LinearProgressIndicator(minHeight: 2);
-            final rows = s.data ?? [];
-            if (rows.isEmpty) return const _EmptyRow(icon: Icons.forum_outlined, text: 'Açık kayıt yok.');
-            return Column(
-              children: rows.map((r) {
-                final p = r['profiles'] as Map? ?? {};
-                return Card(
-                  child: ListTile(
-                    leading: const Mix4IconBadge(icon: Icons.forum_outlined, color: AppTheme.blue),
-                    title: Text(r['subject'] as String),
-                    subtitle: Text('${p['full_name'] ?? 'Üye'} • ${r['message']}'),
-                    isThreeLine: true,
-                    trailing: PopupMenuButton<String>(
-                      enabled: !_busy,
-                      onSelected: (v) => _complaint(r['id'] as String, v),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'in_progress', child: Text('İşleme al')),
-                        PopupMenuItem(value: 'resolved', child: Text('Çözüldü')),
-                        PopupMenuItem(value: 'closed', child: Text('Kapat')),
                       ],
                     ),
                   ),
