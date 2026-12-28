@@ -1,4 +1,5 @@
 import '../../core/widgets/glass_bottom_bar.dart';
+import '../../core/widgets/startup_destination.dart';
 import 'owner_staff_calendar_screen.dart';
 import 'owner_audit_history_screen.dart';
 import 'owner_ai_assistant_screen.dart';
@@ -148,14 +149,16 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         body: FutureBuilder<List<Map<String, dynamic>>>(
           future: _members,
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+            if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) {
+              return const StartupDestination.loading();
             }
             if (snapshot.hasError) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('Üye listesi yüklenemedi. Yetkileri kontrol et.'),
+              return const StartupDestination(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('Üye listesi yüklenemedi. Yetkileri kontrol et.'),
+                  ),
                 ),
               );
             }
@@ -172,7 +175,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               return end != null && end.difference(now).inDays <= 7;
             }).length;
 
-            return RefreshIndicator(
+            return StartupDestination(child: RefreshIndicator(
               onRefresh: () async => _refresh(),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -337,7 +340,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                         )),
                 ],
               ),
-            );
+            ));
           },
         ),
       );

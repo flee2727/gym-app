@@ -1,4 +1,5 @@
 import '../../core/widgets/glass_bottom_bar.dart';
+import '../../core/widgets/startup_destination.dart';
 import 'pt_students_panel.dart';
 import '../owner/owner_staff_calendar_screen.dart';
 import '../member/pt_messaging_screen.dart';
@@ -172,11 +173,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: _students,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Danışanlar yüklenemedi', message: 'Atamaları ve bağlantını kontrol edip yeniden dene.');
+        if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) return const StartupDestination.loading();
+        if (snapshot.hasError) return const StartupDestination(child: Mix4EmptyState(icon: Icons.cloud_off_rounded, title: 'Danışanlar yüklenemedi', message: 'Atamaları ve bağlantını kontrol edip yeniden dene.'));
         final students = snapshot.data ?? [];
         if (_isPt) {
-          return PtStudentsPanel(students: students, onRefresh: () async {
+          return StartupDestination(child: PtStudentsPanel(students: students, onRefresh: () async {
             final next = widget.loadStudents?.call() ?? _loadStudents();
             setState(() => _students = next);
             try {
@@ -184,10 +185,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             } catch (_) {
               // The screen reports a failure through its FutureBuilder.
             }
-          });
+          }));
         }
-        if (students.isEmpty) return const Mix4EmptyState(icon: Icons.people_outline_rounded, title: 'Henüz danışan yok', message: 'Salon sahibi sana üye atadığında burada görünecek.');
-        return ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
+        if (students.isEmpty) return const StartupDestination(child: Mix4EmptyState(icon: Icons.people_outline_rounded, title: 'Henüz danışan yok', message: 'Salon sahibi sana üye atadığında burada görünecek.'));
+        return StartupDestination(child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
           Mix4PageHeader(
             eyebrow: _isPt ? 'PT PANELİ' : 'DİYETİSYEN PANELİ',
             title: _isPt ? 'Öğrencilerim' : 'Danışanlarım',
@@ -204,7 +205,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               builder: (_) => _studentDetails(context, student),
             )),
           ))),
-        ]);
+        ]));
       },
     ),
   );

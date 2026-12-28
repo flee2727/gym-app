@@ -118,6 +118,30 @@ void main() {
     }
   }
 
+  testWidgets('owner assistant sends the selected quick question once',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prompts = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: OwnerAiAssistantScreen(reply: (prompt) async {
+        prompts.add(prompt);
+        return 'Ders özeti hazır.';
+      }),
+    ));
+    const prompt = 'Bugünkü grup derslerini ve doluluklarını özetle.';
+    final question = find.text(prompt).hitTestable();
+    await tester.scrollUntilVisible(question, 100,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(question);
+    await tester.pumpAndSettle();
+    expect(prompts, [prompt]);
+    expect(find.text('Ders özeti hazır.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('member tracking distinguishes empty results and errors', (tester) async {
     await tester.pumpWidget(MaterialApp(home: OwnerInsightsScreen(loader: () async => [])));
     await tester.pumpAndSettle();

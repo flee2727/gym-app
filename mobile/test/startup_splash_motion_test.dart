@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_app/core/theme/app_theme.dart';
 import 'package:gym_app/core/widgets/startup_splash.dart';
+import 'package:gym_app/core/widgets/startup_destination.dart';
 
 void main() {
   testWidgets('shine crosses H2H once while the loading animation continues',
@@ -54,5 +55,54 @@ void main() {
     expect(find.text('en iyisinin bir iyisi'), findsOneWidget);
     expect(find.byType(ShaderMask), findsNWidgets(2));
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('one splash survives initialization and subsequent route loading',
+      (tester) async {
+    final initialized = ValueNotifier(false);
+    final destination = ValueNotifier(0);
+    addTearDown(initialized.dispose);
+    addTearDown(destination.dispose);
+    final app = MaterialApp(
+      home: ValueListenableBuilder<int>(
+        valueListenable: destination,
+        builder: (context, stage, _) => stage == 2
+            ? const StartupDestination(
+                child: Scaffold(body: Text('Sayfa hazır')),
+              )
+            : StartupDestination.loading(key: ValueKey(stage)),
+      ),
+    );
+    await tester.pumpWidget(ValueListenableBuilder<bool>(
+      valueListenable: initialized,
+      builder: (_, ready, __) => StartupPresentation(app: ready ? app : null),
+    ));
+    final splash = tester.state(find.byType(StartupSplash));
+    await tester.pump(const Duration(seconds: 1));
+
+    initialized.value = true;
+    await tester.pump();
+    expect(tester.state(find.byType(StartupSplash)), same(splash));
+
+    destination.value = 1;
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.state(find.byType(StartupSplash)), same(splash));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    destination.value = 2;
+    await tester.pumpAndSettle();
+    expect(find.byType(StartupSplash), findsNothing);
+    expect(find.text('Sayfa hazır').hitTestable(), findsOneWidget);
+
+    destination.value = 0;
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(StartupSplash), findsOneWidget);
+
+    destination.value = 2;
+    await tester.pump();
+    expect(find.byType(StartupSplash), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byType(StartupSplash), findsNothing);
   });
 }

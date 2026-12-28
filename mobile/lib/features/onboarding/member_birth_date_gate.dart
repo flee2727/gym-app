@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
+import '../../core/widgets/startup_destination.dart';
 
 class MemberBirthDateGate extends StatefulWidget {
   const MemberBirthDateGate({
@@ -78,16 +79,12 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
       future: _saved,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(
-                  semanticsLabel: 'Üye bilgileri yükleniyor'),
-            ),
-          );
+          return const StartupDestination.loading();
         }
         if (snapshot.data == true) return widget.child;
         final date = _birthDate;
-        return Scaffold(
+        return StartupDestination(
+            child: Scaffold(
           appBar: mix4AppBar(
             title: 'Üye kaydı',
             eyebrow: 'H2H FITNESS',
@@ -137,7 +134,7 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
               ),
             ],
           ),
-        );
+        ));
       },
     );
   }

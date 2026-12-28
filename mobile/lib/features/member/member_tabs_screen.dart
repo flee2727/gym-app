@@ -1,6 +1,7 @@
 import 'announcement_prompt.dart';
 import 'pt_messaging_screen.dart';
 import '../../core/widgets/glass_bottom_bar.dart';
+import '../../core/widgets/startup_destination.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'member_dashboard_provider.dart';
@@ -21,6 +22,10 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dashboard = ref.watch(memberDashboardProvider);
+    if (dashboard.isLoading && !dashboard.hasValue && !dashboard.hasError) {
+      return const StartupDestination.loading();
+    }
     final hasPt = ref.watch(memberPtAccessProvider).asData?.value == true;
     final sections = [
       (label: 'Ana', icon: Icons.home_outlined, page: const MemberHomeScreen()),
@@ -57,7 +62,8 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
     ];
     final selectedIndex =
         sections.indexWhere((section) => section.label == _selected);
-    return Scaffold(
+    return StartupDestination(
+        child: Scaffold(
       extendBody: true,
       body: SafeArea(
           top: false,
@@ -82,6 +88,6 @@ class _MemberTabsScreenState extends ConsumerState<MemberTabsScreen> {
         onSelected: (index) =>
             setState(() => _selected = sections[index].label),
       ),
-    );
+    ));
   }
 }

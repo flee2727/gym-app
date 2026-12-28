@@ -8,7 +8,7 @@ import 'core/config/app_config.dart';
 import 'features/auth/password_recovery.dart';
 import 'features/member/membership_access_gate.dart';
 import 'features/platform_admin/platform_admin_screen.dart';
-import 'core/widgets/startup_splash.dart';
+import 'core/widgets/startup_destination.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/update_password_screen.dart';
@@ -45,9 +45,11 @@ class GymApp extends StatelessWidget {
           ],
           home: switch (phase) {
             RecoveryPhase.idle => const _AppGate(),
-            RecoveryPhase.verifying => const StartupSplash(animate: false),
-            RecoveryPhase.required => const UpdatePasswordScreen(),
-            RecoveryPhase.invalid => const UpdatePasswordScreen(invalidLink: true),
+            RecoveryPhase.verifying => const StartupDestination.loading(),
+            RecoveryPhase.required =>
+              const StartupDestination(child: UpdatePasswordScreen()),
+            RecoveryPhase.invalid => const StartupDestination(
+                child: UpdatePasswordScreen(invalidLink: true)),
           },
         );
       },
@@ -63,37 +65,67 @@ class _AppGate extends StatefulWidget {
 }
 
 class _AppGateState extends State<_AppGate> {
+  String? _profileAccessToken;
+  Future<Map<String, dynamic>?>? _profile;
+
+  Future<Map<String, dynamic>?> _loadProfile(
+      SupabaseClient client, Session session) {
+    if (_profileAccessToken != session.accessToken) {
+      _profileAccessToken = session.accessToken;
+      _profile = client
+          .from('profiles')
+          .select('role')
+          .eq('id', session.user.id)
+          .maybeSingle();
+    }
+    return _profile!;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!AppConfig.isConfigured) {
-      return const Scaffold(
-        body: Center(child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Supabase bağlantısı ayarlanmamış. Uygulamayı SUPABASE_URL ve SUPABASE_ANON_KEY ile başlat.'),
-        )),
+      return const StartupDestination(
+        child: Scaffold(
+          body: Center(
+              child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+                'Supabase bağlantısı ayarlanmamış. Uygulamayı SUPABASE_URL ve SUPABASE_ANON_KEY ile başlat.'),
+          )),
+        ),
       );
     }
     final client = Supabase.instance.client;
     return StreamBuilder<AuthState>(
       stream: client.auth.onAuthStateChange,
-      initialData: AuthState(AuthChangeEvent.initialSession, client.auth.currentSession),
+      initialData:
+          AuthState(AuthChangeEvent.initialSession, client.auth.currentSession),
       builder: (context, snapshot) {
         final session = snapshot.data?.session ?? client.auth.currentSession;
-        if (session == null) return const AuthScreen();
+        if (session == null) {
+          _profileAccessToken = null;
+          _profile = null;
+          return const StartupDestination(child: AuthScreen());
+        }
         final platformAdmin = session.user.appMetadata['platform_admin'];
         if (platformAdmin == true || platformAdmin == 'true') {
-          return const PlatformAdminScreen();
+          return const StartupDestination(child: PlatformAdminScreen());
         }
         return FutureBuilder<Map<String, dynamic>?>(
           key: ValueKey(session.user.id),
-          future: client.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
+          future: _loadProfile(client, session),
           builder: (context, profile) {
             // Keep the current member form mounted during same-account refreshes.
-            if (!profile.hasData && profile.connectionState != ConnectionState.done) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            if (!profile.hasData &&
+                profile.connectionState != ConnectionState.done) {
+              return const StartupDestination.loading();
             }
             if (profile.hasError || profile.data == null) {
-              return const Scaffold(body: Center(child: Text('Profil yüklenemedi. Veritabanı kurulumunu kontrol et.')));
+              return const StartupDestination(
+                  child: Scaffold(
+                      body: Center(
+                          child: Text(
+                              'Profil yüklenemedi. Veritabanı kurulumunu kontrol et.'))));
             }
             final role = profile.data!['role'] as String?;
             if (role == 'owner') return const OwnerDashboardScreen();
@@ -101,10 +133,13 @@ class _AppGateState extends State<_AppGate> {
               return StaffDashboardScreen(role: role!);
             }
             if (role == 'reception') {
-              return const ReceptionDashboardScreen();
+              return const StartupDestination(
+                  child: ReceptionDashboardScreen());
             }
             if (role != 'member') {
-              return const Scaffold(body: Center(child: Text('Hesap rolü doğrulanamadı.')));
+              return const StartupDestination(
+                  child: Scaffold(
+                      body: Center(child: Text('Hesap rolü doğrulanamadı.'))));
             }
             final repository = OnboardingRepository(client);
             return MemberBirthDateGate(
@@ -112,10 +147,7 @@ class _AppGateState extends State<_AppGate> {
               loadSaved: repository.hasBirthDate,
               saveDate: repository.saveBirthDate,
               onSignOut: () => AuthRepository(client).signOut(),
-              child: _MemberOnboarding(
-                repository: repository,
-                onCompleted: () => setState(() {}),
-              ),
+              child: _MemberOnboarding(repository: repository),
             );
           },
         );
@@ -124,24 +156,38 @@ class _AppGateState extends State<_AppGate> {
   }
 }
 
-class _MemberOnboarding extends StatelessWidget {
-  const _MemberOnboarding({required this.repository, required this.onCompleted});
+class _MemberOnboarding extends StatefulWidget {
+  const _MemberOnboarding({required this.repository});
   final OnboardingRepository repository;
-  final VoidCallback onCompleted;
+
+  @override
+  State<_MemberOnboarding> createState() => _MemberOnboardingState();
+}
+
+class _MemberOnboardingState extends State<_MemberOnboarding> {
+  late Future<bool> _complete = widget.repository.isComplete();
+
+  void _refresh() => setState(() => _complete = widget.repository.isComplete());
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
-      future: repository.isComplete(),
-      builder: (context, onboarding) {
-        if (onboarding.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-        if (onboarding.hasError) {
-          return const Scaffold(body: Center(child: Text('Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.')));
-        }
-        return onboarding.data == true
-            ? const MembershipAccessGate()
-            : OnboardingScreen(onCompleted: onCompleted);
-      },
-    );
+        future: _complete,
+        builder: (context, onboarding) {
+          if (onboarding.connectionState != ConnectionState.done) {
+            return const StartupDestination.loading();
+          }
+          if (onboarding.hasError) {
+            return const StartupDestination(
+              child: Scaffold(
+                  body: Center(
+                      child: Text(
+                          'Üyelik bilgileri yüklenemedi. Lütfen tekrar dene.'))),
+            );
+          }
+          return onboarding.data == true
+              ? const MembershipAccessGate()
+              : StartupDestination(
+                  child: OnboardingScreen(onCompleted: _refresh));
+        },
+      );
 }

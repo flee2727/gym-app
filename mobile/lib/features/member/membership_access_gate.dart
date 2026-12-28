@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/startup_splash.dart';
+import '../../core/widgets/startup_destination.dart';
 import 'member_tabs_screen.dart';
 
 class MembershipAccessGate extends StatefulWidget {
@@ -50,10 +50,10 @@ class _MembershipAccessGateState extends State<MembershipAccessGate> {
     future: _access,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const StartupSplash(animate: false);
+        return const StartupDestination.loading();
       }
       if (snapshot.hasError) {
-        return Scaffold(
+        final error = Scaffold(
           body: Center(child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -65,9 +65,12 @@ class _MembershipAccessGateState extends State<MembershipAccessGate> {
             ]),
           )),
         );
+        return StartupDestination(child: error);
       }
       if (snapshot.data == true) return const MemberTabsScreen();
-      return ExpiredMembershipScreen(onMembershipUpdated: _retry);
+      return StartupDestination(
+        child: ExpiredMembershipScreen(onMembershipUpdated: _retry),
+      );
     },
   );
 }

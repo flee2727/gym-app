@@ -9,8 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
 import 'core/services/firebase_startup.dart';
-import 'core/theme/app_theme.dart';
-import 'core/widgets/startup_splash.dart';
+import 'core/widgets/startup_destination.dart';
 import 'core/services/push_device_service.dart';
 import 'core/services/push_background.dart';
 import 'core/services/push_navigation.dart';
@@ -77,37 +76,31 @@ class _StartupApp extends StatefulWidget {
 }
 
 class _StartupAppState extends State<_StartupApp> {
-  var _introComplete = false;
   var _pushStarted = false;
+
+  void _startNotifications() {
+    if (_pushStarted) return;
+    _pushStarted = true;
+    unawaited(() async {
+      await FirebaseStartup.requestNotificationPermission();
+      if (AppConfig.isConfigured) {
+        PushDeviceService.instance.start(Supabase.instance.client);
+        PushNavigation.start(Supabase.instance.client);
+      }
+    }());
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
         future: widget.startup,
         builder: (context, snapshot) {
-          if (_introComplete &&
+          final initialized =
               snapshot.connectionState == ConnectionState.done &&
-              !snapshot.hasError) {
-            if (snapshot.data == true && !_pushStarted) {
-              _pushStarted = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                unawaited(() async {
-                  await FirebaseStartup.requestNotificationPermission();
-                  if (AppConfig.isConfigured) {
-                    PushDeviceService.instance.start(Supabase.instance.client);
-                    PushNavigation.start(Supabase.instance.client);
-                  }
-                }());
-              });
-            }
-            return const GymApp();
-          }
-          return MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.warm,
-            home: StartupSplash(
-              message: snapshot.hasError ? 'Uygulama başlatılamadı.' : null,
-              onIntroComplete: () => setState(() => _introComplete = true),
-            ),
+                  !snapshot.hasError;
+          return StartupPresentation(
+            app: initialized ? const GymApp() : null,
+            error: snapshot.hasError ? 'Uygulama başlatılamadı.' : null,
+            onShown: snapshot.data == true ? _startNotifications : null,
           );
         },
       );
