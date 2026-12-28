@@ -45,7 +45,7 @@ class GymApp extends StatelessWidget {
           ],
           home: switch (phase) {
             RecoveryPhase.idle => const _AppGate(),
-            RecoveryPhase.verifying => const StartupSplash(),
+            RecoveryPhase.verifying => const StartupSplash(animate: false),
             RecoveryPhase.required => const UpdatePasswordScreen(),
             RecoveryPhase.invalid => const UpdatePasswordScreen(invalidLink: true),
           },

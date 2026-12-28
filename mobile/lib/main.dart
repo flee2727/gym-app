@@ -62,44 +62,51 @@ Future<bool> _initialize() async {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final reduceMotion = WidgetsBinding
-      .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-  final minimum = reduceMotion
-      ? Future<void>.value()
-      : Future<void>.delayed(StartupSplash.minimumDuration);
-  final startup = _initialize().then((firebaseReady) async {
-    await minimum;
-    return firebaseReady;
-  });
-  var pushStarted = false;
-  runApp(ProviderScope(
-    child: FutureBuilder(
-      future: startup,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done &&
-            !snapshot.hasError) {
-          if (snapshot.data == true && !pushStarted) {
-            pushStarted = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              unawaited(() async {
-                await FirebaseStartup.requestNotificationPermission();
-                if (AppConfig.isConfigured) {
-                  PushDeviceService.instance.start(Supabase.instance.client);
-                  PushNavigation.start(Supabase.instance.client);
-                }
-              }());
-            });
+  runApp(ProviderScope(child: _StartupApp(startup: _initialize())));
+}
+
+class _StartupApp extends StatefulWidget {
+  const _StartupApp({required this.startup});
+
+  final Future<bool> startup;
+
+  @override
+  State<_StartupApp> createState() => _StartupAppState();
+}
+
+class _StartupAppState extends State<_StartupApp> {
+  var _introComplete = false;
+  var _pushStarted = false;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+        future: widget.startup,
+        builder: (context, snapshot) {
+          if (_introComplete &&
+              snapshot.connectionState == ConnectionState.done &&
+              !snapshot.hasError) {
+            if (snapshot.data == true && !_pushStarted) {
+              _pushStarted = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                unawaited(() async {
+                  await FirebaseStartup.requestNotificationPermission();
+                  if (AppConfig.isConfigured) {
+                    PushDeviceService.instance.start(Supabase.instance.client);
+                    PushNavigation.start(Supabase.instance.client);
+                  }
+                }());
+              });
+            }
+            return const GymApp();
           }
-          return const GymApp();
-        }
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.warm,
-          home: StartupSplash(
-            message: snapshot.hasError ? 'Uygulama başlatılamadı.' : null,
-          ),
-        );
-      },
-    ),
-  ));
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.warm,
+            home: StartupSplash(
+              message: snapshot.hasError ? 'Uygulama başlatılamadı.' : null,
+              onIntroComplete: () => setState(() => _introComplete = true),
+            ),
+          );
+        },
+      );
 }

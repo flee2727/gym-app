@@ -7,12 +7,18 @@ import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
 class StartupSplash extends StatefulWidget {
-  const StartupSplash({super.key, this.message, this.onRetry});
-
-  static const minimumDuration = Duration(milliseconds: 2300);
+  const StartupSplash({
+    super.key,
+    this.message,
+    this.onRetry,
+    this.animate = true,
+    this.onIntroComplete,
+  });
 
   final String? message;
   final VoidCallback? onRetry;
+  final bool animate;
+  final VoidCallback? onIntroComplete;
 
   @override
   State<StartupSplash> createState() => _StartupSplashState();
@@ -23,19 +29,43 @@ class _StartupSplashState extends State<StartupSplash>
   static const _burgundy = AppTheme.accent;
   static const _warmBurgundy = Color(0xFF842C36);
   static const _reveal = Cubic(.16, 1, .3, 1);
+  static const _shineStart = 1100;
+  static const _shineDuration = 1200;
+  static const _introEnd = Duration(
+    milliseconds: _shineStart + _shineDuration + 300,
+  );
+
+  bool _introComplete = false;
+  bool get _reduceMotion =>
+      !widget.animate || MediaQuery.disableAnimationsOf(context);
   late final _clock = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2800),
-  );
+  )..addListener(_checkIntroProgress);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_reduceMotion) {
       _clock.stop();
+      _finishIntro();
     } else if (!_clock.isAnimating) {
       _clock.repeat();
     }
+  }
+
+  void _checkIntroProgress() {
+    if ((_clock.lastElapsedDuration ?? Duration.zero) >= _introEnd) {
+      _finishIntro();
+    }
+  }
+
+  void _finishIntro() {
+    if (_introComplete || widget.onIntroComplete == null) return;
+    _introComplete = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onIntroComplete?.call();
+    });
   }
 
   @override
@@ -52,7 +82,7 @@ class _StartupSplashState extends State<StartupSplash>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final reduced = _reduceMotion;
     final splash = Scaffold(
       backgroundColor: AppTheme.canvas,
       body: SafeArea(
@@ -64,7 +94,8 @@ class _StartupSplashState extends State<StartupSplash>
             final reveal = reduced ? 1.0 : _segment(time, 100, 900, _reveal);
             final line = reduced ? 1.0 : _segment(time, 500, 850, _reveal);
             final motto = reduced ? 1.0 : _segment(time, 1050, 900, _reveal);
-            final shine = _segment(time, 1100, 1200, Curves.easeInOut);
+            final shine =
+                _segment(time, _shineStart, _shineDuration, Curves.easeInOut);
             final pulse =
                 reduced || time < 1400 ? 0.0 : _wave(time - 1400, 2400);
             final breathe = reduced ? .5 : _wave(time, 2800);
@@ -87,7 +118,8 @@ class _StartupSplashState extends State<StartupSplash>
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
                           colors: [
-                            AppTheme.sage.withValues(alpha: .13 + .09 * breathe),
+                            AppTheme.sage
+                                .withValues(alpha: .13 + .09 * breathe),
                             Colors.transparent
                           ],
                           radius: .7,
@@ -113,10 +145,11 @@ class _StartupSplashState extends State<StartupSplash>
                                 imageFilter: ImageFilter.blur(
                                     sigmaX: 6 * (1 - reveal),
                                     sigmaY: 6 * (1 - reveal)),
-                                child: _wordmark(
-                                    !reduced && time >= 1100 && time < 2300
-                                        ? shine
-                                        : null),
+                                child: _wordmark(!reduced &&
+                                        time >= _shineStart &&
+                                        time < _shineStart + _shineDuration
+                                    ? shine
+                                    : null),
                               ),
                             ),
                           ),

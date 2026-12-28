@@ -50,7 +50,7 @@ class _MembershipAccessGateState extends State<MembershipAccessGate> {
     future: _access,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const StartupSplash();
+        return const StartupSplash(animate: false);
       }
       if (snapshot.hasError) {
         return Scaffold(

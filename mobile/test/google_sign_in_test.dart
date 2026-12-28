@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_app/core/theme/app_theme.dart';
 import 'package:gym_app/features/auth/auth_providers.dart';
 import 'package:gym_app/features/auth/auth_repository.dart';
 import 'package:gym_app/features/auth/auth_screen.dart';
@@ -43,4 +44,44 @@ void main() {
       findsOneWidget,
     );
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  testWidgets(
+      'scrolls on a narrow screen with larger text and reveals password',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        theme: AppTheme.warm,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: const AuthScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Hoş geldin'), findsOneWidget);
+    final password = find.byType(EditableText).last;
+    expect(tester.widget<EditableText>(password).obscureText, isTrue);
+
+    final showPassword = find.byTooltip('Şifreyi göster');
+    await tester.scrollUntilVisible(showPassword.hitTestable(), 100,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(showPassword);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(password).obscureText, isFalse);
+
+    final register = find.textContaining('Hesabın yok mu?', findRichText: true);
+    await tester.scrollUntilVisible(register.hitTestable(), 100,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(find.text('Üye kaydı'), findsOneWidget);
+    expect(tester.widget<EditableText>(password).obscureText, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -18,6 +18,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _register = false, _busy = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -49,12 +50,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final auth = ref.read(authRepositoryProvider);
       if (_register) {
-        final confirmed = await auth.signUp(fullName: _name.text, email: _email.text, password: _password.text);
-        if (mounted && !confirmed) setState(() => _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
+        final confirmed = await auth.signUp(
+            fullName: _name.text, email: _email.text, password: _password.text);
+        if (mounted && !confirmed) {
+          setState(() =>
+              _error = 'Kayıt alındı. E-postanı doğrula, ardından giriş yap.');
+        }
       } else {
         await auth.signIn(email: _email.text, password: _password.text);
       }
@@ -88,22 +96,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   String _friendlyError(Object e) {
     final code = e is AuthException ? e.code : null;
     final message = e is AuthException ? e.message.toLowerCase() : '';
-    if (code == 'invalid_credentials' || message.contains('invalid login credentials')) {
+    if (code == 'invalid_credentials' ||
+        message.contains('invalid login credentials')) {
       return 'E-posta veya şifre hatalı.';
     }
     if (code == 'email_not_confirmed') {
       return 'Giriş yapmadan önce e-postandaki doğrulama bağlantısını aç.';
     }
-    if (code == 'user_already_exists' || message.contains('user already registered')) {
+    if (code == 'user_already_exists' ||
+        message.contains('user already registered')) {
       return 'Bu e-posta zaten kayıtlı.';
     }
     if (code == 'weak_password' || message.contains('password should be')) {
       return 'Daha güçlü bir şifre seçip tekrar dene.';
     }
-    if (code == 'email_address_not_authorized' || message.contains('email address not authorized')) {
+    if (code == 'email_address_not_authorized' ||
+        message.contains('email address not authorized')) {
       return 'Supabase deneme e-posta servisi bu adresi kabul etmiyor. Şimdilik yalnızca proje ekibindeki doğrulanmış adreslere e-posta gönderebiliyor.';
     }
-    if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || message.contains('email rate limit')) {
+    if (code == 'over_email_send_rate_limit' ||
+        code == 'over_request_rate_limit' ||
+        message.contains('email rate limit')) {
       return 'Çok fazla deneme yapıldı. Bir süre bekleyip tekrar dene.';
     }
     if (message.contains('error sending') && message.contains('email')) {
@@ -115,197 +128,291 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return 'İşlem tamamlanamadı. Tekrar dene. Sorun sürerse salon yönetimine bildir.';
   }
 
+  Future<void> _resetPassword() async {
+    final resetEmail = _email.text.trim();
+    if (resetEmail.isEmpty || !resetEmail.contains('@')) {
+      setState(() => _error = 'Geçerli bir e-posta adresi yaz.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).resetPassword(resetEmail);
+      if (mounted) {
+        setState(() => _error =
+            'Şifre sıfırlama isteği alındı. E-posta kutunu kontrol et.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static const _headingStyle = TextStyle(
+    color: AppTheme.accent,
+    fontFamily: 'BarlowCondensed',
+    fontSize: 42,
+    fontWeight: FontWeight.w800,
+    height: 1.04,
+  );
+
+  static const _labelStyle = TextStyle(
+    color: AppTheme.ink,
+    fontWeight: FontWeight.w700,
+    fontSize: 14,
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppTheme.accentSoft, AppTheme.canvas, AppTheme.panelRaised],
-            ),
-          ),
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 28, 22, 28),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 430),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+        backgroundColor: AppTheme.accentSoft,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 46, 24, 42),
+                      child: Column(
                         children: [
                           SvgPicture.asset(
                             'assets/branding/gym_logo.svg',
-                            width: 50,
-                            height: 50,
-                            fit: BoxFit.contain,
+                            width: 76,
+                            height: 76,
+                            excludeFromSemantics: true,
                           ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'H2H FITNESS',
-                              style: TextStyle(
-                                color: AppTheme.accent,
-                                fontFamily: 'BarlowCondensed',
-                                fontSize: 29,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'H2H FITNESS',
+                            style: _headingStyle,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'En iyisinin bir iyisi',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppTheme.accent,
+                              fontFamily: 'Outfit',
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: AppTheme.panel,
-                          borderRadius: BorderRadius.circular(26),
-                          border: Border.all(color: AppTheme.line),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.accent.withValues(alpha: .08),
-                              blurRadius: 26,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
+                    ),
+                  ),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: AppTheme.panel,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(32),
                         ),
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        minimum: const EdgeInsets.fromLTRB(24, 26, 24, 20),
                         child: Form(
                           key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                _register ? 'Üye kaydı' : 'Üye girişi',
-                                style: const TextStyle(
-                                  color: AppTheme.accent,
-                                  fontFamily: 'BarlowCondensed',
-                                  fontSize: 40,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1,
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  _register ? 'Üye kaydı' : 'Hoş geldin',
+                                  style: _headingStyle,
                                 ),
-                              ),
-                              const SizedBox(height: 20),
-                              if (_register) ...[
+                                const SizedBox(height: 18),
+                                if (_register) ...[
+                                  const Text('Ad soyad', style: _labelStyle),
+                                  const SizedBox(height: 6),
+                                  TextFormField(
+                                    controller: _name,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [AutofillHints.name],
+                                    decoration: const InputDecoration(
+                                      hintText: 'Adın ve soyadın',
+                                    ),
+                                    validator: (value) => (value == null ||
+                                            value.trim().length < 2)
+                                        ? 'Ad soyad gir.'
+                                        : null,
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                const Text('E-posta', style: _labelStyle),
+                                const SizedBox(height: 6),
                                 TextFormField(
-                                  controller: _name,
-                                  textCapitalization: TextCapitalization.words,
+                                  controller: _email,
+                                  keyboardType: TextInputType.emailAddress,
+                                  textInputAction: TextInputAction.next,
+                                  autofillHints: [
+                                    _register
+                                        ? AutofillHints.email
+                                        : AutofillHints.username,
+                                  ],
                                   decoration: const InputDecoration(
-                                    labelText: 'Ad soyad',
-                                    prefixIcon: Icon(Icons.person_outline_rounded),
+                                    hintText: 'ornek@eposta.com',
                                   ),
-                                  validator: (v) => (v == null || v.trim().length < 2) ? 'Ad soyad gir.' : null,
+                                  validator: (value) =>
+                                      (value == null || !value.contains('@'))
+                                          ? 'Geçerli e-posta gir.'
+                                          : null,
                                 ),
-                                const SizedBox(height: 11),
-                              ],
-                              TextFormField(
-                                controller: _email,
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: const InputDecoration(
-                                  labelText: 'E-posta',
-                                  prefixIcon: Icon(Icons.mail_outline_rounded),
-                                ),
-                                validator: (v) => (v == null || !v.contains('@')) ? 'Geçerli e-posta gir.' : null,
-                              ),
-                              const SizedBox(height: 11),
-                              TextFormField(
-                                controller: _password,
-                                obscureText: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'Şifre',
-                                  prefixIcon: Icon(Icons.lock_outline_rounded),
-                                ),
-                                validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null,
-                              ),
-                              if (_error != null) ...[
-                                const SizedBox(height: 13),
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.error.withValues(alpha: 0.10),
-                                    borderRadius: BorderRadius.circular(13),
-                                    border: Border.all(
-                                      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.25),
+                                const SizedBox(height: 16),
+                                const Text('Şifre', style: _labelStyle),
+                                const SizedBox(height: 6),
+                                TextFormField(
+                                  controller: _password,
+                                  obscureText: !_showPassword,
+                                  textInputAction: TextInputAction.done,
+                                  autofillHints: [
+                                    _register
+                                        ? AutofillHints.newPassword
+                                        : AutofillHints.password,
+                                  ],
+                                  decoration: InputDecoration(
+                                    hintText: 'Şifreni gir',
+                                    suffixIcon: IconButton(
+                                      tooltip: _showPassword
+                                          ? 'Şifreyi gizle'
+                                          : 'Şifreyi göster',
+                                      icon: Icon(_showPassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined),
+                                      onPressed: () => setState(() {
+                                        _showPassword = !_showPassword;
+                                      }),
                                     ),
                                   ),
-                                  child: Text(
-                                    _error!,
-                                    style: TextStyle(
-                                      color: Theme.of(context).colorScheme.error,
-                                      fontSize: 11.5,
-                                      height: 1.45,
+                                  validator: (value) =>
+                                      (value == null || value.length < 8)
+                                          ? 'Şifre en az 8 karakter olmalı.'
+                                          : null,
+                                  onFieldSubmitted: (_) {
+                                    if (!_busy) _submit();
+                                  },
+                                ),
+                                if (!_register)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      onPressed: _busy ? null : _resetPassword,
+                                      style: TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      child: const Text('Şifremi unuttum'),
                                     ),
                                   ),
+                                if (_error case final error?)
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        error,
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                SizedBox(height: _register ? 18 : 6),
+                                FilledButton(
+                                  onPressed: _busy ? null : _submit,
+                                  child: _busy
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: AppTheme.onAccent,
+                                          ),
+                                        )
+                                      : Text(_register
+                                          ? 'Hesap oluştur'
+                                          : 'Giriş yap'),
                                 ),
-                              ],
-                              const SizedBox(height: 18),
-                              FilledButton(
-                                onPressed: _busy ? null : _submit,
-                                child: _busy
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onAccent),
-                                      )
-                                    : Text(_register ? 'Hesap oluştur' : 'Giriş yap'),
-                              ),
-                              if (supportsGoogleSignIn) ...[
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: _busy ? null : _signInWithGoogle,
-                                  icon: const Icon(Icons.account_circle_outlined),
-                                  label: const Text('Google ile devam et'),
-                                ),
-                              ],
-                              const SizedBox(height: 4),
-                              TextButton(
-                                onPressed: _busy
-                                    ? null
-                                    : () => setState(() {
-                                          _register = !_register;
-                                          _error = null;
-                                        }),
-                                child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),
-                              ),
-                              if (!_register)
-                                Center(
-                                  child: TextButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () async {
-                                            final resetEmail = _email.text.trim();
-                                            if (resetEmail.isEmpty || !resetEmail.contains('@')) {
-                                              setState(() => _error = 'Geçerli bir e-posta adresi yaz.');
-                                              return;
-                                            }
-                                            setState(() {
-                                              _busy = true;
-                                              _error = null;
-                                            });
-                                            try {
-                                              await ref.read(authRepositoryProvider).resetPassword(resetEmail);
-                                              if (mounted) {
-                                                setState(() => _error =
-                                                    'Şifre sıfırlama isteği alındı. E-posta kutunu kontrol et.');
-                                              }
-                                            } catch (e) {
-                                              if (mounted) setState(() => _error = _friendlyError(e));
-                                            } finally {
-                                              if (mounted) setState(() => _busy = false);
-                                            }
-                                          },
-                                    child: const Text('Şifremi unuttum'),
+                                if (supportsGoogleSignIn) ...[
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 12),
+                                    child: Row(
+                                      children: [
+                                        Expanded(child: Divider()),
+                                        Padding(
+                                          padding: EdgeInsets.symmetric(
+                                              horizontal: 12),
+                                          child: Text('veya'),
+                                        ),
+                                        Expanded(child: Divider()),
+                                      ],
+                                    ),
+                                  ),
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 50),
+                                      side: const BorderSide(
+                                          color: AppTheme.controlBorder),
+                                    ),
+                                    onPressed: _busy ? null : _signInWithGoogle,
+                                    child: const Text('Google ile devam et'),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => setState(() {
+                                            _register = !_register;
+                                            _showPassword = false;
+                                            _error = null;
+                                          }),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      style:
+                                          const TextStyle(color: AppTheme.ink),
+                                      children: [
+                                        TextSpan(
+                                          text: _register
+                                              ? 'Zaten hesabın var mı? '
+                                              : 'Hesabın yok mu? ',
+                                        ),
+                                        TextSpan(
+                                          text: _register
+                                              ? 'Giriş yap'
+                                              : 'Kayıt ol',
+                                          style: const TextStyle(
+                                            color: AppTheme.accent,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    textAlign: TextAlign.center,
                                   ),
                                 ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

@@ -11,7 +11,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: StartupSplash()));
+    var completions = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: StartupSplash(onIntroComplete: () => completions++),
+    ));
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
         AppTheme.canvas);
     expect(find.byType(ShaderMask), findsNWidgets(2));
@@ -20,22 +23,32 @@ void main() {
     expect(find.byType(ShaderMask), findsNWidgets(3));
     expect(find.text('en iyisinin bir iyisi'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 2));
+    expect(completions, 0);
+    await tester.pump(const Duration(milliseconds: 1000));
     expect(find.byType(ShaderMask), findsNWidgets(2));
+    expect(completions, 0);
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(completions, 1);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(ShaderMask), findsNWidgets(2));
+    expect(completions, 1);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('reduced motion displays the finished wordmark without a ticker',
       (tester) async {
+    var completions = 0;
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
             disableAnimations: true, textScaler: const TextScaler.linear(1.5)),
         child: child!,
       ),
-      home: const StartupSplash(),
+      home: StartupSplash(onIntroComplete: () => completions++),
     ));
+    expect(completions, 1);
     await tester.pumpAndSettle();
     expect(find.text('FITNESS'), findsOneWidget);
     expect(find.text('en iyisinin bir iyisi'), findsOneWidget);
