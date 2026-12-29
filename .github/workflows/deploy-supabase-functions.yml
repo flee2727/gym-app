@@ -40,7 +40,7 @@ jobs:
 
       - name: Check required Supabase secrets
         run: |
-          if supabase secrets list --project-ref "$PROJECT_REF" > /tmp/secrets.txt 2>/tmp/secrets.err; then
+          if supabase secrets list --remote="$PROJECT_REF" > /tmp/secrets.txt 2>/tmp/secrets.err; then
             for name in AI_TRANSFER_APPROVED GROQ_API_KEY GROQ_MODEL FCM_SERVICE_ACCOUNT_JSON PUSH_WORKER_SECRET; do
               if grep -q "$name" /tmp/secrets.txt; then
                 echo "$name: present"
@@ -54,26 +54,39 @@ jobs:
           fi
 
       - name: Verify live AI budget and push schema before deployment
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGHOST: aws-1-eu-west-2.pooler.supabase.com
+          PGUSER: postgres.mrtetbocgwbihnyuvnjv
+          PGDATABASE: postgres
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: 10
+          PGOPTIONS: -c default_transaction_read_only=on -c statement_timeout=10000
         run: |
           set -euo pipefail
+          if [ -z "$PGPASSWORD" ]; then
+            echo "::error::SUPABASE_DB_PASSWORD is required to verify the live schema."
+            exit 1
+          fi
+          if ! command -v psql > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
           query="select
             exists (select from pg_proc
                     where oid = to_regprocedure('public.reserve_ai_request(uuid,integer)')
                       and proargnames[1] = 'actor_id') as ai_ready,
             (to_regprocedure('public.register_push_device(text,text,text)') is not null
              and to_regprocedure('public.claim_due_notifications(integer)') is not null) as push_ready"
-          readiness=$(curl --fail --silent --show-error --max-time 15 \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            -H 'Content-Type: application/json' \
-            --data "$(jq -n --arg query "$query" '{query: $query}')" \
-            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query")
+          readiness=$(psql -X -w -v ON_ERROR_STOP=1 -At -c "$query")
+          IFS='|' read -r ai_ready push_ready <<< "$readiness"
           for f in $FUNCTIONS; do
             case "$f" in
-              owner-assistant|sports-assistant|meal-analysis) check=ai_ready ;;
-              push-delivery) check=push_ready ;;
+              owner-assistant|sports-assistant|meal-analysis) ready=$ai_ready ;;
+              push-delivery) ready=$push_ready ;;
               *) echo "::error::Unknown function: $f"; exit 1 ;;
             esac
-            if ! jq -e --arg check "$check" '.[0][$check] == true' <<< "$readiness" > /dev/null; then
+            if [ "$ready" != t ]; then
               echo "::error::Live database prerequisites for $f are missing."
               exit 1
             fi
@@ -84,10 +97,10 @@ jobs:
           for f in $FUNCTIONS; do
             case "$f" in
               owner-assistant|sports-assistant|meal-analysis)
-                supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes
+                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes
                 ;;
               push-delivery)
-                supabase functions deploy "$f" --project-ref "$PROJECT_REF" --yes --no-verify-jwt
+                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes --no-verify-jwt
                 ;;
               *)
                 echo "::error::Unknown function: $f"
