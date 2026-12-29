@@ -1,0 +1,76 @@
+name: Publish tested Android APK
+on:
+  push:
+    branches: [codex/publish-apk-825f119]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  check-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGHOST: aws-1-eu-west-2.pooler.supabase.com
+      PGUSER: postgres.mrtetbocgwbihnyuvnjv
+      PGDATABASE: postgres
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: 10
+      PGOPTIONS: -c default_transaction_read_only=on -c statement_timeout=10000
+    steps:
+      - name: Verify the live birth date functions
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          result=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select coalesce(has_function_privilege('authenticated', to_regprocedure('public.has_member_birth_date()'), 'EXECUTE'), false)
+                   and coalesce(has_function_privilege('authenticated', to_regprocedure('public.save_member_birth_date(date)'), 'EXECUTE'), false)
+                   and to_regclass('h2h_private.member_birth_date_declarations') is not null;
+          ")
+          if [ "$result" != t ]; then
+            echo "::error::Live member birth-date checks or their backing table are missing."
+            exit 1
+          fi
+
+  publish:
+    needs: check-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: '52499941020'
+      BUILD_COMMIT: 825f119fc13db5a2c5d94788ac59046dc89bbc4f
+      PACKAGE_NAME: h2hfitness-825f119-97201
+      RELEASE_TAG: apk-825f119-97201
+    steps:
+      - name: Verify the exact Android build passed
+        run: |
+          set -euo pipefail
+          gh run watch "$BUILD_RUN" --exit-status --interval 20
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" \
+            | jq -er --arg commit "$BUILD_COMMIT" \
+              '.head_sha == $commit and .head_branch == "design/mix4" and .conclusion == "success"'
+      - name: Download the APK from its verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.PACKAGE_NAME }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          path: apk
+      - name: Publish a GitHub prerelease with the APK
+        run: |
+          set -euo pipefail
+          file="apk/$PACKAGE_NAME.apk"
+          test -s "$file"
+          unzip -tq "$file" > /dev/null
+          gh release create "$RELEASE_TAG" "$file" \
+            --target "$BUILD_COMMIT" \
+            --prerelease \
+            --title "H2H FITNESS Android · 825f119" \
+            --notes "Android test paketi. Kaynak sürüm \`design/mix4\` · \`$BUILD_COMMIT\`. [Doğrulanan derleme](https://github.com/$GH_REPO/actions/runs/$BUILD_RUN)."
