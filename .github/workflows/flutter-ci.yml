@@ -213,23 +213,25 @@ jobs:
       - name: Validate Supabase build configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_GLe_KF1yLFy5K4iEt1vmpg_QMYPOIYm' }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_ANON_KEY. Configure both in repository Settings > Secrets and variables > Actions."
+            echo "Missing Supabase client configuration. Configure both in repository Settings > Secrets and variables > Actions."
             exit 1
           fi
           case "$SUPABASE_URL" in
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+          python3 -m unittest discover -s mobile/scripts -p test_validate_public_supabase_key.py
+          python3 mobile/scripts/validate_public_supabase_key.py
 
       - name: Build H2HFİTNESS debug APK
         id: build_android
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_GLe_KF1yLFy5K4iEt1vmpg_QMYPOIYm' }}
         run: |
           build_number=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
           flutter build apk --debug --no-pub --build-number="$build_number" \

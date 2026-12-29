@@ -1,0 +1,19 @@
+name: Production availability monitor
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check production liveness and readiness without credentials
+        run: |
+          set -euo pipefail
+          for route in health ready; do
+            curl --fail --silent --show-error --connect-timeout 5 --max-time 10 --retry 1 "https://h2hfitness.mustafafadilalkan10.workers.dev/$route" | jq -e '.ok == true' >/dev/null
+          done

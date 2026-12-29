@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppConfig {
@@ -7,7 +9,21 @@ class AppConfig {
   static const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
   static bool get isConfigured =>
-      _supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty;
+      isPublicConfig(_supabaseUrl, _supabaseAnonKey);
+
+  static bool isPublicConfig(String url, String key) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) return false;
+    if (key.startsWith('sb_publishable_')) return key.length > 25;
+    // Legacy public anon JWT only; reject service_role and malformed keys.
+    try {
+      final parts = key.split('.');
+      if (parts.length != 3) return false;
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      return payload is Map && payload['role'] == 'anon';
+    } catch (_) { return false; }
+  }
 
   static Future<void> initializeSupabase() async {
     if (!isConfigured) return;

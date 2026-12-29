@@ -1,4 +1,6 @@
 import express from 'express';
+import {randomUUID} from 'node:crypto';
+import {readiness} from './production/health.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +27,26 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Bounded per-process limit for the static Node server. No trust in forwarded IP headers.
+const windows = new Map();
+app.use((req,res,next) => {
+  const now = Date.now();
+  const ip = req.ip || 'unknown';
+  if (windows.size >= 10000) {
+    for(const [key,v] of windows) if(v.expires <= now) windows.delete(key);
+    if(windows.size >= 10000 && !windows.has(ip)) return res.status(503).json({error:'Service temporarily unavailable'});
+  }
+  let entry = windows.get(ip);
+  if(!entry || entry.expires <= now) {entry={count:0,expires:now+60000};windows.set(ip,entry);}
+  if(++entry.count > 240) return res.set('Retry-After','60').status(429).json({error:'Too many requests'});
+  res.set('X-Request-ID',randomUUID());
+  next();
+});
+app.get('/ready',async (_req,res) => {
+  const ok = await readiness();
+  res.status(ok ? 200 : 503).json({ok});
+});
+
 app.get('/health', (_req, res) => {
   res.json({ ok: true });
 });
@@ -36,6 +58,12 @@ app.use((req, res) => {
     return res.sendFile(path.join(staticDir, 'index.html'));
   }
   return res.status(404).json({ error: 'Not found' });
+});
+
+app.use((err,_req,res,next) => {
+  if(res.headersSent) return next(err);
+  console.warn(JSON.stringify({event:'web_request_failed', requestId:res.get('X-Request-ID'),status:500}));
+  res.status(500).json({error:'Service temporarily unavailable'});
 });
 
 app.listen(PORT, HOST, () => {

@@ -1,3 +1,4 @@
+import { productionGuard } from "../_shared/production_guard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 type ServiceAccount = {
@@ -68,6 +69,7 @@ const accessToken = async (account: ServiceAccount): Promise<string> => {
   );
   const jwt = `${unsigned}.${base64Url(new Uint8Array(signature))}`;
   const response = await fetch("https://oauth2.googleapis.com/token", {
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -81,7 +83,7 @@ const accessToken = async (account: ServiceAccount): Promise<string> => {
   return String(payload.access_token);
 };
 
-Deno.serve(async (request) => {
+Deno.serve(productionGuard("push-delivery", async (request) => {
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
 
   const workerSecret = Deno.env.get("PUSH_WORKER_SECRET");
@@ -219,4 +221,4 @@ Deno.serve(async (request) => {
   }
 
   return reply({ processed: rows.length, sent, failed, tokensRemoved, exhausted });
-});
+}));

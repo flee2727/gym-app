@@ -1,4 +1,6 @@
+import { productionGuard } from "../_shared/production_guard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { redactPersonalText } from "../_shared/ai_privacy.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,7 +11,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
   status, headers: { ...cors, "Content-Type": "application/json" },
 });
 
-Deno.serve(async (request) => {
+Deno.serve(productionGuard("sports-assistant", async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
 
@@ -29,12 +31,19 @@ Deno.serve(async (request) => {
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
 
+  // Reserve before any expensive profile, consent or operational queries.
+  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
+  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
+  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
+  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
+
+
   const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","v1").maybeSingle();
   if (permission.error || permission.data?.accepted !== true) return reply({error:"AI kullanım izni gerekli"},403);
   if (Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI özelliği şu anda kapalı"},403);
   
   const { data: profile, error: profileError } = await userClient.from("profiles")
-    .select("role").eq("id", authData.user.id).single();
+    .select("role,full_name").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
 
   const ageReview = await userClient.rpc("my_age_review_status");
@@ -95,30 +104,30 @@ Deno.serve(async (request) => {
   // RLS is enforced because these queries use the user's JWT-backed client.
   const [logsResult, programResult] = await Promise.all([
     userClient.from("workout_logs")
-      .select("weight,reps,performed_at,exercise:exercises(name)")
+      .select("weight,reps,exercise:exercises(name)")
       .eq("member_id", authData.user.id)
       .order("performed_at", { ascending: false })
       .limit(30),
     userClient.from("workout_programs")
-      .select("name,starts_on,workout_days(title,workout_items(target_sets,target_reps,target_weight,exercises(name)))")
+      .select("workout_days(workout_items(target_sets,target_reps,target_weight,exercises(name)))")
       .eq("member_id", authData.user.id)
       .eq("active", true)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
+  const knownNames = [String(profile?.full_name ?? '')];
+  const safeMessage = redactPersonalText(message, knownNames);
+  if (!safeMessage) return reply({ error: 'Kişisel bilgi içermeyen bir soru yaz.' }, 400);
   const memberContext = JSON.stringify({
     recent_workout_logs: logsResult.error ? [] : (logsResult.data ?? []),
     active_workout_program: programResult.error ? null : programResult.data,
-  });
+  }, (_key, value) => typeof value === 'string' ? redactPersonalText(value, knownNames) : value);
 
-  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
-  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
-  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
-  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
 
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      signal: AbortSignal.timeout(20000),
       method: "POST",
       headers: { Authorization: "Bearer " + aiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -140,7 +149,7 @@ Deno.serve(async (request) => {
               "Be concise, clear, supportive, and age-appropriate."
             ].join(" "),
           },
-          { role: "user", content: "Member question:\n" + message + "\n\nOwn training plan context (may be empty):\n" + memberContext },
+          { role: "user", content: "Member question (filtered):\n" + safeMessage + "\n\nOwn training plan context (may be empty):\n" + memberContext },
         ],
       }),
     });
@@ -152,4 +161,4 @@ Deno.serve(async (request) => {
   } catch {
     return reply({ error: "Assistant request failed" }, 502);
   }
-});
+}));

@@ -274,11 +274,58 @@ class _PtConversationScreenState extends State<_PtConversationScreen> {
     }
   }
 
+  Future<void> _reportConversation() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    var reason = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sohbeti bildir'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Bildirimin salon yönetimine iletilir. Sohbetin tamamı otomatik paylaşılmaz. Gereksiz kişisel veya sağlık bilgisi ekleme.'),
+            const SizedBox(height: 12),
+            TextField(
+              maxLength: 500,
+              maxLines: 3,
+              onChanged: (text) => reason = text,
+              decoration: const InputDecoration(labelText: 'Bildirim nedeni'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Bildir')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    if (reason.trim().isEmpty || reason.trim().length > 500) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim nedenini yaz.')));
+      return;
+    }
+    if (_client.auth.currentUser?.id != userId) return;
+    try {
+      await _client.from('complaints').insert({
+        'member_id': userId,
+        'subject': 'PT sohbeti bildirimi',
+        'message': reason.trim(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim yönetime iletildi.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim gönderilemedi. Tekrar dene.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final myId = _client.auth.currentUser?.id;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.peerName)),
+      appBar: AppBar(title: Text(widget.peerName), actions: [
+        IconButton(onPressed: _reportConversation, icon: const Icon(Icons.flag_outlined), tooltip: 'Sohbeti bildir'),
+      ]),
       body: Column(
         children: [
           Expanded(

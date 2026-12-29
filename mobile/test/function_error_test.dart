@@ -16,16 +16,20 @@ void main() {
     );
   });
 
-  test('uses the reason phrase when details are empty', () {
+  test('hides arbitrary server reason phrases', () {
     expect(
       functionErrorMessage(
         const FunctionException(status: 503, reasonPhrase: 'Service unavailable'),
         fallback: 'fallback',
       ),
-      'Service unavailable',
+      'fallback',
     );
   });
 
+  test('never returns raw database errors', () {
+    expect(functionErrorMessage(const FunctionException(status: 500,
+      details: {'error': 'postgres internal stack trace'}), fallback: 'fallback'), 'fallback');
+  });
   test('uses the fallback for unknown errors', () {
     expect(
       functionErrorMessage(Exception('network'), fallback: 'fallback'),

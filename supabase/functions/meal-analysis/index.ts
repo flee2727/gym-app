@@ -1,4 +1,6 @@
+import { productionGuard } from "../_shared/production_guard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { redactPersonalText } from "../_shared/ai_privacy.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,7 +11,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
   status, headers: { ...cors, "Content-Type": "application/json" },
 });
 
-Deno.serve(async (request) => {
+Deno.serve(productionGuard("meal-analysis", async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL");
@@ -26,11 +28,18 @@ Deno.serve(async (request) => {
   });
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
+
+  // Reserve before any expensive profile, consent or operational queries.
+  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
+  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
+  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
+  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
+
   const permission = await userClient.from("ai_transfer_permissions").select("accepted").eq("user_id",authData.user.id).eq("notice_version","v1").maybeSingle();
   if (permission.error || permission.data?.accepted !== true) return reply({error:"AI kullanım izni gerekli"},403);
   if (Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI özelliği şu anda kapalı"},403);
   const { data: profile, error: profileError } = await userClient.from("profiles")
-    .select("role").eq("id", authData.user.id).single();
+    .select("role,full_name").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
   const ageReview = await userClient.rpc("my_age_review_status");
   if (ageReview.error || ageReview.data !== "adult_review_recorded") return reply({ error: "Verified adult eligibility required" }, 403);
@@ -76,17 +85,14 @@ Deno.serve(async (request) => {
     "Estimate nutrition for the described meal. Return ONLY JSON with numeric calories, protein_g, carbs_g, fat_g and short ai_comment.",
     "Use estimates and be transparent about uncertainty. Do not diagnose, prescribe diets, recommend supplements, or make medical claims.",
     "If portion size is unclear, state that estimates may vary significantly.",
-    "Meal type: " + meal.meal_type,
-    "Description: " + meal.description,
+    "Meal type: " + redactPersonalText(String(meal.meal_type), [String(profile?.full_name ?? "")]),
+    "Description: " + redactPersonalText(String(meal.description), [String(profile?.full_name ?? "")]),
   ].join("\n");
   let analysis: { calories: number; protein_g: number; carbs_g: number; fat_g: number; ai_comment: string };
-  const budgetClient = createClient(url, service, { auth: { persistSession: false } });
-  const { data: reserved, error: budgetError } = await budgetClient.rpc("reserve_ai_request", { actor_id: authData.user.id });
-  if (budgetError) return reply({ error: "AI service temporarily unavailable" }, 503);
-  if (reserved !== true) return reply({ error: "AI usage limit reached" }, 429);
 
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      signal: AbortSignal.timeout(20000),
       method: "POST",
       headers: { "Authorization": "Bearer " + aiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -123,4 +129,4 @@ Deno.serve(async (request) => {
   );
   if (saveError) return reply({ error: "Could not save analysis" }, 500);
   return reply({ analysis, disclaimer: "Besin değerleri yaklaşık tahmindir; sağlık veya tedavi önerisi değildir." });
-});
+}));
