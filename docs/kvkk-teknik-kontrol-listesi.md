@@ -111,7 +111,7 @@ Hukuk incelemesi ve kurum onayı olmadan canlıya alınmamalıdır.
 - [ ] Küçükler için veli doğrulama ve rıza akışı onaylandı.
 - [ ] Saklama/imha süreleri ve yedek prosedürü onaylandı.
 - [ ] Veri işleyen sözleşmeleri imzalandı.
-- [ ] Başvuru ve ihlal bildirim süreçleri yazılı hale getirildi.
+- [ ] Başvuru ve ihlal bildirim süreçlerinin işletme yetkilileri tarafından onaylanması ve tatbikatı. Teknik olay prosedürü: [VERI_IHLALI_MUDAHALE_TR.md](VERI_IHLALI_MUDAHALE_TR.md).
 - [ ] Mağaza gizlilik etiketleri ve App Privacy formu bu metinlerle uyumlu.
 - [ ] Hukukçu onayı tarih ve sürüm olarak kaydedildi.
 

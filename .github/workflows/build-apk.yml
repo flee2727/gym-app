@@ -61,6 +61,8 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "::error::SUPABASE_URL must be the HTTPS Supabase project URL."; exit 1 ;;
           esac
+          python3 -m unittest discover -s mobile/scripts -p test_validate_public_supabase_key.py
+          python3 mobile/scripts/validate_public_supabase_key.py
           missing_signing=""
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             eval "value=\${$name}"

@@ -18,7 +18,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _register = false, _busy = false, _acceptedPrivacy = false;
+  bool _register = false, _busy = false, _readPrivacy = false, _acceptedTerms = false;
   String? _error;
 
   @override
@@ -42,8 +42,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_register && !_acceptedPrivacy) {
-      setState(() => _error = 'Devam etmek için Gizlilik Politikası ve kullanım koşullarını onayla.');
+    if (_register && (!_readPrivacy || !_acceptedTerms)) {
+      setState(() => _error = 'Devam etmek için aydınlatmayı okuduğunu belirt ve kullanım koşullarını ayrı olarak kabul et.');
       return;
     }
     setState(() { _busy = true; _error = null; });
@@ -206,6 +206,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                               const SizedBox(height: 20),
                               if (_register) ...[
+                                const Text(
+                                  'Kayıt sırasında ad soyad ve e-posta, hesabın oluşturulması, doğrulanması ve hizmetin güvenli sunulması için işlenir. Verilerin işlenmesi, paylaşılması ve hakların hakkında aşağıdaki aydınlatmayı incele. Sağlık ve pazarlama izni kayıt için zorunlu değildir.',
+                                  style: TextStyle(fontSize: 11.5, color: AppTheme.muted, height: 1.45),
+                                ),
+                                TextButton(
+                                  onPressed: () => _openLegal(privacyPolicyUrl, 'KVKK ve gizlilik bilgilendirmesi'),
+                                  child: const Text('KVKK ve gizlilik bilgilendirmesi'),
+                                ),
                                 TextFormField(
                                   controller: _name,
                                   textCapitalization: TextCapitalization.words,
@@ -239,7 +247,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               if (!_register) ...[
                                 const SizedBox(height: 6),
                                 const Text(
-                                  'Giriş yaparak Kullanım Koşulları ve Gizlilik Politikası’nı kabul etmiş olursun.',
+                                  'Kullanım koşulları ve gizlilik bilgilendirmesine aşağıdan ulaşabilirsin.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(fontSize: 10.5, color: AppTheme.muted, height: 1.35),
                                 ),
@@ -247,17 +255,32 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               if (_register) ...[
                                 const SizedBox(height: 8),
                                 CheckboxListTile(
-                                  value: _acceptedPrivacy,
+                                  value: _readPrivacy,
                                   onChanged: _busy
                                       ? null
-                                      : (v) => setState(() => _acceptedPrivacy = v ?? false),
+                                      : (v) => setState(() => _readPrivacy = v ?? false),
                                   controlAffinity: ListTileControlAffinity.leading,
                                   contentPadding: EdgeInsets.zero,
                                   dense: true,
                                   title: const Text(
-                                    'Gizlilik Politikası ve kullanım koşullarını okudum, kabul ediyorum.',
+                                    'KVKK ve gizlilik bilgilendirmesini okudum. Bu, açık rıza değildir.',
                                     style: TextStyle(fontSize: 11.5, color: AppTheme.muted, height: 1.35),
                                   ),
+                                ),
+                              ],
+                              if (_register) ...[
+                                TextButton(
+                                  onPressed: () => _openLegal(termsOfServiceUrl, 'Kullanım koşulları'),
+                                  child: const Text('Kullanım Koşulları'),
+                                ),
+                                CheckboxListTile(
+                                  value: _acceptedTerms,
+                                  onChanged: _busy ? null : (v) => setState(() => _acceptedTerms = v ?? false),
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text('Kullanım koşullarını kabul ediyorum.',
+                                    style: TextStyle(fontSize: 11.5, color: AppTheme.muted, height: 1.35)),
                                 ),
                               ],
                               if (_error != null) ...[
@@ -298,7 +321,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     ? null
                                     : () => setState(() {
                                           _register = !_register;
-                                          _acceptedPrivacy = false;
+                                          _readPrivacy = false;
+                                          _acceptedTerms = false;
                                           _error = null;
                                         }),
                                 child: Text(_register ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Kayıt ol'),

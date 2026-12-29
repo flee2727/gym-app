@@ -70,6 +70,8 @@ jobs:
             https://*.supabase.co) ;;
             *) echo "SUPABASE_URL must be your HTTPS Supabase project URL."; exit 1 ;;
           esac
+          python3 -m unittest discover -s mobile/scripts -p test_validate_public_supabase_key.py
+          python3 mobile/scripts/validate_public_supabase_key.py
 
       - name: Build unsigned iOS app
         working-directory: /tmp/h2hfitness
