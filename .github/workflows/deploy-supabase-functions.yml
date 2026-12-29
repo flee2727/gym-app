@@ -38,6 +38,20 @@ jobs:
             exit 1
           fi
 
+      - name: Verify Supabase management access
+        run: |
+          set -euo pipefail
+          base="https://api.supabase.com/v1"
+          for path in projects "projects/$PROJECT_REF" "projects/$PROJECT_REF/functions"; do
+            response_status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$base/$path")
+            echo "::notice::Supabase Management GET $path -> HTTP $response_status"
+            if [ "$response_status" != 200 ]; then
+              echo "::error::Supabase Management GET $path returned HTTP $response_status"
+              exit 1
+            fi
+          done
+
       - name: Check required Supabase secrets
         run: |
           if supabase secrets list --remote="$PROJECT_REF" > /tmp/secrets.txt 2>/tmp/secrets.err; then
