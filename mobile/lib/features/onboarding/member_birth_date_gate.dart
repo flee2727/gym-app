@@ -35,13 +35,16 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
     _saved = widget.loadSaved();
   }
 
+  DateTime get _todayInTurkey => DateUtils.dateOnly(
+        DateTime.now().toUtc().add(const Duration(hours: 3)),
+      );
+
   Future<void> _chooseDate() async {
-    final now = DateTime.now().toUtc().add(const Duration(hours: 3));
     final selected = await showDatePicker(
       context: context,
       helpText: 'Doğum tarihini seç',
       firstDate: DateTime(1900),
-      lastDate: DateTime(now.year, now.month, now.day),
+      lastDate: _todayInTurkey,
       initialDate: _birthDate,
       initialEntryMode: DatePickerEntryMode.input,
     );
@@ -83,6 +86,9 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
         }
         if (snapshot.data == true) return widget.child;
         final date = _birthDate;
+        final adult = date != null &&
+            !DateTime(date.year + 18, date.month, date.day)
+                .isAfter(_todayInTurkey);
         return StartupDestination(
             child: Scaffold(
           appBar: mix4AppBar(
@@ -96,8 +102,8 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
               const Mix4PageHeader(
                 eyebrow: 'ÜYE BİLGİLERİ',
                 title: 'Doğum tarihin',
-                subtitle: 'Devam etmek için doğum tarihini gir. '
-                    'Bu bilgi salonun yaş doğrulamasının yerine geçmez.',
+                subtitle: 'Doğum tarihini girip üyelik adımlarına devam et. '
+                    'AI veri aktarımı için ayrıca yaş doğrulaması gerekir.',
               ),
               const SizedBox(height: 20),
               if (snapshot.hasError) ...[
@@ -116,6 +122,12 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
                       ? 'Doğum tarihini gir'
                       : MaterialLocalizations.of(context).formatFullDate(date)),
                 ),
+                if (date != null) ...[
+                  const SizedBox(height: 8),
+                  Text(adult
+                      ? 'Beyanına göre 18 yaş ve üzerindesin.'
+                      : 'Beyanına göre 18 yaşın altındasın.'),
+                ],
                 const SizedBox(height: 12),
                 if (_error != null) ...[
                   Text(_error!, style: const TextStyle(color: AppTheme.danger)),

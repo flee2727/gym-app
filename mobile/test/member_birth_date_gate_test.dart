@@ -32,6 +32,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), '09/15/2000');
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    expect(find.text('Beyanına göre 18 yaş ve üzerindesin.'), findsOneWidget);
     await tester.tap(find.text('Kaydet ve devam et'));
     await tester.pumpAndSettle();
 
