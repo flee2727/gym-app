@@ -1,31 +1,69 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { redactPersonalText, ownerTopics, createPersonAliases } from './ai_privacy.ts';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { aiPolicyVersion, aiResponse, educationTopic, readQuestion, requestEducation } from "./ai_gateway.ts";
+import { ownerTopics } from "./ai_privacy.ts";
 
-test('filters synthetic identifiers and known names', () => {
-  const input = 'Örnek Kişi - test@example.invalid, +90 555 123 45 67, 12345678901, TR00 0000 0000 0000 0000 0000 00, https://example.invalid/private, sb_secret_dummy';
-  const output = redactPersonalText(input, ['Örnek Kişi']);
-  for (const value of ['Örnek Kişi','test@example.invalid','555 123 45 67','12345678901','TR00','example.invalid','sb_secret_dummy']) {
-    assert.equal(output.includes(value), false);
+test("owner questions reduce to fixed topics for local summaries", () => {
+  assert.equal(
+    ownerTopics("Ad Soyad: Örnek Kişi; vardiya ve randevu; test@example.invalid"),
+    "PT appointment counts; staff shift coverage and availability",
+  );
+  assert.equal(ownerTopics("random private text"), "general operational summary");
+});
+
+test("provider receives only a fixed education prompt and no caller metadata", async () => {
+  const privateInput = "Örnek Kişi, test@example.invalid, sağ diz ameliyatı; nasıl ısınmalıyım?";
+  const transport: typeof fetch = async (url, init) => {
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(init?.redirect, "error");
+    assert.deepEqual(new Headers(init.headers).get("authorization"), "Bearer synthetic-test-key");
+    const payload = JSON.parse(String(init.body));
+    assert.deepEqual(Object.keys(payload).sort(), ["max_tokens", "messages", "model", "temperature"]);
+    assert.equal(payload.messages[1].content, "Explain what a gentle general warm-up is.");
+    assert.doesNotMatch(String(init.body), /Örnek|example\.invalid|ameliyat/);
+    return Response.json({ choices: [{ message: { content: "Genel yanıt" } }] });
+  };
+  assert.equal(
+    await requestEducation(educationTopic(privateInput), { enabled: "true", key: "synthetic-test-key" }, transport),
+    "Genel yanıt",
+  );
+});
+
+test("disabled configuration, missing keys and forged topics never call transport", async () => {
+  let calls = 0;
+  const transport: typeof fetch = async () => {
+    calls++;
+    throw new Error("Unexpected request");
+  };
+  assert.equal(await requestEducation("warmup", { key: "test" }, transport), null);
+  assert.equal(await requestEducation("warmup", { enabled: "false", key: "test" }, transport), null);
+  assert.equal(await requestEducation("warmup", { enabled: "true" }, transport), null);
+  assert.equal(await requestEducation("constructor" as "warmup", { enabled: "true", key: "test" }, transport), null);
+  assert.equal(calls, 0);
+});
+
+test("oversized and malformed questions are refused", async () => {
+  assert.equal(await readQuestion(new Request("https://test.invalid", { method: "POST", body: "{bad" })), 400);
+  assert.equal(await readQuestion(new Request("https://test.invalid", { method: "POST", body: "x".repeat(16385) })), 413);
+  assert.equal(await readQuestion(new Request("https://test.invalid", { method: "POST", body: '{"message":"  ısınma  "}' })), "ısınma");
+});
+
+test("all Edge functions declare their egress scope and use only the shared gateway", () => {
+  for (const [file, scope] of [
+    ["owner-assistant", "local-operations"],
+    ["sports-assistant", "general-education"],
+    ["meal-analysis", "blocked-personal-data"],
+  ] as const) {
+    const source = readFileSync(new URL(`../${file}/index.ts`, import.meta.url), "utf8");
+    assert.ok(source.includes(`aiResponse("${scope}")`));
+    assert.doesNotMatch(source, /\bfetch\s*\(|api\.groq\.com/);
+    if (file !== "sports-assistant") assert.doesNotMatch(source, /requestEducation/);
+    if (file === "meal-analysis") assert.doesNotMatch(source, /\.from\(|request\.body|readQuestion/);
+    if (file === "sports-assistant") assert.doesNotMatch(source, /workout_logs|workout_programs|full_name|guardian_review_recorded/);
+    const response = aiResponse(scope).preflight();
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("X-H2H-AI-Policy"), aiPolicyVersion);
+    assert.equal(response.headers.get("X-H2H-AI-Scope"), scope);
   }
-  assert.ok(output.includes('[PERSON]'));
-});
-test('does not send arbitrary owner text', () => {
-  const result = ownerTopics('Ad Soyad: Örnek Kişi; vardiya ve randevu; test@example.invalid');
-  assert.equal(result,'PT appointment counts; staff shift coverage and availability');
-  assert.equal(ownerTopics('random private text'), 'general operational summary');
-});
-test('aliases are consistent inside a request', () => {
-  const alias = createPersonAliases();
-  assert.equal(alias('Örnek Kişi'), 'Personel 1');
-  assert.equal(alias('ÖRNEK KİŞİ'), 'Personel 1');
-  assert.equal(alias('Başka Kişi'), 'Personel 2');
-  assert.equal(alias(null), 'Unassigned');
-});
-test('ordinary exercise details remain usable', () => {
-  assert.equal(redactPersonalText('3 set 12 tekrar, 20 kg'), '3 set 12 tekrar, 20 kg');
-});
-
-test('known Turkish names are masked across I variants', () => {
-  assert.equal(redactPersonalText('ÖRNEK KİŞİ', ['Örnek Kişi']), '[PERSON]');
 });

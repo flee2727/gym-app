@@ -7,6 +7,10 @@ on:
         description: "Deploy edilecek fonksiyonlar (boşlukla ayır)"
         required: true
         default: "owner-assistant sports-assistant meal-analysis push-delivery"
+      lock_external_ai:
+        description: "Disable external AI before deploying"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -106,6 +110,16 @@ jobs:
             fi
           done
 
+      - name: Disable external AI before updating the functions
+        if: inputs.lock_external_ai
+        run: |
+          set -euo pipefail
+          help=$(supabase secrets set --help)
+          project_option=--remote
+          if [[ "$help" == *--project-ref* ]]; then project_option=--project-ref; fi
+          supabase secrets set "$project_option=$PROJECT_REF" AI_TRANSFER_APPROVED=false AI_PUBLIC_EDUCATION_ENABLED=false
+          echo "::notice::External AI switches set to false."
+
       - name: Deploy functions
         run: |
           set -euo pipefail
@@ -153,6 +167,36 @@ jobs:
             echo "$f -> HTTP $code"
             if [ "$code" != "401" ] && [ "$code" != "403" ]; then
               echo "::error::$f returned $code without auth (expected 401/403)."
+              exit 1
+            fi
+          done
+
+      - name: Verify live AI egress policy
+        run: |
+          set -euo pipefail
+          for f in $FUNCTIONS; do
+            case "$f" in
+              owner-assistant) scope=local-operations ;;
+              sports-assistant) scope=general-education ;;
+              meal-analysis) scope=blocked-personal-data ;;
+              *) continue ;;
+            esac
+            headers="$RUNNER_TEMP/live-ai-headers"
+            verified=false
+            for _ in {1..6}; do
+              status=$(curl -sS --max-time 15 -D "$headers" -o /dev/null -w '%{http_code}' \
+                -X OPTIONS "https://${PROJECT_REF}.supabase.co/functions/v1/$f")
+              if [ "$status" = 204 ] \
+                && tr -d '\r' < "$headers" | grep -iqx 'x-h2h-ai-policy: 2026-12-no-personal-egress' \
+                && tr -d '\r' < "$headers" | grep -iqx "x-h2h-ai-scope: $scope"; then
+                echo "::notice::Live $f policy verified: $scope."
+                verified=true
+                break
+              fi
+              sleep 5
+            done
+            if [ "$verified" != true ]; then
+              echo "::error::Could not verify the live egress policy for $f."
               exit 1
             fi
           done
