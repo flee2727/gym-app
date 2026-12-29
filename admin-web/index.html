@@ -296,7 +296,7 @@ pages.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p[0
 </script><script type="module">
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 const client=createClient('https://mrtetbocgwbihnyuvnjv.supabase.co','sb_publishable_GLe_KF1yLFy5K4iEt1vmpg_QMYPOIYm',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
-async function functionErrorMessage(err,fallback){try{const body=await err?.context?.json?.();if(body?.error)return String(body.error);if(body?.message)return String(body.message)}catch(_){}return err?.message||fallback}
+async function functionErrorMessage(err,fallback){const status=err?.context?.status;if(status===401)return 'Oturumunuzu yenileyin.';if(status===403)return 'Bu işlem için yetki veya izin gerekli.';if(status===429)return 'İstek sınırına ulaşıldı. Daha sonra tekrar deneyin.';return fallback}
 
 const login=document.getElementById('login'),error=document.getElementById('error');
 let generation=0,filters={};function lock(){generation++;searchTerm='';filters={};offset=0;hideNotice();view.replaceChildren();login.style.display='grid';document.querySelectorAll('aside,main').forEach(e=>e.inert=true)}

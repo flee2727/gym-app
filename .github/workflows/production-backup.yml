@@ -1,0 +1,37 @@
+name: Encrypted production database backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 1 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: encrypted-production-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    container: postgres:17-bookworm
+    timeout-minutes: 20
+    environment: production-backup
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install backup tools
+        run: |
+          apt-get update -qq
+          apt-get install -y age
+      - name: Create encrypted backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          BACKUP_OUTPUT: h2h-encrypted.dump.age
+        run: bash production/backup.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-backup-${{ github.run_id }}
+          path: |
+            h2h-encrypted.dump.age
+            h2h-encrypted.dump.age.sha256
+          retention-days: 7
+          if-no-files-found: error
