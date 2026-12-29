@@ -1,0 +1,46 @@
+name: Publish tested Android APK
+on:
+  push:
+    branches: [codex/publish-apk-5b10484]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: '52479299856'
+      BUILD_COMMIT: 5b104845dbfc93ab0425673f128c7814cadc1df5
+      PACKAGE_NAME: h2hfitness-5b10484-97001
+      RELEASE_TAG: apk-5b10484-97001
+    steps:
+      - name: Verify the exact Android build passed
+        run: |
+          set -euo pipefail
+          gh run watch "$BUILD_RUN" --exit-status --interval 20
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" \
+            | jq -er --arg commit "$BUILD_COMMIT" \
+              '.head_sha == $commit and .head_branch == "design/mix4" and .conclusion == "success"'
+      - name: Download the APK from its verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.PACKAGE_NAME }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          path: apk
+      - name: Publish a GitHub prerelease with the APK
+        run: |
+          set -euo pipefail
+          file="apk/$PACKAGE_NAME.apk"
+          test -s "$file"
+          unzip -tq "$file" > /dev/null
+          gh release create "$RELEASE_TAG" "$file" \
+            --target "$BUILD_COMMIT" \
+            --prerelease \
+            --title "H2H FITNESS Android · 5b10484" \
+            --notes "Android test paketi. Kaynak sürüm \`design/mix4\` · \`$BUILD_COMMIT\`. [Doğrulanan derleme](https://github.com/$GH_REPO/actions/runs/$BUILD_RUN)."
