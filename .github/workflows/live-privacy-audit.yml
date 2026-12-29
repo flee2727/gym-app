@@ -36,7 +36,7 @@ jobs:
           union all
           select 'deletion_request_rpc=' || (to_regprocedure('public.request_my_account_deletion()') is not null)::text
           union all
-          select 'self_delete_rpc=' || (to_regprocedure('public.delete_my_account()') is not null)::text;
+          select 'self_delete_rpc=' || (to_regprocedure('public.delete_my_member_account()') is not null)::text;
           SQL
           )
           while IFS= read -r line; do
