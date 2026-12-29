@@ -1,3 +1,4 @@
+import { productionGuard } from "../_shared/production_guard.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 type ServiceAccount = {
@@ -12,12 +13,15 @@ type OutboxRow = {
   event_type: string;
   title: string;
   body: string;
+  dispatch_attempts: number;
 };
 
 type PushDevice = {
   user_id: string;
   token: string;
 };
+
+const MAX_DISPATCH_ATTEMPTS = 8;
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -65,6 +69,7 @@ const accessToken = async (account: ServiceAccount): Promise<string> => {
   );
   const jwt = `${unsigned}.${base64Url(new Uint8Array(signature))}`;
   const response = await fetch("https://oauth2.googleapis.com/token", {
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -78,7 +83,7 @@ const accessToken = async (account: ServiceAccount): Promise<string> => {
   return String(payload.access_token);
 };
 
-Deno.serve(async (request) => {
+Deno.serve(productionGuard("push-delivery", async (request) => {
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405);
 
   const workerSecret = Deno.env.get("PUSH_WORKER_SECRET");
@@ -107,18 +112,13 @@ Deno.serve(async (request) => {
     auth: { persistSession: false },
   });
 
-  const { data: outbox, error: outboxError } = await client
-    .from("notification_outbox")
-    .select("id,recipient_id,event_type,title,body")
-    .is("sent_at", null)
-    .lte("scheduled_at", new Date().toISOString())
-    .order("scheduled_at", { ascending: true })
-    .limit(50);
-
-  if (outboxError) return reply({ error: "Notification queue could not be read" }, 500);
-  const rows = (outbox ?? []) as OutboxRow[];
+  const { data: claimed, error: claimError } = await client.rpc("claim_due_notifications", {
+    p_limit: 50,
+  });
+  if (claimError) return reply({ error: "Notification queue could not be claimed" }, 500);
+  const rows = (claimed ?? []) as OutboxRow[];
   if (rows.length === 0) {
-    return reply({ processed: 0, sent: 0, failed: 0, tokensRemoved: 0 });
+    return reply({ processed: 0, sent: 0, failed: 0, tokensRemoved: 0, exhausted: 0 });
   }
 
   const recipientIds = [...new Set(rows.map((row) => row.recipient_id))];
@@ -139,16 +139,24 @@ Deno.serve(async (request) => {
 
   let sent = 0;
   let failed = 0;
+  let exhausted = 0;
   const invalidTokens = new Set<string>();
+  const finish = async (row: OutboxRow, update: Record<string, unknown>) => {
+    await client
+      .from("notification_outbox")
+      .update({ claimed_at: null, ...update })
+      .eq("id", row.id);
+  };
 
   for (const row of rows) {
     const targets = devices.filter((device) => device.user_id === row.recipient_id);
     if (targets.length === 0) {
-      await client.from("notification_outbox").update({ sent_at: new Date().toISOString() }).eq("id", row.id);
+      await finish(row, { sent_at: new Date().toISOString(), last_error: null });
       continue;
     }
 
     let delivered = false;
+    let lastError: string | null = null;
     for (const target of targets) {
       const response = await fetch(
         `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
@@ -167,7 +175,10 @@ Deno.serve(async (request) => {
                 event_type: row.event_type,
               },
               android: { priority: "high" },
-              apns: { payload: { aps: { sound: "default" } } },
+              apns: {
+                headers: { "apns-priority": "10" },
+                payload: { aps: { sound: "default", "mutable-content": 1 } },
+              },
             },
           }),
         },
@@ -184,11 +195,19 @@ Deno.serve(async (request) => {
       if (response.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/i.test(detail)) {
         invalidTokens.add(target.token);
       }
+      // Never persist the token or the raw provider body.
+      const code = detail.match(/"errorCode"\s*:\s*"([A-Z0-9_]{1,64})"/)?.[1] ?? "UNKNOWN";
+      lastError = `FCM ${response.status} ${code}`.slice(0, 120);
     }
 
-    // Transient FCM failures remain pending so the next worker run can retry.
+    // Transient FCM failures stay pending so the next worker run can retry.
     if (delivered) {
-      await client.from("notification_outbox").update({ sent_at: new Date().toISOString() }).eq("id", row.id);
+      await finish(row, { sent_at: new Date().toISOString(), last_error: null });
+    } else if (row.dispatch_attempts >= MAX_DISPATCH_ATTEMPTS) {
+      exhausted++;
+      await finish(row, { exhausted_at: new Date().toISOString(), last_error: lastError });
+    } else {
+      await finish(row, { last_error: lastError });
     }
   }
 
@@ -201,5 +220,5 @@ Deno.serve(async (request) => {
     tokensRemoved = count ?? invalidTokens.size;
   }
 
-  return reply({ processed: rows.length, sent, failed, tokensRemoved });
-});
+  return reply({ processed: rows.length, sent, failed, tokensRemoved, exhausted });
+}));

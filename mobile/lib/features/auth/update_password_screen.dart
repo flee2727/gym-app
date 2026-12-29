@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
+import 'password_security.dart';
 
 class UpdatePasswordScreen extends ConsumerStatefulWidget {
   const UpdatePasswordScreen({super.key, this.invalidLink = false});
@@ -39,7 +40,7 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = error.toString().contains('same_password')
+          _error = error is PasswordSecurityException ? error.message : error.toString().contains('same_password')
               ? 'Yeni şifren eski şifrenle aynı olamaz.'
               : 'Şifre güncellenemedi. Bağlantıyı yeniden açıp tekrar dene.';
         });
@@ -128,10 +129,7 @@ class _UpdatePasswordScreenState extends ConsumerState<UpdatePasswordScreen> {
                               labelText: 'Yeni şifre',
                               prefixIcon: Icon(Icons.lock_outline),
                             ),
-                            validator: (value) =>
-                                value == null || value.length < 8
-                                    ? 'Şifre en az 8 karakter olmalı.'
-                                    : null,
+                            validator: validateNewPassword,
                           ),
                           const SizedBox(height: 14),
                           TextFormField(

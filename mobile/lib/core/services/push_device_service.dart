@@ -1,134 +1,143 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'firebase_startup.dart';
+import 'push_registration.dart';
 
 class PushDeviceService with WidgetsBindingObserver {
   PushDeviceService._();
   static final instance = PushDeviceService._();
-  SupabaseClient? _client;
-  String? _registeredToken;
-  String? _registeredUser;
-  Future<void> _queue = Future.value();
-  bool _signingOut = false;
-  String? _sessionUser;
-  bool _rotateToken = false;
-  int _sessionEpoch = 0;
-  Timer? _retry;
-  int _failures = 0;
 
-  void _scheduleRetry() {
-    if (_signingOut || _client?.auth.currentUser == null || _retry?.isActive == true) return;
-    final seconds = [5, 15, 30, 60, 120, 300][_failures.clamp(0, 5).toInt()];
-    _failures++;
-    _retry = Timer(Duration(seconds: seconds), () { _retry = null; sync(); });
-  }
+  static const _deviceIdKey = 'push_device_id';
+  static final _deviceIdPattern = RegExp(r'^[A-Za-z0-9_-]{16,128}$');
+
+  SupabaseClient? _client;
+  PushRegistrationController? _controller;
+  bool _started = false;
 
   void start(SupabaseClient client) {
-    if (_client != null || !FirebaseStartup.isReady) return;
+    if (_started || !FirebaseStartup.isReady) return;
+    _started = true;
     _client = client;
-    _sessionUser = client.auth.currentUser?.id;
+
+    final controller = PushRegistrationController(
+      tokens: _FirebasePushTokenSource(),
+      registrar: _SupabasePushRegistrar(client),
+      deviceId: _loadOrCreateDeviceId,
+      isIos: defaultTargetPlatform == TargetPlatform.iOS,
+      onDiagnostic: (message) => debugPrint(message),
+    );
+    _controller = controller;
+    controller.attachSession(client.auth.currentUser?.id);
     WidgetsBinding.instance.addObserver(this);
-    FirebaseMessaging.instance.onTokenRefresh.listen((_) => sync());
-    client.auth.onAuthStateChange.listen((state) {
-      final nextUser = state.session?.user.id;
-      if (_sessionUser != nextUser) _sessionEpoch++;
-      if (_sessionUser != null && _sessionUser != nextUser) {
-        _rotateToken = true;
+
+    FirebaseMessaging.instance.onTokenRefresh.listen(
+      (_) => controller.onTokenRefreshed(),
+      onError: (Object error) =>
+          debugPrint('Push token refresh failed: ${error.runtimeType}'),
+    );
+    client.auth.onAuthStateChange.listen(
+      (state) => controller.onSessionChanged(state.session?.user.id),
+      onError: (Object error) =>
+          debugPrint('Push auth listener failed: ${error.runtimeType}'),
+    );
+    unawaited(controller.sync());
+  }
+
+  Future<String> _loadOrCreateDeviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_deviceIdKey);
+    if (stored != null && _deviceIdPattern.hasMatch(stored)) return stored;
+    final random = Random.secure();
+    final bytes = List<int>.generate(18, (_) => random.nextInt(256));
+    final created = base64UrlEncode(bytes).replaceAll('=', '');
+    await prefs.setString(_deviceIdKey, created);
+    return created;
+  }
+
+  Future<void> sync() async {
+    if (_controller == null) {
+      final client = _client;
+      if (client != null) start(client);
+    }
+    await _controller?.sync();
+  }
+
+  Future<void> unregisterBeforeSignOut() async {
+    final controller = _controller;
+    if (controller == null) {
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } catch (error) {
+        debugPrint('Push token removal failed: ${error.runtimeType}');
       }
-      _sessionUser = nextUser;
-      if (state.session == null) {
-        _retry?.cancel();
-        _retry = null;
-        _failures = 0;
-        _registeredToken = null;
-        _registeredUser = null;
-        return;
-      }
-      _signingOut = false;
-      sync();
-    });
-    sync();
+      return;
+    }
+    await controller.unregisterBeforeSignOut();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) sync();
+    if (state == AppLifecycleState.resumed) {
+      _controller?.onAppResumed();
+    }
+  }
+}
+
+class _FirebasePushTokenSource implements PushTokenSource {
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+
+  @override
+  Future<PushPermissionStatus> notificationPermission() async {
+    final settings = await _messaging.getNotificationSettings();
+    return switch (settings.authorizationStatus) {
+      AuthorizationStatus.authorized => PushPermissionStatus.authorized,
+      AuthorizationStatus.provisional => PushPermissionStatus.provisional,
+      AuthorizationStatus.denied => PushPermissionStatus.denied,
+      AuthorizationStatus.notDetermined => PushPermissionStatus.notDetermined,
+    };
   }
 
-  Future<void> sync() {
-    _queue = _queue.then((_) => _sync());
-    return _queue;
-  }
+  @override
+  Future<bool> hasApnsToken() async => await _messaging.getAPNSToken() != null;
 
-  Future<void> _sync() async {
-    try {
-      final client = _client;
-      final uid = client?.auth.currentUser?.id;
-      if (client == null || uid == null || _signingOut) return;
-      final epoch = _sessionEpoch;
-      final messaging = FirebaseMessaging.instance;
-      final settings = await messaging.getNotificationSettings();
-      if (settings.authorizationStatus != AuthorizationStatus.authorized &&
-          settings.authorizationStatus != AuthorizationStatus.provisional) return;
-      final ios = defaultTargetPlatform == TargetPlatform.iOS;
-      if (ios && await messaging.getAPNSToken() == null) { _scheduleRetry(); return; }
-      if (_rotateToken) {
-        await messaging.deleteToken();
-        if (epoch != _sessionEpoch || _signingOut) return;
-        _rotateToken = false;
-      }
-      final token = await messaging.getToken();
-      if (_signingOut || epoch != _sessionEpoch || client.auth.currentUser?.id != uid) return;
-      if (token == null || token.length < 20 || token.length > 4096) { _scheduleRetry(); return; }
-      await client.rpc('register_push_device', params: {
+  @override
+  Future<String?> getToken() => _messaging.getToken();
+
+  @override
+  Future<void> deleteToken() => _messaging.deleteToken();
+}
+
+class _SupabasePushRegistrar implements PushRegistrar {
+  _SupabasePushRegistrar(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  String? get currentUserId => _client.auth.currentUser?.id;
+
+  @override
+  Future<void> register({
+    required String token,
+    required String platform,
+    required String deviceId,
+  }) =>
+      _client.rpc('register_push_device', params: {
         'target_token': token,
-        'target_platform': ios ? 'ios' : 'android',
+        'target_platform': platform,
+        'target_device_id': deviceId,
       });
-      if (epoch != _sessionEpoch || _signingOut || client.auth.currentUser?.id != uid) {
-        _rotateToken = true;
-        return;
-      }
-      final old = _registeredToken;
-      if (old != null && old != token && _registeredUser == uid &&
-          client.auth.currentUser?.id == uid) {
-        await client.rpc('unregister_push_device', params: {'target_token': old});
-      }
-      _registeredToken = token;
-      _registeredUser = uid;
-      _retry?.cancel();
-      _retry = null;
-      _failures = 0;
-    } catch (error) {
-      debugPrint('Push device registration failed: ${error.runtimeType}');
-      _scheduleRetry();
-    }
-  }
 
-  Future<void> unregisterBeforeSignOut() async {
-    if (_client == null || !FirebaseStartup.isReady) return;
-    _signingOut = true;
-    _retry?.cancel();
-    _retry = null;
-    await _queue;
-    try {
-      final client = _client!;
-      final uid = client.auth.currentUser?.id;
-      final token = _registeredToken ?? await FirebaseMessaging.instance.getToken();
-      if (uid != null && token != null) {
-        await client.rpc('unregister_push_device', params: {'target_token': token});
-      }
-    } catch (error) {
-      debugPrint('Push device removal failed: ${error.runtimeType}');
-    }
-    try {
-      await FirebaseMessaging.instance.deleteToken();
-    } catch (error) {
-      debugPrint('Push token removal failed: ${error.runtimeType}');
-    }
-    _registeredToken = null;
-    _registeredUser = null;
-  }
+  @override
+  Future<void> unregister(String token) => _client.rpc(
+        'unregister_push_device',
+        params: {'target_token': token},
+      );
 }

@@ -8,6 +8,7 @@ import '../staff/group_attendance_screen.dart';
 import 'group_classes_screen.dart';
 import 'owner_staff_shifts_screen.dart';
 import 'operations_reports_screen.dart';
+import 'owner_complaints_screen.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/mix4_ui.dart';
 import 'owner_announcement_sheet.dart';
@@ -85,6 +86,7 @@ class _OwnerOperationsScreenState extends State<OwnerOperationsScreen>{
             ('Vardiya ve izinler', Icons.event_available_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerStaffShiftsScreen()))),
             ('Salon ayarları', Icons.tune_rounded, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerGymSettingsScreen()))),
             ('Ders katılımı', Icons.fact_check_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GroupAttendanceScreen()))),
+            ('İçerik bildirimleri', Icons.flag_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerComplaintsScreen()))),
             ('Günlük raporlar', Icons.analytics_outlined, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsReportsScreen()))),
           ];
           final cardWidth = (constraints.maxWidth - 10) / 2;

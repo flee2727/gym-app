@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'google_sign_in.dart';
 import 'password_recovery.dart';
+import 'password_security.dart';
 import '../../core/config/app_config.dart';
 import '../../core/services/push_device_service.dart';
 
@@ -34,6 +35,7 @@ class AuthRepository {
   }
 
   Future<bool> signUp({required String fullName, required String email, required String password}) async {
+    await verifyNewPassword(password);
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
@@ -60,6 +62,7 @@ class AuthRepository {
 
   Future<void> updatePassword(String password) =>
       passwordRecovery.complete(_client.auth.currentUser?.id, () async {
+        await verifyNewPassword(password);
         await _client.auth.updateUser(UserAttributes(password: password));
       });
 

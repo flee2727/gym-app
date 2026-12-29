@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/function_error.dart';
 import '../../core/widgets/settled_dialog.dart';
 
 class OwnerAiAssistantScreen extends StatefulWidget {
@@ -239,9 +240,7 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
         if (response.status != 200 ||
             data is! Map ||
             data['answer'] is! String) {
-          throw StateError(data is Map
-              ? (data['error']?.toString() ?? 'Asistan şu anda kullanılamıyor.')
-              : 'Asistan şu anda kullanılamıyor.');
+          throw StateError('Invalid assistant response');
         }
         answer = data['answer'] as String;
       }
@@ -254,9 +253,10 @@ class _OwnerAiAssistantScreenState extends State<OwnerAiAssistantScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error is StateError
-            ? error.message.toString()
-            : 'Yönetim asistanı şu anda kullanılamıyor. Ücretsiz AI yapılandırmasını kontrol edin.');
+        setState(() => _error = functionErrorMessage(
+              error,
+              fallback: 'Yönetim asistanı şu anda kullanılamıyor.',
+            ));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

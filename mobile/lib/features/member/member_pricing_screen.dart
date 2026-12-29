@@ -184,7 +184,7 @@ class _MemberPricingScreenState extends State<MemberPricingScreen> {
                   const Text('PAKET HAKKINDA BİLGİ AL',
                     style: TextStyle(fontWeight: FontWeight.w900)),
                   const SizedBox(height: 6),
-                  const Text('Satın alma ve ödeme ayrıntıları için salonla iletişime geçebilirsin.',
+                  const Text('Bu ekrandan ödeme alınmaz veya otomatik yenileme başlatılmaz. Satın alma, toplam ücret, yenileme ve iptal koşulları için salonla iletişime geçebilirsin.',
                     style: TextStyle(color: AppTheme.muted, height: 1.4)),
                   const SizedBox(height: 12),
                   SizedBox(width: double.infinity, child: OutlinedButton.icon(

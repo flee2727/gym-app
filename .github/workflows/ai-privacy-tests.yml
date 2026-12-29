@@ -1,0 +1,22 @@
+name: AI Privacy Tests
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/ai-privacy-tests.yml'
+  push:
+    branches: [main, design/mix4]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/ai-privacy-tests.yml'
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --experimental-strip-types --test supabase/functions/_shared/ai_privacy_test.ts

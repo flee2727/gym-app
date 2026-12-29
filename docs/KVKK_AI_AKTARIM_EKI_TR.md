@@ -29,3 +29,7 @@ Yapay zekâ tarafından üretilen besin değerleri ve spor bilgilendirmeleri yal
 2. Metni bir hukukçuya inceletip KVKK md. 9 yurt dışı aktarım dayanağını (ör. standart sözleşme / açık rıza) onaylatın.
 3. Yönetim panelinde **Salon ayarları → KVKK aydınlatma metni** bölümüne ekleyip **KVKK metin sürümü** numarasını artırın ve kaydedin.
 4. `AI_TRANSFER_APPROVED=true` ayarını yalnızca bu metin ve hukuki süreç tamamlandıktan sonra aktif tutun.
+
+## Gönderim öncesi veri azaltma
+
+Yönetici sorusunun tamamı sağlayıcıya iletilmez: yerel konu sınıflandırması ve istek başına takma kodlar kullanılır. Spor asistanı ve isteğe bağlı öğün analizinde bilinen isimler ve e-posta, telefon, kimlik, IBAN, bağlantı ve anahtar kalıpları filtrelenir; spor programı başlığı ve kesin antrenman zamanları çıkarılır. Serbest metin maskelemesi tüm adları veya hassas bilgileri teşhis etmeyi garanti etmez. Kullanıcılar müşteri mesajını, kimlik ve sağlık bilgilerini yazmamalıdır. Maskeleme tek başına anonimleştirme veya KVKK m.9 uygunluğu değildir. Mevcut sunucu onay anahtarı ve kullanıcı izin kontrolü korunur; uygun aktarım mekanizması hukukçu/onaylı veri sorumlusu tarafından doğrulanmadan aktarım etkinleştirilmemelidir.

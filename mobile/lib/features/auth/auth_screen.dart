@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/legal_links.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
+import 'password_security.dart';
 import 'google_sign_in.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -20,6 +23,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _password = TextEditingController();
   bool _register = false, _busy = false;
   bool _showPassword = false;
+  bool _readPrivacy = false, _acceptedTerms = false;
   String? _error;
 
   @override
@@ -50,7 +54,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_busy || !_formKey.currentState!.validate()) return;
+    if (_register && (!_readPrivacy || !_acceptedTerms)) {
+      setState(() => _error =
+          'Aydınlatmayı okuduğunu belirt ve kullanım koşullarını ayrı olarak kabul et.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -95,6 +104,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   String _friendlyError(Object e) {
+    if (e is PasswordSecurityException) return e.message;
     final code = e is AuthException ? e.code : null;
     final message = e is AuthException ? e.message.toLowerCase() : '';
     if (code == 'invalid_credentials' ||
@@ -166,6 +176,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     fontSize: 14,
   );
 
+  Future<void> _openLegal(String url) async {
+    try {
+      if (await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {
+      // An unavailable browser must not change the form state.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bağlantı açılamadı. Tekrar dene.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppTheme.accentSoft,
@@ -234,6 +260,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                                 const SizedBox(height: 18),
                                 if (_register) ...[
+                                  const Text(
+                                    'Ad soyad ve e-posta, hesabını oluşturmak ve '
+                                    'doğrulamak için kullanılır. Sağlık ve pazarlama '
+                                    'izinleri kayıt için zorunlu değildir.',
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        _openLegal(privacyPolicyUrl),
+                                    child: const Text(
+                                        'KVKK ve gizlilik bilgilendirmesi'),
+                                  ),
+                                  const SizedBox(height: 8),
                                   const Text('Ad soyad', style: _labelStyle),
                                   const SizedBox(height: 6),
                                   TextFormField(
@@ -297,10 +335,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       }),
                                     ),
                                   ),
-                                  validator: (value) =>
-                                      (value == null || value.length < 8)
-                                          ? 'Şifre en az 8 karakter olmalı.'
-                                          : null,
+                                  validator: (value) => _register
+                                      ? validateNewPassword(value)
+                                      : (value?.isNotEmpty == true
+                                          ? null
+                                          : 'Şifreni gir.'),
                                   onFieldSubmitted: (_) {
                                     if (!_busy) _submit();
                                   },
@@ -314,6 +353,48 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         padding: EdgeInsets.zero,
                                       ),
                                       child: const Text('Şifremi unuttum'),
+                                    ),
+                                  ),
+                                if (_register)
+                                  Material(
+                                    type: MaterialType.transparency,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        CheckboxListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          value: _readPrivacy,
+                                          onChanged: _busy
+                                              ? null
+                                              : (value) => setState(() =>
+                                                  _readPrivacy =
+                                                      value ?? false),
+                                          title: const Text(
+                                              'KVKK ve gizlilik bilgilendirmesini okudum.'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              _openLegal(termsOfServiceUrl),
+                                          child:
+                                              const Text('Kullanım koşulları'),
+                                        ),
+                                        CheckboxListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          value: _acceptedTerms,
+                                          onChanged: _busy
+                                              ? null
+                                              : (value) => setState(() =>
+                                                  _acceptedTerms =
+                                                      value ?? false),
+                                          title: const Text(
+                                              'Kullanım koşullarını kabul ediyorum.'),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 if (_error case final error?)
@@ -380,6 +461,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     child: const Text('Google ile devam et'),
                                   ),
                                 ],
+                                if (!_register)
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            _openLegal(privacyPolicyUrl),
+                                        child: const Text('KVKK ve gizlilik'),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            _openLegal(termsOfServiceUrl),
+                                        child: const Text('Kullanım koşulları'),
+                                      ),
+                                    ],
+                                  ),
                                 const SizedBox(height: 8),
                                 TextButton(
                                   onPressed: _busy
@@ -387,6 +484,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       : () => setState(() {
                                             _register = !_register;
                                             _showPassword = false;
+                                            _readPrivacy = false;
+                                            _acceptedTerms = false;
                                             _error = null;
                                           }),
                                   child: Text.rich(

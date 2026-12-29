@@ -1,3 +1,4 @@
+import '../../core/utils/function_error.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -517,9 +518,9 @@ class _SportsAssistantScreenState extends State<SportsAssistantScreen>{
   setState((){_busy=true;_error=null;_conversation.add({'role':'user','text':prompt});_message.clear();});
   _bottom();
   try{final response=await _client.functions.invoke('sports-assistant',body:{'message':prompt});final data=response.data;
-   if(response.status!=200||data is! Map||data['answer'] is! String)throw StateError(data is Map?(data['error']?.toString()??'Asistan şu anda kullanılamıyor.'):'Asistan şu anda kullanılamıyor.');
+   if(response.status!=200||data is! Map||data['answer'] is! String)throw StateError('Invalid assistant response');
    if(mounted)setState(()=>_conversation.add({'role':'assistant','text':data['answer'] as String}));
-  }catch(error){if(mounted)setState(()=>_error=error is StateError?error.message.toString():'Asistan şu anda kullanılamıyor. Sunucu AI yapılandırmasını kontrol edin.');}
+  }catch(error){if(mounted)setState(()=>_error=functionErrorMessage(error, fallback:'Asistan şu anda kullanılamıyor.'));}
   finally{if(mounted){setState(()=>_busy=false); _bottom();}}
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('H2H AI ASİSTAN')),body:Column(children:[
