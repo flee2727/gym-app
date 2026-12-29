@@ -46,5 +46,6 @@ jobs:
           bash production/backup.sh
           age -d -i /tmp/synthetic-age-key "$BACKUP_OUTPUT" > /tmp/synthetic.dump
           createdb -h postgres -U postgres restore_test
+          psql -h postgres -U postgres -d restore_test -v ON_ERROR_STOP=1 -c 'drop schema public;'
           pg_restore -h postgres -U postgres -d restore_test --no-owner --no-privileges --exit-on-error /tmp/synthetic.dump
           test "$(psql -h postgres -U postgres -d restore_test -Atc 'select id from public.synthetic_check')" = 42

@@ -11,3 +11,5 @@ GitHub production-backup environment: BACKUP_DATABASE_URL secret (TLS, doğrudan
 2. Her release için Git SHA ve Cloudflare deployment ID kaydedilir. Cloudflare önceki doğrulanmış worker deployment sürümüne dönülebilir; mobil dağıtım için önceki kaynak SHA'dan yeni versionCode ile build alınır.
 3. SQL geri dönüşünde veri kaybı yaratacak down migration veya canlı restore otomatik çalışmaz. İndeksler eklemelidir; gerektiğinde etkisini ölçün. RLS değişiklikleri önceki aynı koşullarla forward-fix edilir. Önce geri yükleme tatbikatı ve işletme onayı.
 4. /ready 503, artan 5xx, 429 ve bağlantı kullanımı izlenir. Gerçek harici uyarılar ve staging load testi için uygun hedef/izleme erişimi gereklidir.
+
+Production availability monitor: GitHub Actions main dalında 30 dakikada bir /health ve /ready kontrolü yapar. Başarısızlık workflow sonucuna yansır; GitHub bildirim tercihleri işletme hesabında doğrulanmalıdır. Bu dış izleme PR birleştirilip Cloudflare sürümü yayınlanmadan çalışır kabul edilmez.
