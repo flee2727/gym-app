@@ -60,10 +60,10 @@ jobs:
       - name: Validate Supabase build configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_GLe_KF1yLFy5K4iEt1vmpg_QMYPOIYm' }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "Missing GitHub Actions secrets: SUPABASE_URL and/or SUPABASE_ANON_KEY."
+            echo "Missing Supabase client configuration."
             exit 1
           fi
           case "$SUPABASE_URL" in
@@ -77,7 +77,7 @@ jobs:
         working-directory: /tmp/h2hfitness
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_GLe_KF1yLFy5K4iEt1vmpg_QMYPOIYm' }}
         run: |
           flutter build ios --release --no-codesign --no-pub \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \

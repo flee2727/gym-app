@@ -12,3 +12,7 @@ Kaynaklar:
 https://supabase.com/docs/guides/auth/password-security
 https://haveibeenpwned.com/API/v3
 https://mevzuat.gov.tr/anasayfa/MevzuatFihristDetayIframe?MevzuatNo=11746&MevzuatTertip=5&MevzuatTur=7
+
+## Mobil istemci anahtarı
+
+CI üretim öncesi doğrulaması mevcut SUPABASE_ANON_KEY secret değerini kabul etmedi; değer okunmadı. Bu değer servis anahtarı, hatalı biçim veya farklı bir değer olabilir. Derleme artık doğrulanmış, web panelinde zaten kullanılan güncel publishable anahtarı varsayılan olarak kullanır. İsteğe bağlı dönüştürme için SUPABASE_PUBLISHABLE_KEY repository variable kullanılabilir; güvenlik doğrulaması her durumda çalışır. Geçmiş APK'larda ayrıcalıklı anahtar bulunduğu varsayılmamalı; güvenli ortamda ayrıca incelenmeli ve gerçekten ifşa edilmişse işletmece kontrollü rotasyon uygulanmalı.
