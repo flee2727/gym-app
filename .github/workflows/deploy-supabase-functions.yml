@@ -94,20 +94,41 @@ jobs:
 
       - name: Deploy functions
         run: |
+          set -euo pipefail
+          help=$(supabase functions deploy --help)
+          project_option=--remote
+          if [[ "$help" == *--project-ref* ]]; then project_option=--project-ref; fi
+          options=("$project_option=$PROJECT_REF" --yes)
+          if [[ "$help" == *--use-api* ]]; then options+=(--use-api); fi
+          failed=false
           for f in $FUNCTIONS; do
+            function_options=()
             case "$f" in
-              owner-assistant|sports-assistant|meal-analysis)
-                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes
-                ;;
-              push-delivery)
-                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes --no-verify-jwt
-                ;;
-              *)
-                echo "::error::Unknown function: $f"
-                exit 1
-                ;;
+              owner-assistant|sports-assistant|meal-analysis) ;;
+              push-delivery) function_options+=(--no-verify-jwt) ;;
+              *) echo "::error::Unknown function: $f"; exit 1 ;;
             esac
+            if supabase functions deploy "$f" "${options[@]}" "${function_options[@]}" > "$RUNNER_TEMP/h2h-edge-deploy.log" 2>&1; then
+              echo "Deployed $f"
+              continue
+            fi
+            details="$RUNNER_TEMP/h2h-edge-deploy.log"
+            if grep -Eqi 'unauthorized|forbidden|permission denied|access denied|\b40[13]\b' "$details"; then
+              echo "::error::Supabase rejected the deployment credentials for $f."
+              exit 1
+            elif grep -Eqi 'unknown flag|unknown command' "$details"; then
+              echo "::error::The Supabase CLI rejected the deployment options for $f."
+              exit 1
+            elif grep -Eqi 'bundle|compile|resolve|typescript' "$details"; then
+              echo "::error::Supabase could not bundle $f."
+            elif grep -Eqi 'docker|deadline|timeout|connection' "$details"; then
+              echo "::error::The deployment runner could not reach its build service for $f."
+            else
+              echo "::error::Supabase rejected deployment for $f."
+            fi
+            failed=true
           done
+          [ "$failed" = false ]
 
       - name: Smoke test functions
         run: |
