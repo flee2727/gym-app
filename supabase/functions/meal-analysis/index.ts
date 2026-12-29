@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { redactPersonalText } from "../_shared/ai_privacy.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +31,7 @@ Deno.serve(async (request) => {
   if (permission.error || permission.data?.accepted !== true) return reply({error:"AI kullanım izni gerekli"},403);
   if (Deno.env.get("AI_TRANSFER_APPROVED") !== "true") return reply({error:"AI özelliği şu anda kapalı"},403);
   const { data: profile, error: profileError } = await userClient.from("profiles")
-    .select("role").eq("id", authData.user.id).single();
+    .select("role,full_name").eq("id", authData.user.id).single();
   if (profileError || profile?.role !== "member") return reply({ error: "Member access required" }, 403);
   const ageReview = await userClient.rpc("my_age_review_status");
   if (ageReview.error || ageReview.data !== "adult_review_recorded") return reply({ error: "Verified adult eligibility required" }, 403);
@@ -76,8 +77,8 @@ Deno.serve(async (request) => {
     "Estimate nutrition for the described meal. Return ONLY JSON with numeric calories, protein_g, carbs_g, fat_g and short ai_comment.",
     "Use estimates and be transparent about uncertainty. Do not diagnose, prescribe diets, recommend supplements, or make medical claims.",
     "If portion size is unclear, state that estimates may vary significantly.",
-    "Meal type: " + meal.meal_type,
-    "Description: " + meal.description,
+    "Meal type: " + redactPersonalText(String(meal.meal_type), [String(profile?.full_name ?? "")]),
+    "Description: " + redactPersonalText(String(meal.description), [String(profile?.full_name ?? "")]),
   ].join("\n");
   let analysis: { calories: number; protein_g: number; carbs_g: number; fat_g: number; ai_comment: string };
   const budgetClient = createClient(url, service, { auth: { persistSession: false } });

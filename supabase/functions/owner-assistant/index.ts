@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createPersonAliases, ownerTopics } from "../_shared/ai_privacy.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -101,11 +102,12 @@ Deno.serve(async (request) => {
   if (bookingsResult.error) return reply({ error: "Class attendance data could not be loaded." }, 503);
 
   const bookingRows = bookingsResult.data ?? [];
-  const classSummaries = classes.map((row) => {
+  const alias = createPersonAliases();
+  const classSummaries = classes.map((row, index) => {
     const bookings = bookingRows.filter((booking) => booking.class_id === row.id);
     return {
-      title: row.title,
-      instructor: (row.instructor as { full_name?: string } | null)?.full_name ?? "Atanmamış",
+      title: 'Ders ' + (index + 1),
+      instructor: alias((row.instructor as { full_name?: string } | null)?.full_name),
       starts_at: row.starts_at,
       ends_at: row.ends_at,
       capacity: row.capacity,
@@ -123,13 +125,13 @@ Deno.serve(async (request) => {
     current_gym_occupancy_percent: occupancyResult.error ? null : occupancyResult.data,
     members_currently_inside: checkinsResult.count ?? 0,
     staff_on_shift_today: (shiftsResult.data ?? []).map((row) => ({
-      name: (row.staff as { full_name?: string } | null)?.full_name ?? "İsimsiz personel",
+      name: alias((row.staff as { full_name?: string } | null)?.full_name),
       role: (row.staff as { role?: string } | null)?.role ?? "unknown",
       starts_at: row.starts_at,
       ends_at: row.ends_at,
     })),
     staff_with_published_availability: (availabilityResult.data ?? []).map((row) => ({
-      name: (row.staff as { full_name?: string } | null)?.full_name ?? "İsimsiz personel",
+      name: alias((row.staff as { full_name?: string } | null)?.full_name),
       role: (row.staff as { role?: string } | null)?.role ?? "unknown",
       weekday: row.weekday,
       starts_at: row.starts_at,
@@ -138,7 +140,7 @@ Deno.serve(async (request) => {
     classes_today: classSummaries,
     pt_appointments_today: {
       total: appointments.length,
-      assigned_pt_names: [...new Set(appointments.map((row) => (row.pt as { full_name?: string } | null)?.full_name).filter(Boolean))],
+      assigned_pt_aliases: [...new Set(appointments.map((row) => alias((row.pt as { full_name?: string } | null)?.full_name)))],
       pending: appointments.filter((row) => row.status === "pending").length,
       confirmed: appointments.filter((row) => row.status === "confirmed").length,
       completed: appointments.filter((row) => row.status === "completed").length,
@@ -167,13 +169,13 @@ Deno.serve(async (request) => {
               "Answer in Turkish unless the user writes in another language.",
               "Help the owner understand today's class schedule, class capacity, attendance, no-shows, cancellations, PT appointments, staff shift coverage, published availability, active memberships, and gym occupancy.",
               "Use only the operational aggregate context supplied with the question. Do not invent missing data or claim access to finance, revenue, payment, health forms, medical records, or individual member profiles.",
-              "The context may include staff names and work schedules because the owner needs to coordinate shifts and classes. It intentionally excludes member names, phone numbers, health information, and individual attendance histories. Never ask for or infer those details.",
+              "Staff and classes are represented by per-request aliases. Do not infer identities, request private information or claim to know names. The supplied topics are locally selected, not the original owner question.",
               "When a value is null or a dataset is empty, say it is unavailable rather than guessing.",
               "Do not execute or claim to execute operational changes. You only explain and summarize; the owner must use the relevant management screen to make changes.",
               "Be concise, practical, and age-appropriate."
             ].join(" "),
           },
-          { role: "user", content: "Owner question:\n" + message + "\n\nToday's operational summary (aggregated, no member identifiers):\n" + JSON.stringify(operationsContext) },
+          { role: "user", content: "Requested operational topics:\n" + ownerTopics(message) + "\n\nToday's operational summary (aggregated, no member identifiers):\n" + JSON.stringify(operationsContext) },
         ],
       }),
     });
