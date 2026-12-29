@@ -1,5 +1,12 @@
 begin;
 
+create table h2h_private.member_erasure_daily (
+  erased_on date primary key,
+  account_count bigint not null check (account_count > 0)
+);
+alter table h2h_private.member_erasure_daily enable row level security;
+revoke all on h2h_private.member_erasure_daily from public, anon, authenticated;
+
 create function public.delete_my_member_account()
 returns void language plpgsql security definer set search_path = ''
 as $$
@@ -37,8 +44,10 @@ begin
     where actor_id = account_id or resource_id = account_id;
   delete from auth.users where id = account_id;
 
-  insert into public.audit_log(action, resource_type)
-  values ('self_delete_account', 'profiles');
+  insert into h2h_private.member_erasure_daily(erased_on, account_count)
+  values ((now() at time zone 'Europe/Istanbul')::date, 1)
+  on conflict (erased_on) do update
+  set account_count = h2h_private.member_erasure_daily.account_count + 1;
 end;
 $$;
 revoke all on function public.delete_my_member_account() from public, anon;
