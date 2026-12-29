@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/legal_links.dart';
 import '../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
+import 'password_security.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -63,6 +64,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   String _friendlyError(Object e) {
+    if (e is PasswordSecurityException) return e.message;
     final code = e is AuthException ? e.code : null;
     final message = e is AuthException ? e.message.toLowerCase() : '';
     if (code == 'invalid_credentials' || message.contains('invalid login credentials')) {
@@ -242,7 +244,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   labelText: 'Şifre',
                                   prefixIcon: Icon(Icons.lock_outline_rounded),
                                 ),
-                                validator: (v) => (v == null || v.length < 8) ? 'Şifre en az 8 karakter olmalı.' : null,
+                                validator: (v) => _register ? validateNewPassword(v) : (v == null || v.isEmpty ? 'Şifreni gir.' : null),
+                              ),
+                              if (_register) const Text(
+                                'Yeni şifreler bilinen sızıntılara karşı güvenli biçimde kontrol edilir.',
+                                style: TextStyle(fontSize: 11, color: AppTheme.muted),
                               ),
                               if (!_register) ...[
                                 const SizedBox(height: 6),
