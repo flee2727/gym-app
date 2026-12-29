@@ -1,0 +1,77 @@
+name: Publish verified health intake guard
+on:
+  push:
+    branches: [codex/publish-health-guard-aea421a]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: aea421a5aef34b7cc193fb57aadccfd6ef2e926a
+      - name: Wait for SQL checks for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run="repos/$GH_REPO/actions/runs/52574688122"
+          gh api "$run" | jq -e '.head_sha == "aea421a5aef34b7cc193fb57aadccfd6ef2e926a"' >/dev/null
+          for _ in {1..48}; do
+            outcome=$(gh api "$run/jobs" | jq -r '.jobs[]|select(.name=="Supabase migrations and security smoke tests")|.conclusion//""')
+            case "$outcome" in
+              success) exit 0 ;;
+              "") sleep 10 ;;
+              *) exit 1 ;;
+            esac
+          done
+          exit 1
+      - name: Deploy the targeted and tested health guard
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGHOST: aws-1-eu-west-2.pooler.supabase.com
+          PGUSER: postgres.mrtetbocgwbihnyuvnjv
+          PGDATABASE: postgres
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: 10
+          PGOPTIONS: -c statement_timeout=10000
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          state=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select case
+              when exists(select 1 from supabase_migrations.schema_migrations where version='20261230101000') then 'installed'
+              when to_regprocedure('h2h_private.complete_member_onboarding(jsonb,boolean,text,text,text)') is null
+                and to_regprocedure('h2h_private.is_verified_adult_for_health(uuid)') is null
+                and to_regprocedure('public.complete_member_onboarding(jsonb,boolean,text,text,text)') is not null then 'absent'
+              else 'partial'
+            end")
+          if [ "$state" = absent ]; then
+            {
+              printf '%s\n' "set local lock_timeout = '4s';"
+              sed '1{/^begin;$/d};${/^commit;$/d;}' supabase/migrations/20261230101000_verified_adult_health_intake.sql
+              printf '%s\n' "insert into supabase_migrations.schema_migrations(version,name) values ('20261230101000','verified_adult_health_intake');"
+            } | psql -X -w -v ON_ERROR_STOP=1 --single-transaction -f -
+          elif [ "$state" != installed ]; then
+            echo "::error::Unexpected partial health guard state."
+            exit 1
+          fi
+          ok=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select has_function_privilege('authenticated','public.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE')
+              and not has_function_privilege('anon','public.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE')
+              and not has_function_privilege('authenticated','h2h_private.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE')
+              and pg_get_functiondef(to_regprocedure('public.complete_member_onboarding(jsonb,boolean,text,text,text)')) like '%is_verified_adult_for_health%'
+              and pg_get_functiondef(to_regprocedure('public.has_current_health_consent(uuid)')) like '%is_verified_adult_for_health%';
+          ")
+          if [ "$ok" != t ]; then
+            echo "::error::Live health controls did not pass."
+            exit 1
+          fi
+          echo "::notice::Live adult health guard verified."
