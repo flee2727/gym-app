@@ -25,8 +25,10 @@ jobs:
           fi
           result=$(psql -X -w -v ON_ERROR_STOP=1 -At <<'SQL'
           with business as (
-            select gym_name,
-              concat_ws(' ', gym_address, kvkk_notice, membership_contract_text) as configured_text
+            select gym_name, kvkk_notice, membership_contract_text,
+              concat_ws(' ', gym_address, kvkk_notice, membership_contract_text) as configured_text,
+              lower(translate(concat_ws(' ', kvkk_notice, membership_contract_text),
+                'İIıÖöŞşÇçĞğÜü', 'IIiOoSsCcGgUu')) as folded
             from public.gym_settings order by created_at limit 1
           )
           select 'business_brand_matches=' ||
@@ -40,6 +42,18 @@ jobs:
             coalesce((select configured_text ~* 'taptuk[[:space:]]+emre' from business),false)::text
           union all select 'tapduk_spelling=' ||
             coalesce((select configured_text ~* 'tapduk[[:space:]]+emre' from business),false)::text
+          union all select 'verified_business_display_name=' ||
+            coalesce((select gym_name from business
+              where gym_name ~ '^[[:alnum:] .&()/+-]{3,65}$' and gym_name ~* 'head.?to.?head|h2h'), 'not available')
+          union all select 'operator_fatma_matches=' ||
+            coalesce((select folded ~ 'gizem[[:space:]]+fatma[[:space:]]+oktem' from business),false)::text
+          union all select 'operator_fatima_matches=' ||
+            coalesce((select folded ~ 'gizem[[:space:]]+fatima[[:space:]]+oktem' from business),false)::text
+          union all select 'operator_name_as_written=' ||
+            coalesce((select (regexp_match(configured_text,
+              'G[iİı]zem[[:space:]]+Fat[iİı]?ma[[:space:]]+[ÖöOo]ktem', 'i'))[1] from business), 'not available')
+          union all select 'kvkk_has_business_address=' ||
+            coalesce((select kvkk_notice ~* 'taptuk[[:space:]]+emre' from business),false)::text
           union all select 'app_contract_records_exist=' || exists(select from public.contracts)::text
           union all select 'archived_contract_evidence_exists=' || exists(select from h2h_private.archived_member_contracts)::text;
           SQL
