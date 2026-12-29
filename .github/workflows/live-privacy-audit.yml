@@ -1,0 +1,44 @@
+name: Inspect deployed privacy controls
+on:
+  push:
+    branches: [codex/privacy-audit-20261229]
+permissions: {}
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    env:
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGHOST: aws-1-eu-west-2.pooler.supabase.com
+      PGUSER: postgres.mrtetbocgwbihnyuvnjv
+      PGDATABASE: postgres
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: 10
+      PGOPTIONS: -c default_transaction_read_only=on -c statement_timeout=10000
+    steps:
+      - name: Inspect function definitions without member data
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          result=$(psql -X -w -v ON_ERROR_STOP=1 -At <<'SQL'
+          with onboarding as (
+            select pg_get_functiondef(to_regprocedure('public.complete_member_onboarding(jsonb,boolean,text,text,text)')) as definition
+          )
+          select 'onboarding_rpc=' || (definition is not null)::text from onboarding
+          union all
+          select 'onboarding_age_reference=' ||
+            coalesce((definition ~* '(age_verification|age_review|birth_date|is_verified_adult|verified_adult|guardian)'), false)::text
+            from onboarding
+          union all
+          select 'onboarding_health_form_write=' || coalesce((definition ~* 'insert into public[.]health_forms'), false)::text from onboarding
+          union all
+          select 'deletion_request_rpc=' || (to_regprocedure('public.request_my_account_deletion()') is not null)::text
+          union all
+          select 'self_delete_rpc=' || (to_regprocedure('public.delete_my_account()') is not null)::text;
+          SQL
+          )
+          while IFS= read -r line; do
+            echo "::notice::$line"
+          done <<< "$result"
