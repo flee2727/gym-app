@@ -114,10 +114,15 @@ jobs:
         if: inputs.lock_external_ai
         run: |
           set -euo pipefail
-          help=$(supabase secrets set --help)
-          project_option=--remote
-          if [[ "$help" == *--project-ref* ]]; then project_option=--project-ref; fi
-          supabase secrets set "$project_option=$PROJECT_REF" AI_TRANSFER_APPROVED=false AI_PUBLIC_EDUCATION_ENABLED=false
+          status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' \
+            --data '[{"name":"AI_TRANSFER_APPROVED","value":"false"},{"name":"AI_PUBLIC_EDUCATION_ENABLED","value":"false"}]' \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/secrets")
+          case "$status" in
+            200|201|204) ;;
+            *) echo "::error::Supabase refused the external AI settings update (HTTP $status)."; exit 1 ;;
+          esac
           echo "::notice::External AI switches set to false."
 
       - name: Deploy functions
