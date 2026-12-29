@@ -38,6 +38,20 @@ jobs:
             exit 1
           fi
 
+      - name: Verify Supabase management access
+        run: |
+          set -euo pipefail
+          base="https://api.supabase.com/v1"
+          for path in projects "projects/$PROJECT_REF" "projects/$PROJECT_REF/functions"; do
+            response_status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$base/$path")
+            echo "::notice::Supabase Management GET $path -> HTTP $response_status"
+            if [ "$response_status" != 200 ]; then
+              echo "::error::Supabase Management GET $path returned HTTP $response_status"
+              exit 1
+            fi
+          done
+
       - name: Check required Supabase secrets
         run: |
           if supabase secrets list --remote="$PROJECT_REF" > /tmp/secrets.txt 2>/tmp/secrets.err; then
@@ -94,20 +108,41 @@ jobs:
 
       - name: Deploy functions
         run: |
+          set -euo pipefail
+          help=$(supabase functions deploy --help)
+          project_option=--remote
+          if [[ "$help" == *--project-ref* ]]; then project_option=--project-ref; fi
+          options=("$project_option=$PROJECT_REF" --yes)
+          if [[ "$help" == *--use-api* ]]; then options+=(--use-api); fi
+          failed=false
           for f in $FUNCTIONS; do
+            function_options=()
             case "$f" in
-              owner-assistant|sports-assistant|meal-analysis)
-                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes
-                ;;
-              push-delivery)
-                supabase functions deploy "$f" --remote="$PROJECT_REF" --yes --no-verify-jwt
-                ;;
-              *)
-                echo "::error::Unknown function: $f"
-                exit 1
-                ;;
+              owner-assistant|sports-assistant|meal-analysis) ;;
+              push-delivery) function_options+=(--no-verify-jwt) ;;
+              *) echo "::error::Unknown function: $f"; exit 1 ;;
             esac
+            if supabase functions deploy "$f" "${options[@]}" "${function_options[@]}" > "$RUNNER_TEMP/h2h-edge-deploy.log" 2>&1; then
+              echo "Deployed $f"
+              continue
+            fi
+            details="$RUNNER_TEMP/h2h-edge-deploy.log"
+            if grep -Eqi 'unauthorized|forbidden|permission denied|access denied|\b40[13]\b' "$details"; then
+              echo "::error::Supabase rejected the deployment credentials for $f."
+              exit 1
+            elif grep -Eqi 'unknown flag|unknown command' "$details"; then
+              echo "::error::The Supabase CLI rejected the deployment options for $f."
+              exit 1
+            elif grep -Eqi 'bundle|compile|resolve|typescript' "$details"; then
+              echo "::error::Supabase could not bundle $f."
+            elif grep -Eqi 'docker|deadline|timeout|connection' "$details"; then
+              echo "::error::The deployment runner could not reach its build service for $f."
+            else
+              echo "::error::Supabase rejected deployment for $f."
+            fi
+            failed=true
           done
+          [ "$failed" = false ]
 
       - name: Smoke test functions
         run: |
