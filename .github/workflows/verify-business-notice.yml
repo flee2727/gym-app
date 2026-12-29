@@ -1,0 +1,47 @@
+name: Verify business notice facts
+on:
+  push:
+    branches: [codex/verify-business-notice-bc42676]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGHOST: aws-1-eu-west-2.pooler.supabase.com
+      PGUSER: postgres.mrtetbocgwbihnyuvnjv
+      PGDATABASE: postgres
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: 10
+      PGOPTIONS: -c default_transaction_read_only=on -c statement_timeout=10000
+    steps:
+      - name: Verify business details already provided and the existence of app contract records
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          result=$(psql -X -w -v ON_ERROR_STOP=1 -At <<'SQL'
+          with business as (
+            select gym_name,
+              concat_ws(' ', gym_address, kvkk_notice, membership_contract_text) as configured_text
+            from public.gym_settings order by created_at limit 1
+          )
+          select 'business_brand_matches=' ||
+            coalesce((select gym_name ~* 'head.?to.?head|h2h' from business),false)::text
+          union all select 'disclosed_operator_matches=' ||
+            coalesce((select configured_text ~* 'g[iİı]zem[[:space:]]+fatma[[:space:]]+[öo]ktem' from business),false)::text
+          union all select 'disclosed_address_matches=' ||
+            coalesce((select configured_text ~* 'f[ıi]rat[,.[:space:]]+tap[td]uk[[:space:]]+emre[[:space:]]+sokak[[:space:]]+6[[:space:]]*/[[:space:]]*a'
+                              and configured_text ~* '27700[[:space:]]+n[iİı]z[iİı]p[/[:space:]]+gaz[iİı]antep' from business),false)::text
+          union all select 'taptuk_spelling=' ||
+            coalesce((select configured_text ~* 'taptuk[[:space:]]+emre' from business),false)::text
+          union all select 'tapduk_spelling=' ||
+            coalesce((select configured_text ~* 'tapduk[[:space:]]+emre' from business),false)::text
+          union all select 'app_contract_records_exist=' || exists(select from public.contracts)::text
+          union all select 'archived_contract_evidence_exists=' || exists(select from h2h_private.archived_member_contracts)::text;
+          SQL
+          )
+          while IFS= read -r line; do echo "::notice::$line"; done <<< "$result"
