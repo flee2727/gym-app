@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/ai-privacy-tests.yml'
   push:
     branches: [main, design/mix4]
     paths:
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/ai-privacy-tests.yml'
 permissions:
   contents: read

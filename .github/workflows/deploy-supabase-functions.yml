@@ -53,19 +53,31 @@ jobs:
             cat /tmp/secrets.err
           fi
 
-      - name: Verify live registration and outbox schema before changing the push worker
+      - name: Verify live AI budget and push schema before deployment
         run: |
           set -euo pipefail
-          case " $FUNCTIONS " in
-            *" push-delivery "*)
-              curl --fail --silent --show-error --max-time 15 \
-                -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-                -H 'Content-Type: application/json' \
-                --data '{"query":"select (to_regprocedure('\''public.register_push_device(text,text,text)'\'') is not null and to_regprocedure('\''public.claim_due_notifications(integer)'\'') is not null) as ready"}' \
-                "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
-                | jq -e '.[0].ready == true' > /dev/null
-              ;;
-          esac
+          query="select
+            exists (select from pg_proc
+                    where oid = to_regprocedure('public.reserve_ai_request(uuid,integer)')
+                      and proargnames[1] = 'actor_id') as ai_ready,
+            (to_regprocedure('public.register_push_device(text,text,text)') is not null
+             and to_regprocedure('public.claim_due_notifications(integer)') is not null) as push_ready"
+          readiness=$(curl --fail --silent --show-error --max-time 15 \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' \
+            --data "$(jq -n --arg query "$query" '{query: $query}')" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query")
+          for f in $FUNCTIONS; do
+            case "$f" in
+              owner-assistant|sports-assistant|meal-analysis) check=ai_ready ;;
+              push-delivery) check=push_ready ;;
+              *) echo "::error::Unknown function: $f"; exit 1 ;;
+            esac
+            if ! jq -e --arg check "$check" '.[0][$check] == true' <<< "$readiness" > /dev/null; then
+              echo "::error::Live database prerequisites for $f are missing."
+              exit 1
+            fi
+          done
 
       - name: Deploy functions
         run: |

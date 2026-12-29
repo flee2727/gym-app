@@ -236,8 +236,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ),
                     ),
                   ),
-                  SliverFillRemaining(
-                    hasScrollBody: false,
+                  SliverToBoxAdapter(
                     child: DecoratedBox(
                       decoration: const BoxDecoration(
                         color: AppTheme.panel,
@@ -518,6 +517,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: ColoredBox(color: AppTheme.panel),
                   ),
                 ],
               ),
