@@ -20,7 +20,20 @@ create index if not exists nutrition_plan_items_plan_id_idx on public.nutrition_
 create index if not exists nutrition_plans_staff_id_idx on public.nutrition_plans (staff_id);
 create index if not exists pt_assignments_member_id_idx on public.pt_assignments (member_id);
 create index if not exists pt_member_messages_member_id_idx on public.pt_member_messages (member_id);
-create index if not exists push_deliveries_token_idx on public.push_deliveries (token);
+-- Historical production-only delivery ledger; a clean install uses the outbox.
+-- Do not create a second ledger or weaken RLS merely for an optional index.
+do $optional_push_index$
+begin
+  if to_regclass('public.push_deliveries') is not null
+     and exists (
+       select 1 from pg_attribute
+       where attrelid = to_regclass('public.push_deliveries')
+         and attname = 'token' and not attisdropped
+     ) then
+    execute 'create index if not exists push_deliveries_token_idx on public.push_deliveries (token)';
+  end if;
+end;
+$optional_push_index$;
 create index if not exists staff_leave_requests_reviewed_by_idx on public.staff_leave_requests (reviewed_by);
 create index if not exists staff_shifts_created_by_idx on public.staff_shifts (created_by);
 create index if not exists water_logs_member_id_idx on public.water_logs (member_id);
