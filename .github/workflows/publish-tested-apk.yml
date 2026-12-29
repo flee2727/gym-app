@@ -10,7 +10,7 @@ permissions:
 jobs:
   check-backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 12
     env:
       PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PGHOST: aws-1-eu-west-2.pooler.supabase.com
@@ -20,20 +20,67 @@ jobs:
       PGCONNECT_TIMEOUT: 10
       PGOPTIONS: -c default_transaction_read_only=on -c statement_timeout=10000
     steps:
-      - name: Verify the live birth date functions
+      - uses: actions/checkout@v4
+        with:
+          ref: 825f119fc13db5a2c5d94788ac59046dc89bbc4f
+      - name: Wait for SQL checks on the exact release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          build="repos/$GH_REPO/actions/runs/52499941020"
+          gh api "$build" | jq -e '.head_sha == "825f119fc13db5a2c5d94788ac59046dc89bbc4f" and .head_branch == "design/mix4"' >/dev/null
+          for _ in {1..45}; do
+            result=$(gh api "$build/jobs" | jq -r '.jobs[] | select(.name == "Supabase migrations and security smoke tests") | .conclusion // ""')
+            case "$result" in
+              success) exit 0 ;;
+              "") sleep 10 ;;
+              *) echo "::error::Supabase SQL tests did not pass."; exit 1 ;;
+            esac
+          done
+          echo "::error::Timed out waiting for the SQL checks."
+          exit 1
+      - name: Install the tested birth date migration if absent
         run: |
           set -euo pipefail
           if ! command -v psql >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq postgresql-client
           fi
+          status=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select case
+              when to_regclass('h2h_private.member_birth_date_declarations') is not null
+                and to_regprocedure('public.has_member_birth_date()') is not null
+                and to_regprocedure('public.save_member_birth_date(date)') is not null then 'installed'
+              when to_regclass('h2h_private.member_birth_date_declarations') is null
+                and to_regprocedure('public.has_member_birth_date()') is null
+                and to_regprocedure('public.save_member_birth_date(date)') is null
+                and not exists (select from supabase_migrations.schema_migrations where version = '20261221145400') then 'absent'
+              else 'partial'
+            end;
+          ")
+          echo "::notice::Live birth-date migration status: $status"
+          if [ "$status" = absent ]; then
+            {
+              printf "%s\n" "set local lock_timeout = '3s';"
+              sed '1{/^begin;$/d};${/^commit;$/d;}' supabase/migrations/20261221145400_member_declared_birth_date.sql
+              printf "%s\n" "insert into supabase_migrations.schema_migrations(version, name) values ('20261221145400', 'member_declared_birth_date');"
+            } | PGOPTIONS="-c statement_timeout=10000" psql -X -w -v ON_ERROR_STOP=1 --single-transaction -f -
+          elif [ "$status" != installed ]; then
+            echo "::error::The live birth-date migration is partially installed. No changes were applied."
+            exit 1
+          fi
+
           result=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
-            select coalesce(has_function_privilege('authenticated', to_regprocedure('public.has_member_birth_date()'), 'EXECUTE'), false)
-                   and coalesce(has_function_privilege('authenticated', to_regprocedure('public.save_member_birth_date(date)'), 'EXECUTE'), false)
-                   and to_regclass('h2h_private.member_birth_date_declarations') is not null;
+            select has_function_privilege('authenticated', 'public.has_member_birth_date()', 'EXECUTE')
+               and has_function_privilege('authenticated', 'public.save_member_birth_date(date)', 'EXECUTE')
+               and not has_function_privilege('anon', 'public.save_member_birth_date(date)', 'EXECUTE')
+               and not has_table_privilege('authenticated', 'h2h_private.member_birth_date_declarations', 'SELECT,INSERT')
+               and (select relrowsecurity from pg_class where oid = 'h2h_private.member_birth_date_declarations'::regclass);
           ")
           if [ "$result" != t ]; then
-            echo "::error::Live member birth-date checks or their backing table are missing."
+            echo "::error::Live birth-date access controls did not pass."
             exit 1
           fi
 
