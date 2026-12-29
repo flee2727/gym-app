@@ -6,7 +6,7 @@ Aşağıdaki genel saklama süreleri işletme ve hukuk onayı bekleyen öneriler
 
 Üye, yakın zamanda açılmış kendi oturumuyla silmeyi onaylar. Canlı uygulama hesabı ve bağlı kayıtlar işlem içinde kaldırılır. İşletme paneline görev veya talep açılmaz. İmha işlemi için kimlik bilgisi içermeyen günlük adet sunucunun özel şemasında tutulur.
 
-Yasal saklama kapsamına giren sözleşme ve muhasebe belgelerinin ayrı arşivi ve saklama süreleri veri sorumlusu tarafından doğrulanmalıdır. Canlı hesap silme, dış servislerin kopyalarını veya mevcut veritabanı yedeklerini anında ortadan kaldırmaz. Yedekten dönüşte silme kuralları yeniden uygulanmadan erişim açılmaz. Yedek erişimleri, saklama bitimindeki imha ve sağlayıcı silme süreleri işletmenin onaylı politikasında yürütülür.
+İmzalı üyelik sözleşmesinin imza kanıtı hesap ilişkisi kaldırılarak veritabanının özel arşivine taşınır. Salon paneli arşive erişemez. Arşivdeki sözleşme ve varsa harici muhasebe belgeleri için uygulanacak saklama süresini veri sorumlusu doğrular. Bu değişiklik otomatik bir arşiv imha tarihi belirlemez. Canlı hesap silme, dış servislerin kopyalarını veya mevcut veritabanı yedeklerini anında ortadan kaldırmaz. Yedekten dönüşte silme kuralları yeniden uygulanmadan erişim açılmaz. Yedek erişimleri, saklama bitimindeki imha ve sağlayıcı silme süreleri işletmenin onaylı politikasında yürütülür.
 
 ## Önerilen saklama takvimi
 | Veri | Önerilen süre / başlangıç |

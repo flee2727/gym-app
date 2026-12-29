@@ -7,6 +7,21 @@ create table h2h_private.member_erasure_daily (
 alter table h2h_private.member_erasure_daily enable row level security;
 revoke all on h2h_private.member_erasure_daily from public, anon, authenticated;
 
+-- Keep only signature evidence outside the live account and owner panel.
+-- No account identifier, contact details, health fields or operating records
+-- are copied. The archive is accessible only to the database administrator.
+create table h2h_private.archived_member_contracts (
+  contract_id uuid primary key,
+  contract_version text not null,
+  contract_text_hash text not null,
+  signature_data text not null,
+  signed_at timestamptz not null,
+  archived_at timestamptz not null default now()
+);
+alter table h2h_private.archived_member_contracts enable row level security;
+revoke all on h2h_private.archived_member_contracts
+  from public, anon, authenticated, service_role;
+
 create function public.delete_my_member_account()
 returns void language plpgsql security definer set search_path = ''
 as $$
@@ -33,6 +48,13 @@ begin
   if account_role is distinct from 'member'::public.app_role then
     raise exception 'Only a member may delete their account' using errcode = '42501';
   end if;
+
+  insert into h2h_private.archived_member_contracts(
+    contract_id, contract_version, contract_text_hash, signature_data, signed_at
+  )
+  select c.id, c.contract_version, c.contract_text_hash, c.signature_data, c.signed_at
+  from public.contracts c
+  where c.member_id = account_id;
 
   -- Operational tables have restrictive foreign keys. Delete these explicitly
   -- before removing the auth identity and cascading member-owned app rows.

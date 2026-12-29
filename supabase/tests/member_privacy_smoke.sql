@@ -28,7 +28,10 @@ declare
 begin
   if has_function_privilege('anon', 'public.delete_my_member_account()', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.request_my_account_deletion()', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.owner_list_account_deletion_requests()', 'EXECUTE') then
+     or has_function_privilege('authenticated', 'public.owner_list_account_deletion_requests()', 'EXECUTE')
+     or has_table_privilege('authenticated', 'h2h_private.archived_member_contracts', 'SELECT,INSERT,UPDATE,DELETE')
+     or has_table_privilege('anon', 'h2h_private.archived_member_contracts', 'SELECT,INSERT,UPDATE,DELETE')
+     or has_table_privilege('service_role', 'h2h_private.archived_member_contracts', 'SELECT,INSERT,UPDATE,DELETE') then
     raise exception 'Account erasure grants are incorrect';
   end if;
 
@@ -80,6 +83,11 @@ begin
      or exists (select 1 from public.health_forms h where h.member_id = member_account_id)
      or exists (select 1 from public.account_deletion_requests r where r.user_id = member_account_id)
      or exists (select 1 from public.audit_log a where a.actor_id = member_account_id or a.resource_id = member_account_id)
+     or exists (select 1 from public.contracts c where c.member_id = member_account_id)
+     or not exists (
+        select 1 from h2h_private.archived_member_contracts a
+        where a.contract_version = 'privacy-fixture-v1' and a.signature_data = 'Test Member'
+     )
      or not exists (select 1 from auth.users u where u.id = owner_id) then
     raise exception 'Self-erasure did not remove the selected member only';
   end if;
