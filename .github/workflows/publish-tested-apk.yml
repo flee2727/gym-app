@@ -1,0 +1,101 @@
+name: Publish tested Android APK
+on:
+  push:
+    branches: [codex/publish-apk-bc42676]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: '52584654859'
+      BUILD_COMMIT: bc42676db74d4ff4d9c3377e3636231edf0c84c2
+      PACKAGE_NAME: h2hfitness-bc42676-97801
+      RELEASE_TAG: apk-bc42676-97801
+    steps:
+      - name: Verify the exact Android build passed
+        run: |
+          set -euo pipefail
+          gh run watch "$BUILD_RUN" --exit-status --interval 20
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" \
+            | jq -er --arg commit "$BUILD_COMMIT" \
+              '.head_sha == $commit and .head_branch == "design/mix4" and .conclusion == "success"'
+      - name: Download the APK from its verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.PACKAGE_NAME }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          path: apk
+      - uses: actions/checkout@v4
+        with:
+          ref: bc42676db74d4ff4d9c3377e3636231edf0c84c2
+          path: release-source
+      - name: Apply and verify the tested direct account erasure migration
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGHOST: aws-1-eu-west-2.pooler.supabase.com
+          PGUSER: postgres.mrtetbocgwbihnyuvnjv
+          PGDATABASE: postgres
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: 10
+          PGOPTIONS: -c statement_timeout=10000
+        run: |
+          set -euo pipefail
+          test -s "apk/$PACKAGE_NAME.apk"
+          unzip -tq "apk/$PACKAGE_NAME.apk" > /dev/null
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          status=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select case
+              when exists(select 1 from supabase_migrations.schema_migrations where version='20261230101100') then 'installed'
+              when to_regprocedure('public.delete_my_member_account()') is null
+                and to_regclass('h2h_private.archived_member_contracts') is null
+                and to_regclass('h2h_private.member_erasure_daily') is null then 'absent'
+              else 'partial'
+            end")
+          if [ "$status" = absent ]; then
+            {
+              printf '%s\n' "set local lock_timeout = '4s';"
+              sed '1{/^begin;$/d};${/^commit;$/d;}' release-source/supabase/migrations/20261230101100_member_self_service_erasure.sql
+              printf '%s\n' "insert into supabase_migrations.schema_migrations(version,name) values ('20261230101100','member_self_service_erasure');"
+            } | psql -X -w -v ON_ERROR_STOP=1 --single-transaction -f -
+          elif [ "$status" != installed ]; then
+            echo "::error::Unexpected partial live erasure state. No change applied."
+            exit 1
+          fi
+          ok=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select has_function_privilege('authenticated','public.delete_my_member_account()','EXECUTE')
+              and not has_function_privilege('anon','public.delete_my_member_account()','EXECUTE')
+              and not has_function_privilege('authenticated','public.request_my_account_deletion()','EXECUTE')
+              and not has_function_privilege('authenticated','public.owner_list_account_deletion_requests()','EXECUTE')
+              and not has_function_privilege('authenticated','public.owner_update_account_deletion_status(uuid,text)','EXECUTE')
+              and not has_table_privilege('authenticated','h2h_private.archived_member_contracts','SELECT,INSERT,UPDATE,DELETE')
+              and not has_table_privilege('service_role','h2h_private.archived_member_contracts','SELECT,INSERT,UPDATE,DELETE')
+              and (select relrowsecurity from pg_class where oid='h2h_private.archived_member_contracts'::regclass)
+              and pg_get_functiondef(to_regprocedure('public.delete_my_member_account()')) like '%archived_member_contracts%';
+          ")
+          if [ "$ok" != t ]; then
+            echo "::error::Live erasure access controls did not pass."
+            exit 1
+          fi
+          echo "::notice::Live self-erasure and private contract archive verified without deleting any real account."
+      - name: Publish a GitHub prerelease with the APK
+        run: |
+          set -euo pipefail
+          file="apk/$PACKAGE_NAME.apk"
+          test -s "$file"
+          unzip -tq "$file" > /dev/null
+          gh release create "$RELEASE_TAG" "$file" \
+            --target "$BUILD_COMMIT" \
+            --prerelease \
+            --title "H2H FITNESS Android · bc42676" \
+            --notes "Android test paketi. Kaynak sürüm \`design/mix4\` · \`$BUILD_COMMIT\`. [Doğrulanan derleme](https://github.com/$GH_REPO/actions/runs/$BUILD_RUN)."
