@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../auth/member_account_erasure.dart';
 import '../../core/widgets/mix4_ui.dart';
 import '../../core/widgets/startup_destination.dart';
 
@@ -11,12 +12,14 @@ class MemberBirthDateGate extends StatefulWidget {
     required this.saveDate,
     required this.onSignOut,
     required this.child,
+    this.showAccountErasure = false,
   });
 
   final Future<bool> Function() loadSaved;
   final Future<void> Function(DateTime) saveDate;
   final VoidCallback onSignOut;
   final Widget child;
+  final bool showAccountErasure;
 
   @override
   State<MemberBirthDateGate> createState() => _MemberBirthDateGateState();
@@ -144,6 +147,7 @@ class _MemberBirthDateGateState extends State<MemberBirthDateGate> {
                 icon: const Icon(Icons.logout),
                 label: const Text('Çıkış yap'),
               ),
+              if (widget.showAccountErasure) const MemberAccountErasureButton(),
             ],
           ),
         ));

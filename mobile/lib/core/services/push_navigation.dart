@@ -89,9 +89,15 @@ class PushNavigation {
     _opening = true;
     try {
       final id = message.data['notification_id'];
-      if (message.data['event_type'] == 'pt_message' && id is String) {
+      if (id is String) {
         try {
-          if (await openPtMessageNotification(nav, client, id)) return;
+          final row = await client.from('notification_outbox')
+              .select('event_type').eq('id', id).eq('recipient_id', uid).maybeSingle();
+          if (row?['event_type'] == 'pt_message' && nav.mounted &&
+              client.auth.currentUser?.id == uid &&
+              await openPtMessageNotification(nav, client, id)) {
+            return;
+          }
         } catch (_) {
           // The inbox remains useful when a conversation cannot be resolved.
         }

@@ -36,7 +36,7 @@ jobs:
       - name: Run database security boundary checks
         run: |
           eval "$(supabase status -o env)"
-          for test in security_boundary_smoke pt_chat_privacy_smoke strength_league_privacy_test push_delivery_security_test; do
+          for test in security_boundary_smoke pt_chat_privacy_smoke strength_league_privacy_test push_delivery_security_test member_privacy_smoke; do
             log="$RUNNER_TEMP/$test.log"
             if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -f "supabase/tests/$test.sql" > "$log" 2>&1; then
               cat "$log"

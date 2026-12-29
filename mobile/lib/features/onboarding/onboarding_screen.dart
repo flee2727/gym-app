@@ -1,3 +1,4 @@
+import '../auth/member_account_erasure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -28,6 +29,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   };
   bool _kvkk = false, _contractAccepted = false, _healthConsent = false, _busy = false, _kvkkLoading = true;
   String _sportHistory = 'never';
+  bool _adultVerified = false;
   String? _kvkkNotice;
   String? _kvkkVersion;
   String? _kvkkLoadError;
@@ -39,6 +41,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void initState() {
     super.initState();
     _loadKvkkNotice();
+    _loadAgeEligibility();
+  }
+
+  Future<void> _loadAgeEligibility() async {
+    try {
+      final status = await Supabase.instance.client.rpc('my_age_review_status');
+      if (mounted) setState(() => _adultVerified = status == 'adult_review_recorded');
+    } catch (_) {
+      // Registration remains available while optional health fields stay hidden.
+    }
   }
 
   Future<void> _loadKvkkNotice() async {
@@ -84,7 +96,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     var completed = false;
     try {
       final answers = <String, dynamic>{'sport_history': _sportHistory};
-      if (_healthConsent) {
+      if (_adultVerified && _healthConsent) {
         for (final entry in _conditions.entries) {
           answers[entry.key] = entry.value;
         }
@@ -94,7 +106,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       await OnboardingRepository(Supabase.instance.client).saveOnboarding(
         healthAnswers: answers,
-        healthConsent: _healthConsent,
+        healthConsent: _adultVerified && _healthConsent,
         kvkkVersion: _kvkkVersion!,
         contractVersion: _contractVersion!,
         signedName: _signature.text,
@@ -280,87 +292,92 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 23),
-        _sectionTitle('02', 'Sağlık ve egzersiz güvenliği', 'Yalnızca paylaşmak istediğin ve antrenmanını etkileyebilecek bilgileri seç.'),
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: AppTheme.panelRaised,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppTheme.line),
+        if (!_adultVerified)
+          const Text('İsteğe bağlı sağlık formu, yetişkin doğrulamasından sonra açılır. Üyeliğini şimdi tamamlayabilirsin.'),
+        if (_adultVerified) ...[
+          _sectionTitle('02', 'Sağlık ve egzersiz güvenliği', 'Yalnızca paylaşmak istediğin ve antrenmanını etkileyebilecek bilgileri seç.'),
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: AppTheme.panelRaised,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.line),
+            ),
+            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info_outline, color: AppTheme.lime, size: 21),
+              SizedBox(width: 10),
+              Expanded(child: Text(
+                'Bu bölüm teşhis veya tedavi amacı taşımaz. Bilgiler, antrenörünün egzersiz seçimini ve programı mevcut kısıtlamalarına göre değerlendirmesine yardımcı olur. Sağlık bilgisi paylaşmak zorunda değilsin.',
+                style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.5),
+              )),
+            ]),
           ),
-          child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.info_outline, color: AppTheme.lime, size: 21),
-            SizedBox(width: 10),
-            Expanded(child: Text(
-              'Bu bölüm teşhis veya tedavi amacı taşımaz. Bilgiler, antrenörünün egzersiz seçimini ve programı mevcut kısıtlamalarına göre değerlendirmesine yardımcı olur. Sağlık bilgisi paylaşmak zorunda değilsin.',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.5),
-            )),
-          ]),
-        ),
-        const SizedBox(height: 13),
-        ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 15),
-          childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
-          backgroundColor: AppTheme.panel,
-          collapsedBackgroundColor: AppTheme.panel,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppTheme.line)),
-          collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppTheme.line)),
-          leading: const Icon(Icons.privacy_tip_outlined, color: AppTheme.lime),
-          title: const Text('Sağlık verileri nasıl kullanılır?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-          subtitle: const Text('Açık rıza metnini görüntüle', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
-          children: const [Text(
-            'Açık rıza metni: Kalp-dolaşım, tansiyon, solunum, diyabet, sakatlık, eklem-bel-sırt sorunları, ameliyat, düzenli ilaç kullanımı ve doktor kısıtlamaları gibi tarafımdan gönüllü olarak paylaşılan sağlık bilgilerimin; antrenman güvenliğimin değerlendirilmesi, uygun olmayan hareketlerden kaçınılması ve egzersiz programımın mevcut kısıtlamalarıma göre uyarlanması amacıyla HeadtoHead Fitness tarafından işlenmesine açık rıza veriyorum. Bu bilgiler teşhis veya tedavi amacıyla kullanılmaz. Sağlık bilgisi paylaşmak zorunlu değildir; açık rıza vermemem üyelik hizmetinin diğer unsurlarından yararlanmamı engellemez. Açık rızamı geleceğe etkili olarak geri alabileceğimi ve talebimi h2hfitness.destek@gmail.com adresine iletebileceğimi biliyorum.',
-            style: TextStyle(color: AppTheme.muted, height: 1.5, fontSize: 12),
-          )],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Sağlık bilgilerini paylaşmak ister misin?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            const SizedBox(height: 5),
-            const Text('Bu tercih isteğe bağlıdır. Açık rıza vermeden sağlık yanıtların kaydedilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
-            const SizedBox(height: 10),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _healthConsent,
-              activeColor: AppTheme.lime,
-              title: const Text('Sağlık verilerimin işlenmesine açık rıza veriyorum', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-              onChanged: (value) => setState(() {
-                _healthConsent = value;
-                if (!value) {
-                  for (final key in _conditions.keys) { _conditions[key] = false; }
-                  _otherHealth.clear();
-                }
-              }),
-            ),
-          ]),
-        ),
-        if (_healthConsent) ...[
           const SizedBox(height: 13),
-          const Text('Sana uygun olanları seçebilirsin', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          const SizedBox(height: 9),
-          _healthOption('heart_condition', 'Kalp veya dolaşım sistemi', 'Egzersizini etkileyebilecek bir durum', Icons.favorite_border),
-          _healthOption('blood_pressure', 'Tansiyon', 'Tansiyonla ilgili bir durum veya takip', Icons.monitor_heart_outlined),
-          _healthOption('diabetes', 'Diyabet', 'Egzersiz planında dikkate alınmasını istediğin bilgi', Icons.bloodtype_outlined),
-          _healthOption('asthma', 'Solunum sistemi', 'Astım veya benzeri bir solunum durumu', Icons.air),
-          _healthOption('joint_back_issue', 'Eklem, bel veya sırt', 'Ağrı, sakatlık veya hareket kısıtlılığı', Icons.accessibility_new),
-          _healthOption('regular_medication', 'Düzenli ilaç kullanımı', 'Egzersiz sırasında dikkate alınması gereken durum', Icons.medication_outlined),
-          _healthOption('other_condition', 'Başka bir sağlık bilgisi', 'İstersen kısa bir açıklama ekleyebilirsin', Icons.add_circle_outline),
-          if (_conditions['other_condition'] == true) ...[
-            const SizedBox(height: 3),
-            TextField(
-              controller: _otherHealth,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'İsteğe bağlı kısa açıklama', hintText: 'Antrenörünün bilmesi gereken kısıtlama...'),
-            ),
+          ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 15),
+            childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+            backgroundColor: AppTheme.panel,
+            collapsedBackgroundColor: AppTheme.panel,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppTheme.line)),
+            collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppTheme.line)),
+            leading: const Icon(Icons.privacy_tip_outlined, color: AppTheme.lime),
+            title: const Text('Sağlık verileri nasıl kullanılır?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            subtitle: const Text('Açık rıza metnini görüntüle', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+            children: const [Text(
+              'Açık rıza metni: Kalp-dolaşım, tansiyon, solunum, diyabet, sakatlık, eklem-bel-sırt sorunları, ameliyat, düzenli ilaç kullanımı ve doktor kısıtlamaları gibi tarafımdan gönüllü olarak paylaşılan sağlık bilgilerimin; antrenman güvenliğimin değerlendirilmesi, uygun olmayan hareketlerden kaçınılması ve egzersiz programımın mevcut kısıtlamalarıma göre uyarlanması amacıyla HeadtoHead Fitness tarafından işlenmesine açık rıza veriyorum. Bu bilgiler teşhis veya tedavi amacıyla kullanılmaz. Sağlık bilgisi paylaşmak zorunlu değildir; açık rıza vermemem üyelik hizmetinin diğer unsurlarından yararlanmamı engellemez. Açık rızamı geleceğe etkili olarak geri alabileceğimi ve talebimi h2hfitness.destek@gmail.com adresine iletebileceğimi biliyorum.',
+              style: TextStyle(color: AppTheme.muted, height: 1.5, fontSize: 12),
+            )],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: AppTheme.panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Sağlık bilgilerini paylaşmak ister misin?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              const SizedBox(height: 5),
+              const Text('Bu tercih isteğe bağlıdır. Açık rıza vermeden sağlık yanıtların kaydedilmez.', style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4)),
+              const SizedBox(height: 10),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _healthConsent,
+                activeColor: AppTheme.lime,
+                title: const Text('Sağlık verilerimin işlenmesine açık rıza veriyorum', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                onChanged: (value) => setState(() {
+                  _healthConsent = value;
+                  if (!value) {
+                    for (final key in _conditions.keys) { _conditions[key] = false; }
+                    _otherHealth.clear();
+                  }
+                }),
+              ),
+            ]),
+          ),
+          if (_healthConsent) ...[
+            const SizedBox(height: 13),
+            const Text('Sana uygun olanları seçebilirsin', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 9),
+            _healthOption('heart_condition', 'Kalp veya dolaşım sistemi', 'Egzersizini etkileyebilecek bir durum', Icons.favorite_border),
+            _healthOption('blood_pressure', 'Tansiyon', 'Tansiyonla ilgili bir durum veya takip', Icons.monitor_heart_outlined),
+            _healthOption('diabetes', 'Diyabet', 'Egzersiz planında dikkate alınmasını istediğin bilgi', Icons.bloodtype_outlined),
+            _healthOption('asthma', 'Solunum sistemi', 'Astım veya benzeri bir solunum durumu', Icons.air),
+            _healthOption('joint_back_issue', 'Eklem, bel veya sırt', 'Ağrı, sakatlık veya hareket kısıtlılığı', Icons.accessibility_new),
+            _healthOption('regular_medication', 'Düzenli ilaç kullanımı', 'Egzersiz sırasında dikkate alınması gereken durum', Icons.medication_outlined),
+            _healthOption('other_condition', 'Başka bir sağlık bilgisi', 'İstersen kısa bir açıklama ekleyebilirsin', Icons.add_circle_outline),
+            if (_conditions['other_condition'] == true) ...[
+              const SizedBox(height: 3),
+              TextField(
+                controller: _otherHealth,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'İsteğe bağlı kısa açıklama', hintText: 'Antrenörünün bilmesi gereken kısıtlama...'),
+              ),
+            ],
+            const SizedBox(height: 4),
+            _healthOption('none', 'Belirteceğim bir durum yok', 'Bu aşamada sağlık bilgisi paylaşmıyorum', Icons.check_circle_outline),
+            _healthOption('prefer_not_to_say', 'Belirtmek istemiyorum', 'Sağlık bilgilerimi paylaşmamayı tercih ediyorum', Icons.lock_outline),
           ],
-          const SizedBox(height: 4),
-          _healthOption('none', 'Belirteceğim bir durum yok', 'Bu aşamada sağlık bilgisi paylaşmıyorum', Icons.check_circle_outline),
-          _healthOption('prefer_not_to_say', 'Belirtmek istemiyorum', 'Sağlık bilgilerimi paylaşmamayı tercih ediyorum', Icons.lock_outline),
+          const SizedBox(height: 24),
         ],
-        const SizedBox(height: 24),
+        const MemberAccountErasureButton(),
         _sectionTitle('03', 'Sözleşme ve bilgilendirme', 'Metinleri açıp okuyabilir, ardından kabulünü bildirebilirsin.'),
         if (_contractText == null || _contractText!.trim().length < 200)
           const _MissingDocumentCard(title: 'Üyelik sözleşmesi bulunamadı', detail: 'İşletme yöneticisinin sözleşme metnini tanımlaması gerekiyor.')

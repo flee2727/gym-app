@@ -144,6 +144,7 @@ class _AppGateState extends State<_AppGate> {
             final repository = OnboardingRepository(client);
             return MemberBirthDateGate(
               key: ValueKey(session.user.id),
+              showAccountErasure: true,
               loadSaved: repository.hasBirthDate,
               saveDate: repository.saveBirthDate,
               onSignOut: () => AuthRepository(client).signOut(),

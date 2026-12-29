@@ -10,9 +10,6 @@ type ServiceAccount = {
 type OutboxRow = {
   id: string;
   recipient_id: string;
-  event_type: string;
-  title: string;
-  body: string;
   dispatch_attempts: number;
 };
 
@@ -169,11 +166,11 @@ Deno.serve(productionGuard("push-delivery", async (request) => {
           body: JSON.stringify({
             message: {
               token: target.token,
-              notification: { title: row.title, body: row.body },
-              data: {
-                notification_id: row.id,
-                event_type: row.event_type,
+              notification: {
+                title: "H2H FITNESS",
+                body: "Yeni bildirimi uygulama içinde aç.",
               },
+              data: { notification_id: row.id },
               android: { priority: "high" },
               apns: {
                 headers: { "apns-priority": "10" },

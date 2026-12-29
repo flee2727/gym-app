@@ -1,3 +1,4 @@
+import '../auth/member_account_erasure.dart';
 import '../../core/widgets/app_motion.dart';
 import 'member_profile_insights.dart';
 import 'member_screen_ui.dart';
@@ -133,7 +134,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       final accepted=row?['accepted']==true;
       final toggle=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('AI veri aktarım izni'),
-        content:SingleChildScrollView(child:Text('Durum: ${accepted?'İzin kayıtlı':'İzin yok'}. İsteğe bağlı yapay zekâ özelliklerini (spor asistanı, öğün analizi) kullandığınızda yalnızca ilgili veriler yurt dışındaki yapay zekâ sağlayıcısına (Groq) aktarılabilir; sağlık formu ve iletişim bilgileri gönderilmez. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.')),
+        content:SingleChildScrollView(child:Text('Durum: ${accepted?'İzin kayıtlı':'İzin yok'}. Harici yapay zekâ aktarımı kapalı. Öğün analizine veri gönderilmez; öğünlerini kaydedebilirsin. İzin vermemeniz üyeliğinizi etkilemez ve izninizi istediğiniz zaman geri çekebilirsiniz.')),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Kapat')),
           if(accepted)
@@ -147,11 +148,6 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       await client.rpc('set_ai_transfer_permission',params:{'p_accepted':nextAccepted,'p_version':'v1'});
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(nextAccepted?'AI aktarım izni açıldı.':'AI aktarım izni kapalı.')));
     } catch (_) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('İzin durumu güncellenemedi.')));}
-  }
-  Future<void> _requestDeletion() async {
-    final ok=await showSettledDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Hesap silme talebi'),content:const Text('Talebin incelemeye alınır. Bu işlem hesabını hemen silmez. Yasal saklama yükümlülükleri değerlendirilir.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Vazgeç')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Talep oluştur'))]));
-    if(ok!=true||!mounted)return;
-    try {await Supabase.instance.client.rpc('request_my_account_deletion');if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Hesap silme talebin kaydedildi.')));}catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Talep kaydedilemedi.')));}
   }
   Future<void> _ageStatus() async {
     try {
@@ -410,9 +406,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
               _action(Icons.health_and_safety_outlined, 'Sağlık özeti',
                   () => _open('Sağlık özeti', const MemberHealthSummaryTab()),
                   tone: AppTheme.lime),
-              _action(
-                  Icons.delete_outline, 'Hesap silme talebi', _requestDeletion,
-                  tone: AppTheme.lime),
+              const MemberAccountErasureButton(),
             ]),
             const SizedBox(height: 20),
             _data(
