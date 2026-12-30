@@ -1,0 +1,54 @@
+name: Check live privacy and membership control gaps
+on:
+  push:
+    branches: [codex/kvkk-audit-d083098]
+permissions: {}
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGHOST: aws-1-eu-west-2.pooler.supabase.com
+      PGUSER: postgres.mrtetbocgwbihnyuvnjv
+      PGDATABASE: postgres
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: 10
+      PGOPTIONS: -c default_transaction_read_only=on -c statement_timeout=10000
+    steps:
+      - name: Check deployment metadata and contract markers without exposing contents
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          result=$(psql -X -w -v ON_ERROR_STOP=1 -At <<'SQL'
+          with configuration as (
+            select lower(coalesce(membership_contract_text,'')) as contract
+            from public.gym_settings order by created_at limit 1
+          ),
+          archive as (
+            select column_name from information_schema.columns
+            where table_schema='h2h_private' and table_name='archived_member_contracts'
+          ),
+          activity_policies as (
+            select coalesce(qual,'') || ' ' || coalesce(with_check,'') as body
+            from pg_policies where schemaname='public'
+              and tablename in ('shared_daily_activity','activity_share_preferences')
+          )
+          select 'activity_policies_exist=' || exists(select from activity_policies)::text
+          union all select 'activity_policies_reference_verified_eligibility=' ||
+            exists(select from activity_policies where body ~* '(age_review|age_verification|verified_adult|guardian|has_current_health_consent|eligible)')::text
+          union all select 'optional_health_erasure_mentions_shared_activity=' ||
+            coalesce(pg_get_functiondef(to_regprocedure('public.erase_my_optional_health_data()')) ~* 'shared_daily_activity',false)::text
+          union all select 'archive_has_expiry_field=' ||
+            exists(select from archive where column_name ~* '(expire|retain|purge|delete_after)')::text
+          union all select 'contracts_have_a_text_snapshot_field=' ||
+            exists(select from information_schema.columns where table_schema='public' and table_name='contracts' and column_name in ('contract_text','document_text','snapshot','contract_snapshot'))::text
+          union all select 'contract_mentions_withdrawal=' || coalesce((select contract ~ 'cayma' from configuration), false)::text
+          union all select 'contract_mentions_refund=' || coalesce((select contract ~ 'iade' from configuration), false)::text
+          union all select 'contract_mentions_termination=' || coalesce((select contract ~ '(fesih|iptal)' from configuration), false)::text;
+          SQL
+          )
+          while IFS= read -r line; do echo "::notice::$line"; done <<< "$result"
