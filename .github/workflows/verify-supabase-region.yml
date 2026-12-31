@@ -1,0 +1,22 @@
+name: Verify Supabase project region
+on:
+  push:
+    branches: [codex/verify-supabase-region-d083098]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: mrtetbocgwbihnyuvnjv
+    steps:
+      - name: Read the primary region from Supabase Management API
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          region=$(curl -fsS --max-time 15 \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF" \
+            | jq -er '.region | select(type=="string" and test("^[a-z0-9-]+$"))')
+          echo "::notice::Verified primary project region: $region"
