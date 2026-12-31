@@ -1,0 +1,118 @@
+name: Publish the optional health collection pause
+on:
+  push:
+    branches: [codex/publish-health-pause-2475241]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  apply-pause:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 24752410dd309af7c856c3932e91bff3ee99bab5
+      - name: Wait for SQL checks for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run="repos/$GH_REPO/actions/runs/52990674839"
+          gh api "$run" | jq -e '.head_sha == "24752410dd309af7c856c3932e91bff3ee99bab5"' >/dev/null
+          for _ in {1..48}; do
+            outcome=$(gh api "$run/jobs" | jq -r '.jobs[]|select(.name=="Supabase migrations and security smoke tests")|.conclusion//""')
+            case "$outcome" in
+              success) exit 0 ;;
+              "") sleep 10 ;;
+              *) exit 1 ;;
+            esac
+          done
+          exit 1
+      - name: Apply the tested optional health pause
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGHOST: aws-1-eu-west-2.pooler.supabase.com
+          PGUSER: postgres.mrtetbocgwbihnyuvnjv
+          PGDATABASE: postgres
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: 10
+          PGOPTIONS: -c statement_timeout=10000
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          state=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select case
+              when exists(select 1 from supabase_migrations.schema_migrations where version='20261230120000') then 'installed'
+              when to_regprocedure('public.optional_health_collection_paused()') is null
+                and to_regprocedure('h2h_private.complete_member_onboarding(jsonb,boolean,text,text,text)') is not null
+                and to_regprocedure('h2h_private.is_verified_adult_for_health(uuid)') is not null
+                and to_regprocedure('public.complete_member_onboarding(jsonb,boolean,text,text,text)') is not null then 'absent'
+              else 'partial'
+            end")
+          if [ "$state" = absent ]; then
+            {
+              printf '%s\n' "set local lock_timeout = '4s';"
+              sed '1{/^begin;$/d};${/^commit;$/d;}' supabase/migrations/20261230120000_pause_optional_health_collection.sql
+              printf '%s\n' "insert into supabase_migrations.schema_migrations(version,name) values ('20261230120000','pause_optional_health_collection');"
+            } | psql -X -w -v ON_ERROR_STOP=1 --single-transaction -f -
+          elif [ "$state" != installed ]; then
+            echo "::error::Unexpected partial state for the optional health pause."
+            exit 1
+          fi
+          ok=$(psql -X -w -v ON_ERROR_STOP=1 -Atc "
+            select has_function_privilege('authenticated','public.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE')
+              and not has_function_privilege('anon','public.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE')
+              and not has_function_privilege('authenticated','h2h_private.complete_member_onboarding(jsonb,boolean,text,text,text)','EXECUTE')
+              and public.optional_health_collection_paused()
+              and pg_get_functiondef(to_regprocedure('h2h_private.complete_member_onboarding(jsonb,boolean,text,text,text)')) like '%optional_health_collection_paused%'
+              and (select count(*) from pg_policies where schemaname='public' and permissive='RESTRICTIVE'
+                and policyname in ('shared_activity_pause_insert','shared_activity_pause_update','shared_activity_pause_staff_read',
+                                   'activity_opt_in_pause_insert','activity_opt_in_pause_update')) = 5;
+          ")
+          if [ "$ok" != t ]; then
+            echo "::error::Live pause controls did not pass."
+            exit 1
+          fi
+          echo "::notice::Live optional health intake and step-sharing pause verified."
+  publish:
+    needs: apply-pause
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: '52990674839'
+      BUILD_COMMIT: 24752410dd309af7c856c3932e91bff3ee99bab5
+      PACKAGE_NAME: h2hfitness-2475241-98201
+      RELEASE_TAG: apk-2475241-98201
+    steps:
+      - name: Verify the exact Android build passed
+        run: |
+          set -euo pipefail
+          gh run watch "$BUILD_RUN" --exit-status --interval 20
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" \
+            | jq -er --arg commit "$BUILD_COMMIT" \
+              '.head_sha == $commit and .head_branch == "design/mix4" and .conclusion == "success"'
+      - name: Download the APK from its verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.PACKAGE_NAME }}
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          path: apk
+      - name: Publish a GitHub prerelease with the APK
+        run: |
+          set -euo pipefail
+          file="apk/$PACKAGE_NAME.apk"
+          test -s "$file"
+          unzip -tq "$file" > /dev/null
+          gh release create "$RELEASE_TAG" "$file" \
+            --target "$BUILD_COMMIT" \
+            --prerelease \
+            --title "H2H FITNESS Android · 2475241" \
+            --notes "Android test paketi. Kaynak sürüm \`design/mix4\` · \`$BUILD_COMMIT\`. [Doğrulanan derleme](https://github.com/$GH_REPO/actions/runs/$BUILD_RUN)."
