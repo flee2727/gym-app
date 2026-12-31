@@ -30,6 +30,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _kvkk = false, _contractAccepted = false, _healthConsent = false, _busy = false, _kvkkLoading = true;
   String _sportHistory = 'never';
   bool _adultVerified = false;
+  bool _healthCollectionPaused = true;
+  bool get _healthFormAvailable => !_healthCollectionPaused && _adultVerified;
   String? _kvkkNotice;
   String? _kvkkVersion;
   String? _kvkkLoadError;
@@ -46,8 +48,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _loadAgeEligibility() async {
     try {
-      final status = await Supabase.instance.client.rpc('my_age_review_status');
-      if (mounted) setState(() => _adultVerified = status == 'adult_review_recorded');
+      final client = Supabase.instance.client;
+      final paused = await client.rpc<bool>('optional_health_collection_paused');
+      final status = paused ? null : await client.rpc('my_age_review_status');
+      if (mounted) {
+        setState(() {
+          _healthCollectionPaused = paused;
+          _adultVerified = status == 'adult_review_recorded';
+        });
+      }
     } catch (_) {
       // Registration remains available while optional health fields stay hidden.
     }
@@ -96,7 +105,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     var completed = false;
     try {
       final answers = <String, dynamic>{'sport_history': _sportHistory};
-      if (_adultVerified && _healthConsent) {
+      if (_healthFormAvailable && _healthConsent) {
         for (final entry in _conditions.entries) {
           answers[entry.key] = entry.value;
         }
@@ -106,7 +115,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       await OnboardingRepository(Supabase.instance.client).saveOnboarding(
         healthAnswers: answers,
-        healthConsent: _adultVerified && _healthConsent,
+        healthConsent: _healthFormAvailable && _healthConsent,
         kvkkVersion: _kvkkVersion!,
         contractVersion: _contractVersion!,
         signedName: _signature.text,
@@ -292,9 +301,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 23),
-        if (!_adultVerified)
+        if (_healthCollectionPaused)
+          const Text('Sağlık beyanı geçici olarak kapalı. Üyeliğini şimdi tamamlayabilirsin.')
+        else if (!_adultVerified)
           const Text('İsteğe bağlı sağlık formu, yetişkin doğrulamasından sonra açılır. Üyeliğini şimdi tamamlayabilirsin.'),
-        if (_adultVerified) ...[
+        if (_healthFormAvailable) ...[
           _sectionTitle('02', 'Sağlık ve egzersiz güvenliği', 'Yalnızca paylaşmak istediğin ve antrenmanını etkileyebilecek bilgileri seç.'),
           Container(
             padding: const EdgeInsets.all(15),
